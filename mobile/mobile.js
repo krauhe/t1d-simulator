@@ -948,7 +948,10 @@ function pinAppViewportAfterLayout() {
 // --- Bottom-sheet two-step flow (same for all four actions) -----------------
 function openSheet(id) {
   closeSheets();
-  if (id === 'food') { toLevel1(id); }        // only Food uses the category sub-step
+  if (id === 'food') {
+    enrichFoodChips('banan'); // Opdatér portionen for den aktive karakter.
+    toLevel1(id);
+  }
   if (id === 'activity') { refreshActivityUI(); } // setup vs. active (stop) view
   if (id === 'profile') { openProfileSheet(); }   // fill inputs from the saved profile
   if (id === 'settings') { refreshSoundUI(); }     // reflect current sound state
@@ -2301,6 +2304,11 @@ function afterAction() { closeSheets(); updateHud(); }
 // paused boot sandbox. The player starts a mode via play (▶) or a mode pick.
 function actionsLive() { return _started && game && !game.isGameOver; }
 
+// Bananstykker bruger samme portion på mobil og desktop, også ved børnevalg.
+function mobileFoodScale(key, food) {
+  return key === 'banan' && game && game.weight < 45 ? food.childScale : 1;
+}
+
 // FOOD — reuse the shared FOODS table (foods.js) for macros/icon/carbType.
 function eatFood(key) {
   var f = (typeof FOODS !== 'undefined') ? FOODS[key] : null;
@@ -2310,7 +2318,9 @@ function eatFood(key) {
   // stale handler — can slip a gated food past the gating.
   if (!_foodCategory) buildFoodCategoryMap();
   if (!foodCatAllowed(_foodCategory[key])) return;
-  game.addFood(f.carbs, f.protein, f.fat, f.icon, f.weight, f.carbType, f.eatTimeMin);
+  var scale = mobileFoodScale(key, f);
+  game.addFood(foodMacroAmount(f, 'carbs', scale), foodMacroAmount(f, 'protein', scale),
+    foodMacroAmount(f, 'fat', scale), f.icon, Math.round(f.weight * scale), f.carbType, f.eatTimeMin);
   recordFoodRecent(key);                              // remember it for the category's "recently chosen" strip
   afterAction();
 }
@@ -2393,22 +2403,25 @@ var FOOD_I18N = {
   'lagkage': 'food.cake', 'druesukker': 'food.dextro', 'slik': 'food.candy', 'juice': 'food.juice',
   'caffeLatte': 'food.latte', 'banan': 'food.banana', 'chokolade': 'food.chocolate'
 };
-function enrichFoodChips() {
+function enrichFoodChips(foodKey) {
   if (typeof FOODS === 'undefined') return;
-  var chips = document.querySelectorAll('.chip[data-food]');
+  var selector = foodKey ? '.chip[data-food="' + foodKey + '"]' : '.chip[data-food]';
+  var chips = document.querySelectorAll(selector);
   for (var i = 0; i < chips.length; i++) {
     var chip = chips[i], key = chip.getAttribute('data-food'), f = FOODS[key];
     if (!f) continue;
     var nmEl = chip.querySelector('.nm'), imgEl = chip.querySelector('img');
     var name = FOOD_I18N[key] ? t(FOOD_I18N[key]) : (nmEl ? nmEl.textContent : key);
     var icon = imgEl ? imgEl.getAttribute('src') : f.icon;
-    var c = f.carbs || 0, p = f.protein || 0, ft = f.fat || 0;
+    var scale = mobileFoodScale(key, f);
+    var c = foodMacroAmount(f, 'carbs', scale), p = foodMacroAmount(f, 'protein', scale),
+        ft = foodMacroAmount(f, 'fat', scale);
     var kcal = Math.round(c * 4 + p * 4 + ft * 9);
     var unit = ' ' + (f.portionUnit || (CARB_TYPES[f.carbType]?.physicalForm === 'liquid' ? 'ml' : 'g'));
     chip.innerHTML =
       '<img src="' + icon + '">' +
       '<div class="nm">' + name + '</div>' +
-      '<div class="wt">' + f.weight + unit + '</div>' +
+      '<div class="wt">' + Math.round(f.weight * scale) + unit + '</div>' +
       '<div class="macro-bar">' +
         '<span class="mb-carb" style="flex:' + c + '"></span>' +
         '<span class="mb-protein" style="flex:' + p + '"></span>' +

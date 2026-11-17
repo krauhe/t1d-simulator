@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>T1D Simulator · Spiltest</title>
+  <link rel="stylesheet" href="./dashboard.css">
+  <script src="./dashboard.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-content">
+      <p class="wordmark"><span class="wordmark-icon" aria-hidden="true">↗</span> T1D Simulator</p>
+      <div class="toolbar">
+        <button type="button" class="button secondary" id="pick-folder">Åbn resultatmappe</button>
+        <button type="button" class="button primary" id="pick-report">Åbn rapport</button>
+        <input type="file" id="folder-input" webkitdirectory hidden>
+        <input type="file" id="report-input" accept=".json,application/json" hidden>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <h1 id="page-title">Spiltest</h1>
+        <p>Se hvem der spillede, hvor de gik i stå, og hvad de fortalte bagefter.</p>
+      </div>
+      <p id="report-meta" class="report-meta" hidden></p>
+    </section>
+
+    <p id="import-status" class="import-status" role="status" hidden></p>
+    <section id="empty" class="empty-state" aria-labelledby="empty-title">
+      <div class="empty-icon" aria-hidden="true">↗</div>
+      <h2 id="empty-title">Åbn en spiltestrapport</h2>
+      <p>Vælg en resultatmappe med rapport og skærmbilleder, eller åbn rapportens JSON-fil.</p>
+    </section>
+
+    <div id="report" hidden>
+      <section class="metrics" aria-label="Omfang af testen">
+        <div><strong id="profile-count">0</strong><span>Profiler</span></div>
+        <div><strong id="run-count">0</strong><span>Forsøg</span></div>
+        <div><strong id="level-count">0</strong><span>Baner nået</span></div>
+        <div><strong id="blocked-count">0</strong><span>Forsøg med blokering</span></div>
+      </section>
+
+      <section class="report-section" id="coverage-section" aria-labelledby="coverage-title" hidden>
+        <div class="section-heading">
+          <h2 id="coverage-title">Testdækning</h2>
+          <p id="coverage-description"></p>
+        </div>
+        <ul class="coverage-grid" id="coverage-list"></ul>
+      </section>
+
+      <section class="report-section" aria-labelledby="summaries-title">
+        <div class="section-heading">
+          <h2 id="summaries-title">Bane for bane</h2>
+          <p>AI-opsummeringerne bygger på fiktive spilleragenters rapporter og loggede handlinger.</p>
+        </div>
+        <div class="level-summaries" id="level-summaries"></div>
+      </section>
+
+      <section class="report-section" aria-labelledby="profiles-title">
+        <div class="section-heading">
+          <h2 id="profiles-title">Spillerprofiler</h2>
+          <p>Fiktive roller. Vælg en profil for at se hvert forsøg.</p>
+        </div>
+        <div class="profiles" id="profile-list"></div>
+      </section>
+
+      <section class="report-section" aria-labelledby="matrix-title">
+        <div class="section-heading">
+          <h2 id="matrix-title">Hvor opstod problemer?</h2>
+          <p>Hver celle viser det største problem, der blev registreret for profilen.</p>
+        </div>
+        <div id="matrix-empty" class="inline-note" hidden>Der er endnu ingen baner at vise i rapporten.</div>
+        <div id="matrix-content">
+          <ul class="legend" id="legend" aria-label="Forklaring af grader">
+            <li><span class="severity-badge s0">0</span> Ingen registreret friktion</li>
+            <li><span class="severity-badge s1">1</span> Tøven</li>
+            <li><span class="severity-badge s2">2</span> Gentagne problemer</li>
+            <li><span class="severity-badge s3">3</span> Blokering</li>
+            <li><span class="severity-badge untested">—</span> Ikke nået</li>
+          </ul>
+          <div class="matrix-scroll">
+            <table id="matrix">
+              <caption class="sr-only">Registrerede problemer pr. profil og bane</caption>
+              <thead id="matrix-head"></thead>
+              <tbody id="matrix-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="details" aria-labelledby="detail-title">
+    <div class="dialog-header">
+      <div>
+        <p id="detail-context" class="dialog-context"></p>
+        <h2 id="detail-title"></h2>
+      </div>
+      <form method="dialog"><button type="submit" class="button secondary">Luk</button></form>
+    </div>
+    <div id="detail-body" class="dialog-body"></div>
+  </dialog>
+</body>
+</html>

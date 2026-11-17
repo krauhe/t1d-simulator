@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- Lokal PC-forhåndsvisning af begyndernes baner. Den bruger samme motor og
+     madkatalog som simulatoren, men har sin egen tilstand uden gemte saves. -->
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Begynderbaner · T1D Simulator</title>
+<link rel="stylesheet" href="beginner-preview.css"></head>
+<body><header><div><strong>T1D SIMULATOR</strong><span> Lokal afprøvning · fiktive data</span></div><a id="exit-preview" href="index.html">Til den almindelige simulator</a></header>
+<main><section class="top"><div><p class="eyebrow" id="level-number" data-playtest-level></p><h1 id="level-title"></h1><p id="story"></p></div><div class="reading"><span id="reading-label"></span><strong id="reading-value"></strong><span id="second-reading"></span><span id="iob"></span></div></section>
+<section class="workspace"><div class="chart-panel"><div class="chart-heading"><div><h2>Eriks forløb</h2><p id="legend"></p></div><div id="score"></div></div><canvas id="chart" width="1100" height="460" aria-label="Graf over Eriks simulerede forløb"></canvas><p id="chart-note"></p></div>
+<aside><h2>Din opgave</h2><p id="task"></p><div id="actions"></div><div id="time-controls"><h3>Tid</h3><div class="buttons"><button id="pause">Start tiden</button><button id="speed">Hastighed: 1×</button></div><p id="clock"></p></div><p id="feedback" aria-live="polite"></p></aside></section>
+<nav><button id="previous">← Forrige bane</button><span id="skip-level"><label for="level-select">Spring til bane:</label> <select id="level-select" aria-label="Spring til bane"></select></span><button id="next">Næste bane →</button></nav><p id="next-hint" aria-live="polite"></p></main>
+<!-- Samme Tone-afhængighed og afslutningslyd som den almindelige simulator.
+     Indlæses asynkront; prototypen virker også når CDN eller lyd er blokeret. -->
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js" onload="var s=document.createElement('script');s.src='js/sounds.js';document.head.appendChild(s)"></script>
+<script src="js/foods.js"></script><script src="js/hovorka.js"></script><script src="js/physiology-engine.js"></script><script src="beginner-preview.js"></script></body></html>

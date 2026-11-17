@@ -12,7 +12,7 @@ assert.equal(FOODS.cola, undefined);
 const expected = {
     druesukker: [3, 3, 0, 0], slik: [6, 4.6, 0.4, 0],
     chokolade: [6, 3.2, 0.5, 1.9], juice: [250, 24, 1.5, 0.5],
-    banan: [120, 23.6, 1.3, 0.2], caffeLatte: [230, 9.4, 7, 3]
+    banan: [30, 5.9, 0.3, 0.1], caffeLatte: [230, 9.4, 7, 3]
 };
 for (const key of order) {
     const food = FOODS[key];
@@ -29,6 +29,8 @@ assert.equal(FOODS.caffeLatte.carbs, 2 * 4.7);
 assert.equal(FOODS.caffeLatte.protein, 2 * 3.5);
 assert.equal(FOODS.caffeLatte.fat, 2 * 1.5);
 assert.equal(foodMacroAmount(FOODS.juice, 'protein', .6), .9);
+assert.equal(FOODS.banan.weight * FOODS.banan.childScale, 20);
+assert.equal(foodMacroAmount(FOODS.banan, 'carbs', FOODS.banan.childScale), 3.9);
 // Uændrede måltider skal beholde deres hidtidige afrunding.
 assert.equal(foodMacroAmount(FOODS.burger, 'carbs', .55), 22);
 for (const file of ['index.html', 'mobile/index.html']) {

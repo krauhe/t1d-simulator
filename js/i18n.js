@@ -183,7 +183,7 @@ const I18N = {
         'food.juice': 'Juice',
         'food.latte': 'Caffè latte',
         'food.latte.description': 'Letmælk (1,5 %) og espresso. Uden tilsat sukker.',
-        'food.banana': 'Banan',
+        'food.banana': 'Bananstykker',
         'food.chocolate': 'Chokolade',
         // Custom entry
         'food.custom': 'Lav selv',
@@ -1169,7 +1169,7 @@ const I18N = {
         'food.juice': 'Juice',
         'food.latte': 'Caffè latte',
         'food.latte.description': 'Milk (1.5% fat) and espresso. No added sugar.',
-        'food.banana': 'Banana',
+        'food.banana': 'Banana pieces',
         'food.chocolate': 'Chocolate',
         // Custom
         'food.custom': 'Custom',

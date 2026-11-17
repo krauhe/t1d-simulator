@@ -293,7 +293,8 @@ const FOODS = {
     slik:       { carbs: 4.6, protein: 0.4, fat: 0,   weight: 6,   carbType: 'vingummi',         icon: 'assets/icons/food/candy.png', childScale: 1.0, portionDecimals: 1, eatTimeMin: 1 },
     chokolade:  { carbs: 3.2, protein: 0.5, fat: 1.9, weight: 6,   carbType: 'sukker_fast',     icon: 'assets/icons/food/chocolate.png', childScale: 1.0, portionDecimals: 1, eatTimeMin: 1 },
     juice:      { carbs: 24, protein: 1.5, fat: 0.5,  weight: 250, carbType: 'sukker_flydende', icon: 'assets/icons/food/juice.png', childScale: 0.60, portionDecimals: 1, portionUnit: 'g', eatTimeMin: 1 },
-    banan:      { carbs: 23.6, protein: 1.3, fat: 0.2, weight: 120, carbType: 'frugt',          icon: 'assets/icons/food/banana.png', childScale: 0.67, portionDecimals: 1, eatTimeMin: 3 },
+    // Én snackportion pr. klik. Børneportionen er 20 g af samme frugtprofil.
+    banan:      { carbs: 5.9, protein: 0.3, fat: 0.1, weight: 30, carbType: 'frugt',            icon: 'assets/icons/food/banana.png', childScale: 2 / 3, portionDecimals: 1, eatTimeMin: 3 },
     caffeLatte: { carbs: 9.4, protein: 7, fat: 3,      weight: 230, carbType: 'sukker_flydende', icon: 'assets/icons/food/caffe-latte.png', childScale: 0.60, portionDecimals: 1, portionUnit: 'g', eatTimeMin: 2 },
 };
 

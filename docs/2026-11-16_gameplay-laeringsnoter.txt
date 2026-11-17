@@ -1,0 +1,124 @@
+﻿GAMEPLAY REVISION - løse læringsnoter
+Genereret: 2026-11-16
+
+STATUS
+Brugerens idéer og åbne spørgsmål fra samtalen. Ikke en færdig baneplan, faglig validering eller tilladelse til implementering. Formålet er at bevare idéerne uden at beslutte løsninger nu.
+
+1. Målgruppe og rækkefølge
+Regn med begyndere. Definér læringsmålstemaer, derefter konkrete læringsmål og situationer for hver bane. Vis kun de oplysninger og kontroller, der er nødvendige for den aktuelle opgave. Læring gennem spil skal begrænse behovet for en separat tutorial.
+
+2. Foreløbigt første tema
+Bolus til små måltider kan spænde over bane 1-10 med korte forløb og gentagelser. Kulhydratholdig mad vælges som genkendelig situation; små portioner skal gøre den første case overskuelig, men er ikke i sig selv en garanti for let dosering. Præcis progression er ikke besluttet.
+
+3. Første case - foreløbig retning
+Erik starter omkring BG 6 mmol/L med et lille planlagt måltid og en forberedt dosis. Kort forklaring af hvorfor samt et synligt tidsvindue skal hjælpe spilleren til at handle. Måltid, dosis og tidsvindue er ikke fastlagt. Vurdér pointene over hele glukoseforløbet. Et interval på plus/minus 10 minutter er nævnt som mulighed, ikke besluttet som facit.
+
+TODO 49 verificeret 2026-11-16: Den glidende grundscore blev implementeret i frokostpiloten og ligger i det lokale Codex-snapshot a5ee4e5 fra 2026-11-10. Snapshot'et bygger på e4cfbac fra codex/gameplay-revision. Knækpunkter i js/levels.js, angivet som BG i mmol/L -> point pr. simuleret time: 4 -> 0, 5,5 -> 1,9, 6 -> 2, 6,5 -> 1,9, 8 -> 1,5, 10 -> 1 og 14 -> 0. Stykkerne op til 10 er lineære. Fra 10 til 14 er faldet kvadratisk og bliver stejlere mod 14. Ved 13 giver kurven 0,4375 point pr. time. Scoren optjenes over tid fra simulatorens sande BG. Snapshot'et fjerner også kampagnens TIR-stjerner og bonus. Main og spidsen af gameplay-grenen bruger de trinvise grundpoint. tests/gameplay-scoring.test.cjs bestod kørt fra snapshot'et. Se docs/reviews/2026-10-25_gameplay-lunch-fix.md, afsnit 7, 11 og 14, i samme snapshot.
+
+4. Åbent læringsemne: CGM og forsinkelse
+Hvordan lærer en ny spiller, at CGM-visningen kan være forsinket i forhold til blodglukose? Hvordan kan dette opleves og forklares gennem spil uden at indføre for mange tal og kurver? Skeln ved senere faglig gennemgang mellem sensorforsinkelse og forsinket virkning af mad eller insulin. Ingen konkret øvelse er valgt; brugeren ønsker ikke at afklare dette nu.
+
+5. Åbent læringsemne: symptomer og kroppens modreaktion
+Brugeren nævnte stressrespons og sved ved for meget insulin. Den fysiologiske sammenhæng og simulatorens implementering skal undersøges senere; noten fastslår ikke en direkte stressreaktion på selve insulindosen. Muligt emne er symptomer og modregulation ved lavt blodsukker.
+
+6. Etisk hensyn og mulig forklaringssituation
+Brugeren ønsker ikke en opgave, der beder spilleren give Erik en overdosis for at fremkalde symptomer. En mulig retning er at forklare hændelsen kontekstuelt, hvis spilleren møder den under almindeligt spil. Dette er en idé, ikke et krav om at alle spillere skal fremkalde eller opleve episoden. Hvordan forklaring, hjælp og læringsmål udformes, er åbent. Undgå skyld og skam; spillet handler om fiktive personer og er ikke personlig behandlingsvejledning.
+
+7. Læringsmål: Normalt blodsukker
+Spilleren skal kunne genkende typiske blodsukkerniveauer før og efter et måltid og forstå, at normalt blodsukker varierer over tid. Spillerens læring skal omfatte forskellen mellem typiske blodsukkerniveauer, spillets målområde og pointkurvens maksimum ved 6 mmol/L. Valg af bane, øvelse og de konkrete intervaller er åbent.
+
+8. Løse idéer: Grafudsnit og hverdagens tempo
+- I korte introduktionsbaner: Vis nogle få simulerede timer omkring spillerens valg. Et helt døgn på grafen gør det svært at se forskellen mellem hændelser og ændringer med en halv eller hel times mellemrum.
+- Ved gennemgang af bolus: Prøv et tættere udsnit med indsprøjtningen som fælles tidsanker. Sammenlign plasmainsulin, den modellerede virkning og blodsukker eller CGM. Skeln mellem insulinets virkning og tidspunktet, hvor et fald bliver synligt på CGM.
+- Til længere baner: Overvej zoom eller en tidsbjælke, så man fx kan se 6 eller 12 timer ad gangen og skifte til døgnoversigt. Afprøv, hvad der fungerer på mobil. Udsnit og betjening er åbne.
+- I den åbne hverdag: Overvej flere naturlige hændelser tæt på hinanden, fx snacks, gang og løb. Et tættere grafudsnit kan gøre dem lettere at følge end få, spredte hændelser over et helt døgn. Antal hændelser og tempo er åbne.
+
+9. Senere læringsmål: Kulhydratoptagelse fra forskellige madvarer
+- Sammenlign to portioner med samme mængde fordøjeligt kulhydrat i hver sit forsøg. Hold starttilstand, måltidstidspunkt og insulinforløb ens. Prøv fx juice og havregryn som genkendelige madvarer. En sammenligning af hele madvarer viser deres samlede forskel, inklusive konsistens, fibre og øvrige næringsstoffer.
+- Læg de to kurver for glukose fra tarm til blod oven på hinanden med fælles tidsakse og skala. Genbrug det eksisterende optagelsessignal (carbAbsorption). Lad spilleren sammenligne, hvornår optagelsen begynder at stige, hvornår den topper, og hvor længe den fortsætter.
+- Vis eventuelt blodsukkerforløbene bagefter som et særskilt lag. Madens præcise sammensætning, placering i progressionen og modelkurverne skal afprøves senere.
+
+10. Arbejdsbeskrivelser: Mad og insulin hver for sig
+- Menuregel for introbanerne: Vis kun de handlinger, der er introduceret og relevante. Bane 1 viser kun Bananstykker i madmenuen. Øvrige madvarer skjules. Basalinsulin vises først i insulinmenuen, når en bane introducerer det som læringsemne. Scenariets basalinsulin forberedes i baggrunden.
+- Startbetingelser: Etablér et stabilt udgangspunkt med basalinsulin før banestart. Den enkelte opgave kan derefter begynde ved et andet blodsukkerniveau. Afprøv forløbet uden spillerhandling fra samme starttilstand, så vi kan se, hvor meget kurven ændrer sig af sig selv. Læg introbanerne om eftermiddagen, så morgeneffekten (dawn) fylder mindst muligt i forsøget. Kontrollér i forløbet uden spillerhandling, om morgeneffekten stadig spiller ind. Hvis den gør, kan vi dæmpe den i de konkrete introbaner. Et grafudsnit på cirka seks simulerede timer er et foreløbigt bud.
+- Mulige øvebaner efter bane 4: I en bane starter karakteren lavt. Åbn for et par eksisterende snacks, og lad spilleren vælge og følge stigningen. Behold bananstykker som kendt valg. I en anden bane starter karakteren højere end banens mål ved et nyt niveau. Lad spilleren genbruge doseringsmenuen og følge faldet. Begge baner afprøver, om spilleren kan bruge det lærte ved andre startniveauer. De konkrete niveauer, snackvalg og rækkefølgen omkring bane 5 og 6 står åbne.
+- Bane 1: Opjustering af lavt blodsukker. Begynd med et lavt blodsukker i simulatoren. Spilleren giver én fast portion bananstykker og lægger mærke til, hvor hurtigt og hvor meget blodsukkeret stiger, og hvordan pointtempoet ændrer sig.
+- Bane 2: Justering af højt blodsukker med hurtigtvirkende insulin. Prøv foreløbigt at starte ved 8 mmol/L, højere end banens mål. Spilleren giver én forberedt dosis uden et nyt måltid i forsøget og følger, hvornår kurven begynder at ændre sig, og hvor meget den falder. Behold pointfeedbacken.
+- Vælg først den konkrete karakter, starttilstand, dosis og observationsperiode efter simulatorforsøg. Sammenlign eventuelt et forløb med og uden dosis fra samme tilstand, og følg også den sene del af forløbet. At vælge en dosis er et senere læringsmål.
+
+Ny bane 3: Timing og Insights
+- Snack og hurtigtvirkende insulin ligger på tidslinjen. Spilleren flytter insulinmarkøren. Bane 1 introducerer kurven 'Sukker fra maden', og bane 2 introducerer 'Insulin i blodet'. I bane 3 vises begge sammen med det kendte blodsukkertal. Vis på samme tidsakse, hvornår blodsukkeret reagerer.
+
+11. Arbejdsbeskrivelse, bane 4: Undersøg virkningen af en dosis
+- Forslag: Afprøv 10 mmol/L som ny startsituation i bane 4. Introducér spillets doseringsmenu, så spilleren selv vælger en dosis til karakteren. Læringsmålet er, at spilleren selv kan undersøge, om valget gav det forventede forløb for karakteren. Brug erfaringen fra bane 2 til at forudsige et fald, følg hele kurven og forklar valget bagefter: Er kurven stadig på vej ned? Hvor endte den, og kom den for langt ned? Brug ændringen i pointtempo som ekstra feedback. Et bestemt dosistal er ikke banens læringsmål.
+- Afprøv forholdet mellem ønsket fald og dosis i den konkrete simulation. Brug den forberedte dosis fra bane 2 som sammenligningspunkt. En proportional sammenhæng er en hypotese til forsøget. Den skal ikke præsenteres som en generel doseringsregel.
+- Feedback: Undersøg, om kurven fortsat falder, ender over banens mål eller kommer for langt ned. Gør det tydeligt, at et tidligt tal over målet stadig kan ændre sig, så banen ikke lærer spilleren at give ekstra insulin straks. Eventuel opfølgende dosis og visning af aktivt insulin står åbne.
+- Hvis lavt blodsukker opstår under almindeligt spil, kan spilleren opdage karakterens symptomer og sammenholde dem med kurven. Bananstykker kan være en kendt handling. Øvelsen skal kunne gennemføres uden bevidst overdosering. Afprøv alle dosisvalg over hele det simulerede forløb inden valg af feedback og hjælp.
+
+12. Forslag til bane 5 og 6
+- Bane 5: Vælg en snack, der passer til situationen. Erik starter ved 4,5 mmol/L, under banens pointmål. Prøv bananstykker, slik og druesukker i den eksisterende madmenu. Sammenlign det valgte forløb og pointtempoet med en anden snack i en kort, frivillig visning, så forskellen kan ses uden fuld omspilning. Åbn eventuelt resten af snackmenuen som frivillig udforskning, når grundøvelsen er afsluttet.
+- Bane 6: Vurdér dosis ved et ændret startniveau. Prøv 9 mmol/L først, så spilleren genbruger menuen fra bane 4, som foreløbigt starter ved 10. Lad spilleren forudsige faldet, følge hele forløbet og forklare, hvad de ville ændre i næste simulerede forsøg. 11 mmol/L kan bruges som en senere, frivillig variation. Hold måltid og aktiviteter ude af forsøget. Vis især, om kurven stadig ændrer sig.
+- Indledende kontrol i modellen: Erik, kl. 15, stabil basalbaggrund og seks simulerede timer. Fra 4,5 toppede bananstykker ved 6,7 og slik ved 6,3. Druesukker nåede 5,9 inden vinduets slutning. En hel standardportion juice toppede ved 12,4. I insulinøvelsen gav 0,5 E flest point ved start 9 (10,25 point) og 1,0 E flest ved start 10 (10,28 point), blandt de afprøvede muligheder 0, 0,5, 1,0 og 1,5 E. Pointene er beregnet med den arkiverede pilotkurve over seks timer. Tallene er forsøgsdata for scenariet. Dosisvalg og grafudsnit er foreløbige.
+- Carbon foreslog at åbne snackmenuen omkring bane 5 og at prøve en markant højere insulinstart. Start med få snacks i kerneøvelsen. Vælg 9 som første prototype til bane 6, fordi forsøget viser, at spilleren der har anledning til at genoverveje sit valg fra bane 4. Den mere komplekse kombination af måltid og insulin kan komme senere.
+
+13. Arbejdsskitser til bane 7–9
+- Bane 7: Erik har allerede fået for meget insulin. Spilleren giver juice og ser simulatorens blodsukker som i de tidligere baner. Spillets voksne juiceportion er 250 g med 24 g kulhydrat. Afprøv særligt, hvad der sker, mens insulinet stadig virker.
+- Bane 8: Introducér CGM i en ny situation med hurtige ændringer. Vis sensorens tal og simulatorens blodsukker på samme tidsakse, så spilleren kan se forskellen.
+- Bane 9: Brug CGM alene omkring et almindeligt måltid med et længere tidsvindue. Måltid, varighed og konkret handling afklares senere.
+
+14. Løse idéer til næste sæt baner
+Byg videre på det, spilleren kender: en fast snackportion, en forberedt dosis, selvvalgt dosis, tidsstyring og point.
+- Kombinér mad og insulin i en lille eftermiddagsøvelse. Måltid og dosis er forberedt. Spilleren øver først at håndtere begge handlinger og kan se, hvornår maden og insulinet påvirker Eriks blodsukker.
+- Genbrug måltidet til en timingøvelse. Hold måltid og dosis fast, og lad spilleren vælge tidspunktet. Markørflytning fra Insights er en mulig hjælp, når timing er det egentlige mål.
+Placeringen af de øvrige idéer er åben.
+
+15. Næste behandling af noterne
+Vend tilbage til læringsmål og mulige situationer, når brugeren ønsker det. Lav ikke nye baner eller fysiologiske ændringer alene på grundlag af disse noter.
+
+Åbent spørgsmål: Hvor og hvordan forklarer vi type 1-diabetes?
+- Velkomstturen siger allerede, at spillet handler om type 1-diabetes og blodsukker. Afklar, hvor spilleren kort skal høre, at Erik har type 1-diabetes, og forstå, hvorfor han har brug for insulin.
+- Forklar med hverdagssprog: Blodsukkeret kan stige efter et måltid hos både mennesker med og uden diabetes. Uden diabetes laver kroppen ekstra insulin, når man spiser. Ved type 1-diabetes laver kroppen for lidt insulin og har brug for at få insulin tilført.
+- Hold baneintroerne meget korte. Afprøv, om rammen om Erik hører hjemme i velkomsten eller som én kort sætning i bane 1. Overvej en kort label ved hver kurve, når den først bruges. Læg uddybning under Mere info.
+- Kilde: Patienthåndbogen, Kulhydrattælling ved type 1-diabetes. https://www.sundhed.dk/borger/patienthaandbogen/hormoner-og-stofskifte/undersoegelser/kulhydrattaelling-ved-type-1-diabetes/
+
+Åbent spørgsmål: COB, følsomhed og variation
+- COB: Hvor mange gram kulhydrat fra tidligere mad er endnu ikke optaget? Knyt tallet til den kendte kurve for sukker fra maden: tallet viser, hvor meget der er tilbage, og kurven viser, hvor hurtigt det kommer over i blodet. Afprøv det i en måltidsbane omkring bane 9. IOB er allerede planlagt til bane 7.
+- Følsomhed kan komme som næste trin. I modellen er ISF det forventede fald i mmol/L pr. insulinenhed. Motoren beregner også gramsPerMmolRise som ICR divideret med ISF: gram kulhydrat pr. forventet stigning på 1 mmol/L. Hold denne værdi adskilt fra ICR, som angiver gram kulhydrat pr. insulinenhed. Vis dem som skøn for spilkarakteren. Afklar, hvilke værdier spilleren har brug for.
+- Biologisk variation er allerede med i modellen fra de tidlige baner, blandt andet i optagelsen af mad og insulin efter en indsprøjtning. Gør den først til et eksplicit læringsmål omkring mad, hverdag og måltidsinsulin. Vis fx to modelkørsler med samme mad, dosis og tidspunkt, hvor optagelsen varierer. Vis forskellen i simulatorens blodsukker, så spilleren kan skelne den fra CGM-forsinkelse. Placering i kampagnen er åben.
+- Placeringen er foreløbig. Afprøv ét nyt begreb ad gangen.
+
+Åben baneidé: Planlagte snacks og stabilt blodsukker
+- Erik starter med stabilt blodsukker i spillets målområde. Spilleren giver selv Erik et par velkendte snacks, fx et stykke chokolade eller bananstykker, fordelt over dagen. Spilleren giver også selv insulin med den almindelige knap. Afprøv faste tidspunkter og eventuelt et lille valg mellem kendte snacks.
+- Læringsmål: Spilleren øver at give insulin før en planlagt snack og holde Eriks blodsukker stabilt før, efter og mellem snacksene. Genbrug erfaringen fra bane 3 om timing, nu med spillets almindelige insulinknap.
+- Afprøv, om en forberedt dosis til hver snack gør det nemmere at fokusere på tidspunktet. Snackvalg, dosis, tidspunkter, varighed og placering står åbne. Brug øvelsen som mulig overgang til længere baner med almindelige måltider.
+
+Brugsnote: Hvad betyder IOB og COB i spillet og i virkeligheden?
+- Spillet beregner IOB og COB ud fra sin fysiologiske model. IOB er et skøn over, hvor meget hurtigtvirkende insulin fra tidligere doser der stadig kan virke. COB viser, hvor meget af de allerede indtagne kulhydrater modellen har tilbage til optagelse.
+- I en rigtig app er IOB et beregnet skøn med antagelser om, hvor længe insulin virker. Beregning og indstillinger kan variere fra app til app. Tallet er ikke en direkte måling af insulinvirkningen hos personen. Kilde om beregnede IOB-kurver: https://diabetesjournals.org/care/article/37/5/1216/620162/1216.pdf
+- Åbent modelspørgsmål: Kontrollér separat, hvordan motion påvirker insulinoptagelsen og det viste IOB, før vi forklarer en sådan sammenhæng i spilguiden.
+- Muligt tidspunkt for COB: Når almindelige, større måltider introduceres, kan Erik vise, hvor mange gram kulhydrat der er i måltidet. Derefter kan COB vise, hvor mange gram der endnu ikke er optaget. Placeringen står åben.
+- Muligt læringsmål i samme måltidstema: Spilleren tæller gram kulhydrat og bruger Eriks kulhydratforhold (ICR, gram kulhydrat pr. insulinenhed) til at skønne hans måltidsdosis i spillet.
+- Introducér derefter Eriks insulinfølsomhed (ISF) i et måltidsforsøg, hvor hans blodsukker starter over spillets mål. Det giver spilleren et skøn for, hvor meget én enhed forventes at sænke Eriks blodsukker, og gør det muligt at undersøge en eventuel justering oven i måltidsdosen. Afprøv begreberne gradvist. Præcis placering er åben.
+
+Åben baneidé: Havregrød med blodsukker over målet
+- Erik starter foreløbigt på 9 mmol/L, og målet er, at hans blodsukker ender omkring 6 mmol/L efter måltidet. Afprøv en fast portion havregrød med kendt kulhydratindhold som et enkelt måltid i simulatoren.
+- Spilleren bruger Eriks kulhydratforhold til at skønne måltidsdosen og hans insulinfølsomhed til at skønne en eventuel justering fra startniveauet. Spilleren vælger også, hvor tidligt før måltidet insulinet gives. Lad spilleren vurdere skønnet ud fra hele det simulerede forløb.
+- Placér øvelsen efter separate introduktioner til måltidsdosis, justering og timing. Afprøv først portion, starttilstand og tidsvindue i modellen. Banenummeret står åbent.
+
+Åben øvelse: Udled Eriks faktorer fra forsøg
+- Vis et låst regnestykke som en kort animation efter forsøget. Alle tal kommer automatisk fra Eriks simulerede forløb. Start- og slutværdierne fremhæves på grafen og flyttes ned i regnestykket. Hent også dosis og eventuelt måltidets gram kulhydrat fra banens hændelser. Regnevisningen har ingen felter til egne værdier.
+- Trin 1: Sammenlign korte insulinforsøg fra samme start uden mad. Animér, at Eriks startblodsukker minus slutblodsukker giver faldet, og at faldet delt med den simulerede dosis giver et skøn i mmol/L pr. enhed (ISF). Vælg slutpunktet, så forløbet kan sammenlignes meningsfuldt.
+- Trin 2: Vis gram kulhydrat og dosis for en fast portion. Brug et forsøg, hvor måltidet og dosen omtrent balancerer, til at vise gram kulhydrat delt med insulinenheder som et skøn for Eriks kulhydratforhold (ICR). Hold timing og tilfældig variation ens i sammenlignede forsøg.
+- Trin 3: Brug begge skøn i havregrødsbanen med start omkring 9 og et spilmål omkring 6. Vis måltidsdelen og justeringen hver for sig. Lad spilleren vælge tidspunktet med den kendte funktion og vurdere det samlede simulerede forløb.
+- Før implementering: Brug den regulatoriske skill til at gennemgå hele det planlagte læringsforløb, især regnevisningens formål, brug af fiktive forsøgsdata, feedback og guideformuleringer.
+
+Modelidé: Langsomme tilfældige udsving i insulinfølsomhed
+- Kodekontrol: currentISF i js/physiology-engine.js kombinerer grundværdi, døgnrytme, blodgennemstrømning, motion og resistens. Der er tilfældighed i bl.a. optagelsen af en bolus og leverens morgenrespons, men ingen selvstændig tilfældig faktor for den effektive ISF i den viste beregning.
+- Undersøg en lille tilfældig faktor omkring 1, som ændrer sig gradvist over simulerede timer eller dage. Den skal repræsentere uforklarede udsving, uden at spillet tillægger dem en bestemt årsag. Brug fast tilfældighedsfrø i sammenlignelige forsøg og lad faktoren kunne slås fra i øvelser, hvor spilleren skal udlede Eriks ISF.
+- Før implementering: Undersøg størrelsesorden og tidsforløb, overlap med eksisterende variation og konsekvensen for currentCarbEffect, som aktuelt beregnes som currentISF / ICR. Sammenlign ellers identiske simuleringer med og uden faktoren.
+
+Insights-idé: Vis spændet af simulerede forløb
+- Ved åbning fra en bane: Vis det præcise, allerede spillede blodsukkerforløb som hovedkurve med de faktisk realiserede udsving. Behold tidsudsnittet, så kurven ikke hopper ved skiftet. Insights modtager allerede sourceBg som grå reference og viser også en deterministisk, genberegnet kurve. Brug punkterne fra sourceBg som udgangspunkt, og afklar hvilke hændelsesdata der kan bevare de realiserede udsving ved genberegning af en ændret handling.
+- Start skyen som en What if-visning i Insights på PC. Når spilleren placerer fx en snack eller en insulindosis, kør foreløbigt 30 Monte Carlo-simuleringer med samme starttilstand og hændelser. Lad de valgte usikkerheder i fysiologimodellen variere mellem kørslerne. Start med simulatorens blodsukker, så sensorstøj og forsinkelse kan undersøges særskilt.
+- Første visning: Tegn alle forløb som tynde, halvgennemsigtige linjer, foreløbigt med opacitet omkring 0,1. Afprøv additiv blanding, så områder med flere overlappende kurver bliver tydeligere. Behold det spillede forløb synligt som reference. Alternativ visning: Beregn percentiler ved hvert tidspunkt. Vis medianen som en linje, de midterste 50 % som et mørkere bånd og et bredere udsnit som lysere bånd. Det kan ligne opbygningen i kendte diabetesrapporter, men båndene opsummerer simulerede forløb. Brug de beregnede percentiler uden at antage en normalfordeling.
+- Brug de samme tilfældighedsfrø ved sammenligning af to valg, så visningen ikke ændrer tilfældige træk samtidig med valget. Afprøv læsbarhed og svartid. Bredde for de ydre bånd og eventuel brug i en senere hverdagsbane står åbne.
