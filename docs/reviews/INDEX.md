@@ -1,6 +1,6 @@
 # Oversigt over analyser og beslutninger
 
-Opdateret: 2026-10-25. Se [standarden](README.md). Oversigten starter med dagens arbejde og er endnu ikke et fuldstændigt indeks over ældre rapporter.
+Opdateret: 2026-12-14. Se [standarden](README.md). Oversigten starter med arbejdet fra 2026-10-25 og dækker udvalgte rapporter.
 
 | Emne og reference | Konklusion, der kan genbruges | Beslutning og udførelse |
 |---|---|---|
@@ -15,6 +15,10 @@ Opdateret: 2026-10-25. Se [standarden](README.md). Oversigten starter med dagens
 | 9. [Udgivelsesbeslutning og målrettet måltidskontrol](2026-10-25_release-acceptance.md) | 128 modelarme bevarer de testede fedt-/proteinretninger; separat fiberkontrol består. En offentlig diagnostikfejl og for bastante kalibreringspåstande er rettet. | Efter brugerens ønske om snarlig udgivelse accepteres nuværende gameplay som lærings-beta med foreløbige parametre. Ingen nye hastighedsjusteringer. Kvantitativ klinisk validering er fortsat åben; endelig pakke og deployment kontrolleres særskilt. |
 | 10. [Dokumentation og spillerrelevant versionshistorik](2026-10-25_documentation-and-player-history.md) | Implementeringsoversigt/API rettet til separate puljer og snapshot 3; BG-SCIENCE dækker allerede procesadskillelsen. README og Hjælp beskriver relevante ændringer, og AGENTS.md har en fast redaktionel standard. | Lokale tekstændringer, ingen commit/push/publicering. Ny litteratursyntese er ikke udført eller påstået. |
 | 11. [BG-SCIENCE: dagens evidens og én offentlig udgave](2026-10-25_science-update-release.md) | Tilføjer glukose/sukrose, fiberviskositet og tidlige/sene fedteffekter med eksplicitte abstract-/fuldtekstgrænser. Ingen nye modelparametre. | Brugeren har efterfølgende specifikt bestilt commit/push og én seneste offentlig udgave. Klargjort som 0.9.130-beta; faktisk publicering kontrolleres gennem workflow og live-manifest. |
+| 12. [Gameplay: supplement fra vidensbanken](2026-10-25_gameplay-knowledgebase-gap-review.md) | Hovedretningen er allerede dækket. Konkretisér gradvis støtte, selvstændigt forsøgsvalg og anvendelse i en ny situation; skeln læring fra score og sikkerhed i svaret. | Supplerende analyse. Anbefaler udbygning af én lokal pilot; ingen ændring af spil eller publicering. |
+| 13. [Gameplay: oplæg til næste iteration](2026-11-16_gameplay-naeste-iteration.md) | Afprøv to korte baner med samme måltid. Start med en flytbar bolusmarkør og lad derefter spilleren vælge tidspunkt med den normale kontrol. Tilbyd en realistisk hverdag fra start. | Brugerens overordnede retning er registreret. De konkrete spilforløb og målinger er forslag til prototype. |
+
+| 14. [Nye AI-gennemspilninger: begynderbane 1-3](2026-12-14_codex_ai-beginner-playtest.md) | 24 oprindelige forsøg med otte fiktive profiler og samme model: 23 fulde gennemførelser, én ugyldig modelhandling. Alle 383 billeder genskabes nøjagtigt. Resultatforklaring og relative kurveskalaer er tilbagevendende AI-temaer, ikke dokumentation for menneskelig læring. | Nye tests og analyse bestilt. Mere konkret sammenligningsfeedback anbefales; ingen gameplay-/modelændringer eller publicering. Teknisk supplement holdes separat. Gamle rapporter fra anden computer er endnu ikke sammenlignet. |
 
 Ved genbrug: læs rapportens scope, kildedækning og begrænsninger. Tabellen er en genvej til begrundelserne, ikke en erstatning for dem.
 

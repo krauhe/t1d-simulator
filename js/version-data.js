@@ -17,9 +17,17 @@
 // =============================================================================
 
 const APP_VERSION_INFO = {
-    version: '0.9.130-beta',
-    date: '2026-10-25',
+    version: '0.9.131-beta',
+    date: '2026-12-18',
     history: [
+        {
+            version: '0.9.131-beta',
+            date: '2026-12-18',
+            features: {
+                da: ['Du kan nu vælge banan i små portioner på 30 g for voksne og 20 g for børn.'],
+                en: ['You can now choose banana in small portions of 30 g for adults and 20 g for children.']
+            }
+        },
         {
             version: '0.9.130-beta',
             date: '2026-10-25',
@@ -33,18 +41,10 @@ const APP_VERSION_INFO = {
             }
         },
         {
-            version: '0.9.126-beta',
-            date: '2026-09-22',
-            features: {
-                da: ['Græsk yoghurt med nødder er kommet i madpanelet som et nyt alternativ til måltider med mange kulhydrater.'],
-                en: ['Greek yogurt with nuts has joined the food panel as a new alternative to meals with more carbohydrate.']
-            }
-        },
-        {
             month: '2026-09',
             summary: {
-                da: 'Caffè latte og mindre snackportioner gav flere valg i madpanelet. Spilguiden fik hjælp til Hvad Nu Hvis, og tips førte direkte til relevante forklaringer. Velkomstturens tale fulgte det valgte sprog.',
-                en: 'Caffè latte and smaller snack portions added more food choices. The game guide added help for What If, and tips linked directly to relevant explanations. Welcome-tour narration followed the selected language.'
+                da: 'Græsk yoghurt med nødder, caffè latte og mindre snackportioner gav flere valg i madpanelet. Spilguiden fik hjælp til Hvad Nu Hvis, og tips førte direkte til relevante forklaringer. Velkomstturens tale fulgte det valgte sprog.',
+                en: 'Greek yogurt with nuts, caffè latte and smaller snack portions added more food choices. The game guide added help for What If, and tips linked directly to relevant explanations. Welcome-tour narration followed the selected language.'
             }
         },
         {
