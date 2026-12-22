@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breakfast study and model | T1D simulator review</title>
+<style>
+:root { color-scheme: light; --ink:#142e3e; --muted:#425d6c; --blue:#075c87; --amber:#b14215; --edge:#c4d4d8 }
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); background:#f0f5f5; font:16px/1.49 system-ui,sans-serif }
+main { margin:auto; max-width:1020px; padding:24px clamp(12px,4vw,36px) 48px }
+h1 { margin:6px 0 8px; line-height:1.13; font-size:clamp(25px,4.2vw,37px); letter-spacing:-.03em; text-wrap:balance }
+p { margin:8px 0 14px; max-width:86ch }
+header { font-size:13px; font-weight:700; color:#3e6573; letter-spacing:.04em }
+article { background:white; border:1px solid var(--edge); border-radius:14px; padding:clamp(10px,2.4vw,20px) }
+.controls { display:flex; flex-wrap:wrap; gap:12px 20px; align-items:end }
+label { font-size:14px; font-weight:600 }
+select { display:block; font-size:15px; color:var(--ink); border:1px solid #90aab4; border-radius:6px; background:white; padding:8px; margin-top:3px; max-width:100% }
+input { accent-color:var(--blue); width:17px; height:17px; vertical-align:middle }
+legend,figcaption,small { font-size:14px; color:var(--muted) }
+figure { margin:14px 0 0 }
+.legend { display:flex; flex-wrap:wrap; gap:3px 22px; font-size:14px; align-items:center }
+.legend strong { display:inline-flex; gap:7px; align-items:center }
+.model { color:var(--blue) }
+.study { color:var(--amber) }
+.model::before,.study::before { content:""; display:inline-block; background:currentColor; width:24px; height:3px }
+.study::before { width:10px; height:10px; border-radius:50% }
+svg { display:block; width:100%; overflow:visible }
+svg text { font-size:13px; fill:var(--muted); font-variant-numeric:tabular-nums }
+#readout { background:#ecf5f7; border-left:3px solid var(--blue); padding:10px 12px; margin:12px 0 4px; font-size:15px; font-variant-numeric:tabular-nums }
+summary { cursor:pointer; font-weight:650; color:var(--blue); padding:12px 0 4px }
+table { border-collapse:collapse; text-align:right; width:100%; font-size:14px; font-variant-numeric:tabular-nums }
+td,th { padding:6px 5px; border-bottom:1px solid var(--edge) }
+td:first-child, th:first-child { text-align:left }
+aside { padding:8px 4px; font-size:14px; color:var(--muted) }
+a { color:var(--blue) }
+@media(max-width:540px){main{padding-top:16px}article{padding:10px}label,select{width:100%}td,th{padding:6px 2px;font-size:12px} .controls{gap:7px} }
+</style>
+</head>
+<body>
+<main>
+<header>T1D SIMULATOR &nbsp; / &nbsp; 18 DEC 2026 &nbsp; / &nbsp; MEAL REVIEW</header>
+<h1>The model misses much of the early rise after breakfast</h1>
+<p>Compare the change in sensor glucose after four breakfasts. At 90 minutes the simulated rise is smaller than the study mean for all four. After the meal rich in both fat and protein, the simulation is still rising when the study ends.</p>
+<article>
+<div class="controls">
+<label>Breakfast
+<select id="meal">
+<option value="HFHP">Higher fat and protein</option>
+<option value="HFLP">Higher fat only</option>
+<option value="LFHP">Higher protein only</option>
+<option value="LFLP">Reference meal</option>
+</select></label>
+<label>Illustrative profile
+<select id="profile"><option value="0">70 kg · full portion</option><option value="1">40 kg · ¾ portion</option></select></label>
+<label><input id="paired" type="checkbox"> Subtract reference meal</label>
+<label><input id="late" type="checkbox"> Extend to 10 hours</label>
+</div>
+<figure>
+<div class="legend"><strong class="model">Model</strong><strong class="study">Study mean</strong><span id="limits"></span></div>
+<svg id="chart" role="img" aria-labelledby="graph-title graph-description"></svg>
+<figcaption id="caption"></figcaption>
+</figure>
+<p id="readout" aria-live="polite"></p>
+<details open>
+<summary>Selected measurements</summary>
+<table><thead><tr><th>Minutes</th><th>Model</th><th id="study-head">Study</th><th id="interval-head">95% CI</th></tr></thead><tbody id="rows"></tbody></table>
+</details>
+</article>
+<aside>
+<p><strong>What can be compared?</strong> Smart and colleagues studied 33 children and adolescents with type 1 diabetes. Each study point is a group estimate. Later measurements after treated hypoglycaemia were excluded. The confidence interval describes the estimated mean. It is not a prediction interval for a person.</p>
+<p>The four full portions contain about 30 g carbohydrate, 4 or 35 g fat and 5 or 40 g protein. Within each profile the carbohydrate amount and insulin input stay fixed. The model uses a white-flour proxy, initial glucose 5.5 mmol/L, a bolus ten minutes before the meal, twenty minutes for ingestion and a 0.5-minute integration step. The two profiles approximate portions without fitting individual participants.</p>
+<p><strong>Source and scope.</strong> <a href="https://pmc-oa-opendata.s3.amazonaws.com/PMC3836096.1/PMC3836096.1.pdf">Smart et al. (2013), Table 3, p. 3900</a>. Only selected reported means are plotted. The ten-hour extension has no corresponding human observations. The model results are a dated local snapshot for software review. They cannot guide treatment. <a href="../../2026-12-18_dashboard-review.md">Full review</a> · <a href="meal-comparison.json">Numerical results</a></p>
+</aside>
+</main>
+<script>
+// Lokalt øjebliksbillede. Kurverne kommer fra måltidsprøven med --summary-only.
+// De trykte gruppemidler og konfidensgrænser er kontrolleret i originalens tabel 3.
+const study = {"source":"https://pmc-oa-opendata.s3.amazonaws.com/PMC3836096.1/PMC3836096.1.pdf","where":"Smart et al. (2013), Table 3 on page 3900. Selected times in minutes. Values are mean CGM excursions in mmol/L and 95% confidence limits for each meal, not paired difference intervals.","minutes":[60,90,180,210,300],"LFLP":[[3.6,2.7,4.4],[4,2.9,5.1],[0.5,-0.8,1.8],[-0.5,-1.9,0.8],[-2.9,-4.5,-1.3]],"LFHP":[[3.4,2.7,4.1],[3.5,2.6,4.4],[2.4,1.1,3.7],[1.9,0.5,3.1],[-0.3,-1.8,1.2]],"HFLP":[[2.2,1.5,3],[3.4,2.3,4.5],[1.8,0.5,3],[1.8,0.3,3.2],[0.6,-1.6,2.7]],"HFHP":[[3.5,2.3,4.6],[4,2.6,5.4],[4.2,2.5,5.9],[3.9,2,5.7],[2.5,0.5,4.5]]};
+const models = [{"profile":"adult_reference","carbType":"hvidt_mel","startBG":5.5,"dt":0.5,"sampleMinutes":5,"curves":{"LFLP":[0,-0.004,-0.009,-0.012,-0.006,0.017,0.059,0.118,0.188,0.264,0.341,0.414,0.479,0.535,0.58,0.614,0.636,0.647,0.648,0.639,0.623,0.599,0.57,0.536,0.499,0.458,0.416,0.373,0.33,0.286,0.244,0.202,0.162,0.123,0.086,0.051,0.018,-0.013,-0.042,-0.069,-0.094,-0.117,-0.138,-0.157,-0.174,-0.189,-0.203,-0.215,-0.225,-0.234,-0.242,-0.248,-0.254,-0.258,-0.261,-0.263,-0.264,-0.264,-0.263,-0.262,-0.26,-0.258,-0.254,-0.251,-0.247,-0.242,-0.237,-0.232,-0.226,-0.22,-0.214,-0.208,-0.201,-0.195,-0.188,-0.181,-0.174,-0.167,-0.16,-0.153,-0.145,-0.138,-0.131,-0.124,-0.117,-0.11,-0.103,-0.096,-0.089,-0.083,-0.076,-0.07,-0.063,-0.057,-0.051,-0.045,-0.039,-0.033,-0.028,-0.022,-0.017,-0.012,-0.006,-0.002,0.003,0.008,0.012,0.017,0.021,0.025,0.029,0.033,0.037,0.04,0.044,0.047,0.05,0.053,0.056,0.059,0.062],"LFHP":[0,-0.004,-0.009,-0.012,-0.005,0.017,0.06,0.12,0.193,0.273,0.356,0.438,0.516,0.588,0.653,0.709,0.757,0.797,0.828,0.852,0.869,0.88,0.886,0.888,0.886,0.882,0.876,0.868,0.861,0.853,0.845,0.838,0.833,0.829,0.826,0.825,0.826,0.829,0.833,0.84,0.848,0.859,0.871,0.885,0.9,0.917,0.935,0.955,0.976,0.997,1.02,1.044,1.068,1.093,1.118,1.144,1.17,1.196,1.222,1.248,1.274,1.299,1.324,1.349,1.373,1.396,1.419,1.441,1.463,1.483,1.503,1.522,1.54,1.557,1.573,1.588,1.601,1.614,1.626,1.638,1.648,1.657,1.665,1.672,1.678,1.684,1.689,1.692,1.695,1.698,1.699,1.7,1.7,1.7,1.698,1.697,1.694,1.691,1.688,1.684,1.68,1.675,1.67,1.665,1.659,1.652,1.646,1.639,1.632,1.624,1.617,1.609,1.601,1.592,1.584,1.575,1.566,1.557,1.548,1.539,1.529],"HFLP":[0,-0.004,-0.009,-0.013,-0.008,0.011,0.045,0.093,0.147,0.204,0.258,0.308,0.35,0.384,0.41,0.428,0.439,0.445,0.446,0.445,0.441,0.437,0.433,0.43,0.429,0.43,0.433,0.44,0.448,0.46,0.475,0.493,0.513,0.536,0.562,0.59,0.621,0.653,0.688,0.724,0.762,0.802,0.843,0.885,0.928,0.972,1.018,1.063,1.11,1.157,1.204,1.252,1.3,1.348,1.397,1.445,1.493,1.541,1.589,1.637,1.685,1.732,1.78,1.826,1.873,1.919,1.964,2.009,2.054,2.098,2.141,2.184,2.227,2.269,2.31,2.351,2.391,2.431,2.47,2.509,2.547,2.584,2.62,2.657,2.692,2.727,2.761,2.795,2.828,2.86,2.892,2.923,2.954,2.983,3.013,3.042,3.07,3.097,3.124,3.15,3.176,3.201,3.226,3.249,3.273,3.295,3.317,3.339,3.36,3.38,3.4,3.419,3.437,3.455,3.472,3.489,3.505,3.52,3.534,3.548,3.56],"HFHP":[0,-0.004,-0.009,-0.013,-0.008,0.011,0.046,0.094,0.151,0.211,0.271,0.329,0.382,0.431,0.474,0.512,0.547,0.578,0.607,0.636,0.664,0.692,0.722,0.754,0.788,0.825,0.864,0.907,0.953,1.002,1.054,1.109,1.167,1.228,1.291,1.357,1.426,1.497,1.57,1.645,1.721,1.799,1.879,1.96,2.042,2.125,2.208,2.293,2.377,2.462,2.548,2.633,2.718,2.803,2.888,2.972,3.056,3.139,3.221,3.302,3.383,3.461,3.539,3.614,3.687,3.759,3.828,3.896,3.961,4.024,4.085,4.144,4.201,4.255,4.307,4.357,4.405,4.451,4.495,4.536,4.576,4.613,4.649,4.682,4.714,4.744,4.771,4.798,4.822,4.845,4.866,4.886,4.904,4.92,4.935,4.949,4.961,4.972,4.982,4.991,4.998,5.005,5.01,5.014,5.017,5.02,5.021,5.021,5.021,5.02,5.018,5.015,5.011,5.007,5.002,4.996,4.99,4.983,4.975,4.967,4.958]}},{"profile":"smaller_reference","carbType":"hvidt_mel","startBG":5.5,"dt":0.5,"sampleMinutes":5,"curves":{"LFLP":[0,-0.004,-0.011,-0.012,0.003,0.043,0.112,0.208,0.323,0.447,0.573,0.695,0.806,0.903,0.984,1.048,1.094,1.123,1.137,1.136,1.122,1.097,1.063,1.022,0.975,0.923,0.868,0.811,0.754,0.696,0.638,0.582,0.527,0.474,0.423,0.375,0.329,0.286,0.245,0.207,0.171,0.138,0.108,0.08,0.055,0.031,0.01,-0.009,-0.026,-0.041,-0.055,-0.067,-0.077,-0.086,-0.093,-0.099,-0.105,-0.108,-0.111,-0.113,-0.114,-0.114,-0.114,-0.112,-0.11,-0.108,-0.105,-0.101,-0.097,-0.093,-0.088,-0.083,-0.078,-0.072,-0.066,-0.06,-0.054,-0.048,-0.041,-0.035,-0.028,-0.022,-0.015,-0.009,-0.002,0.005,0.011,0.018,0.024,0.031,0.037,0.043,0.049,0.055,0.061,0.067,0.073,0.078,0.084,0.089,0.094,0.099,0.104,0.109,0.113,0.118,0.122,0.126,0.13,0.134,0.138,0.141,0.145,0.148,0.151,0.154,0.157,0.16,0.162,0.165,0.167],"LFHP":[0,-0.004,-0.011,-0.012,0.003,0.043,0.113,0.209,0.325,0.452,0.582,0.71,0.829,0.937,1.032,1.111,1.176,1.225,1.261,1.284,1.295,1.297,1.29,1.276,1.257,1.234,1.208,1.18,1.151,1.122,1.093,1.066,1.039,1.015,0.992,0.972,0.954,0.939,0.926,0.915,0.907,0.901,0.898,0.896,0.897,0.9,0.904,0.911,0.918,0.928,0.938,0.95,0.962,0.976,0.99,1.005,1.02,1.036,1.052,1.068,1.085,1.101,1.117,1.134,1.15,1.165,1.181,1.196,1.21,1.224,1.238,1.251,1.264,1.276,1.287,1.298,1.308,1.318,1.327,1.335,1.343,1.351,1.357,1.363,1.369,1.374,1.378,1.382,1.386,1.389,1.391,1.393,1.395,1.396,1.396,1.396,1.396,1.396,1.395,1.394,1.392,1.39,1.388,1.385,1.382,1.379,1.376,1.372,1.368,1.364,1.36,1.355,1.351,1.346,1.341,1.335,1.33,1.324,1.319,1.313,1.307],"HFLP":[0,-0.004,-0.011,-0.012,0.001,0.036,0.096,0.178,0.274,0.375,0.474,0.567,0.649,0.718,0.774,0.815,0.844,0.861,0.869,0.869,0.862,0.852,0.838,0.824,0.809,0.795,0.782,0.772,0.764,0.76,0.758,0.76,0.765,0.773,0.785,0.8,0.817,0.838,0.861,0.887,0.915,0.945,0.977,1.011,1.046,1.083,1.122,1.161,1.202,1.243,1.286,1.328,1.372,1.416,1.46,1.505,1.55,1.595,1.64,1.685,1.73,1.775,1.819,1.864,1.908,1.952,1.995,2.038,2.081,2.123,2.165,2.207,2.247,2.288,2.328,2.367,2.406,2.444,2.481,2.518,2.554,2.59,2.625,2.659,2.693,2.726,2.758,2.79,2.821,2.852,2.881,2.91,2.939,2.967,2.994,3.02,3.046,3.071,3.095,3.119,3.141,3.164,3.185,3.206,3.226,3.246,3.265,3.283,3.301,3.317,3.333,3.349,3.364,3.378,3.391,3.404,3.416,3.427,3.438,3.448,3.458],"HFHP":[0,-0.004,-0.011,-0.012,0.001,0.036,0.097,0.179,0.276,0.379,0.482,0.58,0.67,0.749,0.816,0.871,0.916,0.952,0.98,1.001,1.018,1.032,1.044,1.056,1.068,1.082,1.098,1.116,1.137,1.162,1.189,1.221,1.256,1.294,1.336,1.381,1.429,1.48,1.534,1.59,1.649,1.709,1.772,1.836,1.902,1.97,2.038,2.108,2.178,2.249,2.321,2.393,2.464,2.536,2.608,2.68,2.751,2.822,2.892,2.962,3.03,3.098,3.165,3.231,3.296,3.36,3.422,3.483,3.542,3.6,3.656,3.709,3.761,3.812,3.86,3.906,3.951,3.994,4.035,4.074,4.112,4.147,4.181,4.214,4.245,4.274,4.302,4.328,4.352,4.376,4.397,4.418,4.437,4.455,4.471,4.487,4.501,4.513,4.525,4.536,4.545,4.554,4.561,4.568,4.573,4.578,4.582,4.584,4.586,4.587,4.587,4.587,4.585,4.583,4.58,4.577,4.573,4.568,4.562,4.556,4.549]}}];
+const el = id => document.getElementById(id);
+const number = (v, places=2) => v.toFixed(places).replace('-', '−');
+const signed = (v, places=2) => (v > 0 ? '+' : '') + number(v, places);
+
+function draw() {
+    const meal = el('meal').value;
+    if (meal === 'LFLP') el('paired').checked = false;
+    el('paired').disabled = meal === 'LFLP';
+    const paired = el('paired').checked;
+    const end = el('late').checked ? 600 : 300;
+    const profile = models[Number(el('profile').value)];
+    const values = profile.curves[meal].map((y,i) => y - (paired ? profile.curves.LFLP[i] : 0));
+    // De publicerede grænser gælder hvert måltid. En forskel kræver viden om
+    // kovariansen mellem de parrede udfald, så grænserne trækkes aldrig fra hinanden.
+    const points = study.minutes.map((t,i) => {
+        const [mean, low, high] = study[meal][i];
+        return { t, low, high, reported:mean - (paired ? study.LFLP[i][0] : 0), model:values[t / 5] };
+    });
+    const label = paired ? 'Difference from reference (mmol/L)' : 'Change from baseline (mmol/L)';
+    const w = Math.max(256, Math.round(el('chart').getBoundingClientRect().width));
+    const h = w < 500 ? 302 : 362, left=37, right=w-15, top=33, bottom=h-46;
+    const x = t => left + (right-left)*t/end, y = level => bottom - (bottom-top)*(level+5)/11;
+    const pieces = ['<title id="graph-title">'+label+'</title><desc id="graph-description">Model curve and study means. Values are listed in the table.</desc>'];
+    const line = (x1,y1,x2,y2,stroke,width=1) => '<line x1="'+x1+'" x2="'+x2+'" y1="'+y1+'" y2="'+y2+'" stroke="'+stroke+'" stroke-width="'+width+'"/>';
+    const text = (x,y,label,align='middle') => '<text x="'+x+'" y="'+y+'" text-anchor="'+align+'">'+label+'</text>';
+    pieces.push(text(0,16,label,'start'));
+    if (end === 600) {
+        pieces.push('<rect x="'+x(300)+'" y="'+top+'" width="'+(right-x(300))+'" height="'+(bottom-top)+'" fill="#ecf1f3"/>');
+        pieces.push(text(x(450),bottom-8,'Model only'));
+    }
+    for (const tick of [-4,-2,0,2,4,6]) {
+        pieces.push(line(left,y(tick),right,y(tick),tick ? '#e5ecee' : '#879fa9'));
+        pieces.push(text(left-9,y(tick)+4,number(tick,0),'end'));
+    }
+    const step = end===600 && w<480 ? 150 : 60;
+    for (let t=0;t<=end;t+=step) pieces.push(text(x(t),bottom+16,t));
+    pieces.push(text((left+right)/2,h-4,'Minutes after breakfast'));
+    const path = values.slice(0,end/5+1).map((v,i)=>(i?'L':'M')+x(i*5).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
+    pieces.push('<path d="'+path+'" stroke="#075c87" stroke-width="2.8" fill="none" stroke-linejoin="round"/>');
+    for (const p of points) {
+        const cx=x(p.t);
+        if (!paired) {
+            pieces.push(line(cx,y(p.low),cx,y(p.high),'#b14215',1.5));
+            for (const v of [p.low,p.high]) pieces.push(line(cx-3,y(v),cx+3,y(v),'#b14215',1.5));
+        }
+        pieces.push('<circle cx="'+cx+'" cy="'+y(p.reported)+'" r="4.3" fill="#b14215" stroke="white" stroke-width="1"><title>'+
+            p.t+' min · study '+signed(p.reported,1)+' · model '+signed(p.model)+'</title></circle>');
+    }
+    el('chart').setAttribute('viewBox','0 0 '+w+' '+h);
+    el('chart').innerHTML=pieces.join('');
+    el('limits').textContent=paired ? 'Differences of reported means' : 'Bars show 95% confidence intervals';
+    el('caption').textContent = paired ? 'Each meal’s change is compared with the reference at the same time. Uncertainty for the paired difference cannot be derived from the two individual intervals.' :
+        'The line joins five-minute model readings. Points are selected study means. The time of the highest group mean can differ from the average time of individual peaks.';
+    el('interval-head').hidden=paired;
+    el('study-head').textContent=paired ? 'Study difference' : 'Study';
+    el('rows').innerHTML=points.map(p=>'<tr><td>'+p.t+'</td><td>'+signed(p.model)+'</td><td>'+signed(p.reported,1)+'</td>'+
+        (paired?'':'<td>'+number(p.low,1)+' to '+number(p.high,1)+'</td>')+'</tr>').join('');
+    const report = p => 'At '+p.t+' minutes the model gives '+signed(p.model)+' and the study '+signed(p.reported,1)+' mmol/L.';
+    const index = paired && meal==='LFHP' ? 2 : paired && meal==='HFLP' ? 3 : 1;
+    el('readout').textContent=report(points[index])+' '+report(points[4]);
+}
+document.querySelectorAll('select,input').forEach(field=>field.addEventListener('change',draw));
+window.addEventListener('resize',draw);
+draw();
+</script>
+</body>
+</html>

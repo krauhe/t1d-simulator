@@ -25,6 +25,29 @@ const alarms = events => events.filter(event => event.type === 'cgm-low-alarm');
 let passed = 0;
 function test(name, run) { run(); passed++; console.log(`PASS ${name}`); }
 
+test('CGM bevarer femminuttersrytmen ved brøkdele af et minut og genoptagelse', () => {
+    for (const dt of [1, 0.9, 0.5, 0.2, 0.1]) {
+        let e = engine(0);
+        const times = [];
+        for (let tick = 1; tick <= Math.round(360 / dt); tick++) {
+            e.step(dt);
+            if (e.consumeEvents().some(event => event.type === 'cgm-sample')) {
+                times.push(e.lastCgmCalculationTime);
+            }
+            if (tick === 77) {
+                const next = engine(0);
+                next.importState(e.exportState());
+                e = next;
+            }
+        }
+        assert.equal(times.length, 72, 'målinger på seks timer ved dt=' + dt);
+        times.forEach((time, n) => {
+            const delay = time - (times[0] + n * 5);
+            assert(delay >= -1e-8 && delay < dt + 1e-8, 'forsinkelse ' + delay + ' min ved dt=' + dt);
+        });
+    }
+});
+
 test('CGM-grænse, rolig lav måling og genaktivering', () => {
     const e = engine(720);
     assert.equal(alarms(sample(e, 4.0)).length, 0);

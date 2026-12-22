@@ -27,6 +27,8 @@ tests/meal-literature-release-check.cjs defines qualitative targets before runni
 
 **⚠️ DELVIST:** These checks approximate the protocol, not its participants or measured response magnitude. Carbohydrate composition, physical weight, basal state and simulator CGM are assumptions. The combined meal continues rising at the 300-minute boundary in both versions; its final peak is unidentified and not quantitatively validated. Wolpert's closed-loop protocol and Bell's different bolus regimen were not reproduced. No mechanistic partition can be fitted from these results alone.
 
+**⚠️ DELVIST (2026-12-18).** The [dashboard follow-up](2026-12-18_dashboard-review.md#breakfast) extends each combined-meal trace to 600 minutes with matched reference and basal-only controls. The largest simulated values occur at 520–555 minutes. Only minutes 0–300 can be compared with the study. The original boundary and the October outputs are preserved.
+
 ### Fibre
 
 tests/meal-fiber-release-check.cjs isolates the existing fibre proxy in a constructed 30 g carbohydrate meal, with the same starch fraction/downstream time and 0/3/6 g fibre. At both dt 0.5 and 0.1, more fibre delays cumulative systemic appearance at 30/60/120 minutes. Mass balance remains within 1e-8 g; the largest time-step difference in cumulative appearance is 0.002684 g.
@@ -65,3 +67,5 @@ Two bounded Codex agents checked meal literature/protocol behavior and release r
 Private outputs: .local-artifacts/2026-10-25-release-meal-check/ contains complete traces, source hashes and detailed protocol limitations; .local-artifacts/2026-10-25-final-release/ contains final test logs. Public reproducible inputs are the two release-check scripts and the existing comparison script. Original source coverage is recorded in the calibration audit; this review adds no new literature claim or coefficient.
 
 Status summary: two concrete diagnostic/documentation faults corrected, the intended meal reference updated selectively, and current gameplay accepted for beta release with explicit model limitations. Committed-artifact browser verification and actual deployment remain separate execution gates after this preflight record.
+
+**Follow-up status, 18 December 2026.** The observational window is now distinguished from the simulated maximum. Timing and magnitude remain open. No December release was authorised by this record.

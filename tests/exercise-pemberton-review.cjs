@@ -149,39 +149,44 @@ function pair({ duration = 23, intensity = 'Medium', type = 'cardio',
         sampleAge: round(activity.totalSimMinutes - activity.lastCgmCalculationTime),
         minBG: round(minBG), trace };
 }
-const rows = [];
-for (const duration of [10, 15, 20, 23, 30]) {
-    for (const intensity of ['Lav', 'Medium', 'Høj']) rows.push(pair({ duration, intensity }));
-}
-const context = [];
-for (const targetCGM of [10.7, 11.7, 13.1]) {
-    for (const iobPerKg of [0, 0.01, 0.03]) {
-        for (const age of [60, 120, 180]) context.push(pair({ targetCGM, iobPerKg, age }));
+// De parrede starttilstande kan genbruges af undersøgelser af samspillet
+// mellem cardio og insulin. Hovedkørslen må ikke udløses ved import.
+module.exports = { matchedStart, clone, pair };
+if (require.main === module) {
+    const rows = [];
+    for (const duration of [10, 15, 20, 23, 30]) {
+        for (const intensity of ['Lav', 'Medium', 'Høj']) rows.push(pair({ duration, intensity }));
     }
-}
-const types = ['cardio', 'blandet', 'styrke'].map(type => pair({ type }));
-const convergence = [1, 0.25, 0.125].map(dt => pair({ dt }));
-const flat = ['Lav', 'Medium', 'Høj'].map(intensity => pair({ intensity, flat: true }));
-const flatConvergence = [0.25, 0.125].map(dt => pair({ dt, flat: true }));
-assert(Math.abs(flatConvergence[0].extraCGM - flatConvergence[1].extraCGM) < 0.03);
-assert(Math.abs(convergence[1].extraCGM - convergence[2].extraCGM) < 0.03,
-    'Motionsforskellen skal være numerisk stabil ved finere tidsstep');
-const compact = row => Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'trace'));
-if (process.argv.includes('--json')) {
-    console.log(JSON.stringify({ source: '10.1111/dme.70146',
-        status: 'STUDY-INFORMED SENSITIVITY TEST, NOT COHORT REPLICATION',
-        engineHashes: Object.fromEntries(['hovorka.js', 'physiology-engine.js'].map(file =>
-            [file, crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, '../js', file))).digest('hex')])),
-        profile, rows, context, types, convergence, flat, flatConvergence }, null, 2));
-} else {
-    const concise = row => row.excluded ? row : Object.fromEntries(
-        ['duration', 'intensity', 'type', 'age', 'dt', 'targetCGM', 'iobPerKg', 'startSlope',
-            'activityCGMChange', 'restCGMChange', 'extraCGM'].map(key => [key, row[key]]));
-    console.log('Varighed/intensitet:'); console.table(rows.map(concise));
-    console.log('Start-BG, studie-IOB og bolusalder:'); console.table(context.map(concise));
-    console.log('Typer:'); console.table(types.map(concise));
-    console.log('Numerik:'); console.table(convergence.map(concise));
-    console.log('Fladt start-CGM:'); console.log(JSON.stringify(flat.map(compact), null, 2));
-    console.log('Flad numerik:'); console.table(flatConvergence.map(concise));
-    console.log('Tekniske assertions bestået. Ingen automatisk fysiologisk PASS-grænse.');
+    const context = [];
+    for (const targetCGM of [10.7, 11.7, 13.1]) {
+        for (const iobPerKg of [0, 0.01, 0.03]) {
+            for (const age of [60, 120, 180]) context.push(pair({ targetCGM, iobPerKg, age }));
+        }
+    }
+    const types = ['cardio', 'blandet', 'styrke'].map(type => pair({ type }));
+    const convergence = [1, 0.25, 0.125].map(dt => pair({ dt }));
+    const flat = ['Lav', 'Medium', 'Høj'].map(intensity => pair({ intensity, flat: true }));
+    const flatConvergence = [0.25, 0.125].map(dt => pair({ dt, flat: true }));
+    assert(Math.abs(flatConvergence[0].extraCGM - flatConvergence[1].extraCGM) < 0.03);
+    assert(Math.abs(convergence[1].extraCGM - convergence[2].extraCGM) < 0.03,
+        'Motionsforskellen skal være numerisk stabil ved finere tidsstep');
+    const compact = row => Object.fromEntries(Object.entries(row).filter(([key]) => key !== 'trace'));
+    if (process.argv.includes('--json')) {
+        console.log(JSON.stringify({ source: '10.1111/dme.70146',
+            status: 'STUDY-INFORMED SENSITIVITY TEST, NOT COHORT REPLICATION',
+            engineHashes: Object.fromEntries(['hovorka.js', 'physiology-engine.js'].map(file =>
+                [file, crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, '../js', file))).digest('hex')])),
+            profile, rows, context, types, convergence, flat, flatConvergence }, null, 2));
+    } else {
+        const concise = row => row.excluded ? row : Object.fromEntries(
+            ['duration', 'intensity', 'type', 'age', 'dt', 'targetCGM', 'iobPerKg', 'startSlope',
+                'activityCGMChange', 'restCGMChange', 'extraCGM'].map(key => [key, row[key]]));
+        console.log('Varighed/intensitet:'); console.table(rows.map(concise));
+        console.log('Start-BG, studie-IOB og bolusalder:'); console.table(context.map(concise));
+        console.log('Typer:'); console.table(types.map(concise));
+        console.log('Numerik:'); console.table(convergence.map(concise));
+        console.log('Fladt start-CGM:'); console.log(JSON.stringify(flat.map(compact), null, 2));
+        console.log('Flad numerik:'); console.table(flatConvergence.map(concise));
+        console.log('Tekniske assertions bestået. Ingen automatisk fysiologisk PASS-grænse.');
+    }
 }

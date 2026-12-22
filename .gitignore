@@ -3,6 +3,8 @@
 docs/references/*.pdf
 docs/references/*.html
 docs/references/*.xml
+docs/references/*.png
+docs/references/*_pages/
 
 # Wishlist over relevante artikler bag paywall — vedligeholdes lokalt af science-reviewer-skillen
 docs/references/_paywalled-wishlist.txt
@@ -31,6 +33,9 @@ docs/game-literature/screenshots/
 
 # Lokale Claude/Codex runtime-data og sessionsartefakter
 .codex/
+.codex-attachments/
+.clineignore
+.clinerules/
 .playwright-mcp/
 
 # Lokale Claude skills der synces via Dropbox. Codex' projekt-skills bor i

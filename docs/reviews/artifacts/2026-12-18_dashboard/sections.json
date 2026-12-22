@@ -1,0 +1,1044 @@
+{
+  "date": "2026-12-18",
+  "scope": "Local browser runs on the same development engine, immediately before and after the dashboard review. Counts are labels rendered by the page. Warnings include evidence limitations. A green section can still disagree with measured human responses.",
+  "sha256": {
+    "dashboard": "a216f2fb26104791f7a195f02067153a9c6eb4cb01a0afca5c3d7a55189408b8",
+    "engine": "7cd27f92d030fdd9b7edd9ebc8b01a54e0c3d4eee285a6295bd3116ee725a3ab"
+  },
+  "before": {
+    "total": 51,
+    "errors": 0,
+    "failed": 0,
+    "warnings": 4,
+    "descriptive": 6
+  },
+  "after": {
+    "total": 51,
+    "errors": 0,
+    "failed": 0,
+    "warnings": 7,
+    "descriptive": 1
+  },
+  "sections": [
+    {
+      "number": 1,
+      "id": "A.1",
+      "title": "Baseline without corrections — basal insulin only",
+      "anchor": "baseline-without-corrections-basal-insulin-only",
+      "line": 1577,
+      "before": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Sampled nadir 4.97 mmol/L (expected ≥3.5).\n\n✓ Maximum BG slope at hour 8.1 (expected positive between hours 5 and 11).\n\n✓ Peak BG at hour 24.0 follows the maximum slope at hour 8.1.\n\nNet change over 24 h is 13.8 mmol/L."
+    },
+    {
+      "number": 2,
+      "id": "A.2",
+      "title": "Circadian ISF — Same insulin dose morning vs. evening",
+      "anchor": "circadian-isf-same-insulin-dose-morning-vs-evening",
+      "line": 1640,
+      "before": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Effects at treated nadir, morning 6.31 and evening 8.13 mmol/L (both expected positive).\n\n✓ Evening/morning ratio 1.29× (expected >1.1 and <2.5).\n\n✓ Morning control change at the treated nadir 3.73 mmol/L (expected positive).\n\nSix-hour control changes are 5.43 mmol/L in the morning and 8.29 mmol/L in the evening."
+    },
+    {
+      "number": 3,
+      "id": "A.3",
+      "title": "Circadian ISF curve — direct display of circadianISF over 24h",
+      "anchor": "circadian-isf-curve-direct-display-of-circadianisf-over-24h",
+      "line": 1726,
+      "before": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 4,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ 08:00 factor 0.700 (expected 0.700).\n\n✓ 14:00 factor 1.000 (expected 1.000).\n\n✓ Evening and overnight plateau matches 1.200.\n\n✓ Sampled slopes follow the expected fall and rise."
+    },
+    {
+      "number": 4,
+      "id": "A.4",
+      "title": "Dawn contribution — matched module on vs. off",
+      "anchor": "dawn-contribution-matched-module-on-vs-off",
+      "line": 1796,
+      "before": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 4,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Starting BG and sampled basal delivery match.\n\n✓ BG difference at 08:00 is 1.07 mmol/L (expected >0.10).\n\n✓ Hepatic production at 08:00 is 1.016 with dawn and 0.748 mmol/min without it (expected higher with dawn).\n\n✓ At 08:00 the enabled arm has ISF factor 0.700 and hepatic drive 0.150 (expected 0.70 and 0.15). Disabled signals remain neutral."
+    },
+    {
+      "number": 5,
+      "id": "A.5",
+      "title": "Carbohydrates morning vs. evening — 40g without insulin",
+      "anchor": "carbohydrates-morning-vs-evening-40g-without-insulin",
+      "line": 1916,
+      "before": {
+        "status": "descriptive",
+        "passed": 0,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Meal minus control at each meal peak is 10.0 mmol/L in the morning and 11.3 mmol/L in the evening (both expected positive).\n\nThese are whole-model BG effects. Assigning a difference to intestinal absorption or dawn alone would require a separate comparison. A.6 adds a fixed insulin input."
+    },
+    {
+      "number": 6,
+      "id": "A.6",
+      "title": "Meal + fixed insulin input — 40g + 4U morning vs. evening",
+      "anchor": "meal-fixed-insulin-input-40g-4u-morning-vs-evening",
+      "line": 1988,
+      "before": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ 4 of 4 arms recorded 40g and positive glucose appearance at minute 5.\n\n✓ Maximum 4U effect against each meal-only control is 10.53 and 14.15 mmol/L (both expected positive).\n\n✓ Morning and evening treated curves differ by more than 0.2 mmol/L at their peaks or nadirs (peaks 12.5 vs. 14.6, nadirs 6.0 vs. 6.0)."
+    },
+    {
+      "number": 7,
+      "id": "B.1",
+      "title": "Insulin dose-response — 1U, 3U, 5U, 8U at 14:00",
+      "anchor": "insulin-dose-response-1u-3u-5u-8u-at-14-00",
+      "line": 2078,
+      "before": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ 1U maximum effect 2.51 mmol/L (model check >1.5 and <5.0).\n\n✓ The four effects are positive and increase strictly in this scenario."
+    },
+    {
+      "number": 8,
+      "id": "B.2",
+      "title": "IOB accumulation — 3U + 3U 30 min apart vs. 6U single",
+      "anchor": "iob-accumulation-3u-3u-30-min-apart-vs-6u-single",
+      "line": 2149,
+      "before": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ First-minute rapid IOB 4.68 and 2.34 U (expected 78% of 6U and 3U). Displayed values should match the injections and control IOB should stay zero.\n\n✓ The split profile matches the delayed sum and lower peak expected for overlapping doses."
+    },
+    {
+      "number": 9,
+      "id": "B.3",
+      "title": "Long-acting basal profile — onset, plateau, tail and delivered amount",
+      "anchor": "long-acting-basal-profile-onset-plateau-tail-and-delivered-amount",
+      "line": 2218,
+      "before": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Largest minute-by-minute deviation from the specified trapezoid is 0.000 mU/min (expected <0.02).\n\n✓ Integrated delivery is 16.40 U (expected 16.40 U after 82% bioavailability, tolerance 0.10 U)."
+    },
+    {
+      "number": 10,
+      "id": "C.1",
+      "title": "Carbohydrate dose-response — 10g, 30g, 60g at 14:00",
+      "anchor": "carbohydrate-dose-response-10g-30g-60g-at-14-00",
+      "line": 2369,
+      "before": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Strict increase in maximum BG difference from control across all four loads."
+    },
+    {
+      "number": 11,
+      "id": "C.2",
+      "title": "Food presets — Meals (pizza effect zone)",
+      "anchor": "food-presets-meals-pizza-effect-zone",
+      "line": 2427,
+      "before": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Each meal peak exceeds the no-food peak.\n\n✓ Matched pasta recipe, 5 vs 25 g fat. At 60 min, 13.03 vs 12.33 g of carbohydrate have exited the intestinal pool before the bioavailability factor. With FFA resistance disabled in both arms, the expected difference is at least 0.01 g at the displayed precision.\n\nPreset slopes are descriptive. The meals differ in carbohydrate, protein, fat, weight and eating time."
+    },
+    {
+      "number": 12,
+      "id": "C.3",
+      "title": "Food presets — Low-carb foods + protein/fat",
+      "anchor": "food-presets-low-carb-foods-protein-fat",
+      "line": 2511,
+      "before": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ All six presets must exceed control at a matched time.\n\n✓ Steak above yoghurt, maximum differences +5.4 vs +4.6 mmol/L\n\n✓ Salad below steak, maximum differences +1.5 vs +5.4 mmol/L"
+    },
+    {
+      "number": 13,
+      "id": "C.4",
+      "title": "Fast-carbohydrate presets — 10g carbohydrate each",
+      "anchor": "fast-carbs-10g",
+      "line": 2580,
+      "before": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Juice must reach maximum BG slope before dextrose, banana and chocolate.\n\nThe 2h index compares positive areas above the no-food curve. The speed index compares maximum BG slopes. Both use dextrose = 100 and describe this simulation only.\n\nAll four interventions contain exactly 10 g carbohydrate. Carb type, protein, fat, portion weight and eating time vary together."
+    },
+    {
+      "number": 14,
+      "id": "C.5",
+      "title": "Carb-type comparison — 25g carbohydrate, 7 selected profiles (8h window)",
+      "anchor": "carb-type-comparison-25g-carbohydrate-7-selected-profiles-8h-window",
+      "line": 2729,
+      "before": {
+        "status": "partial",
+        "passed": 4,
+        "failed": 0,
+        "warnings": 1
+      },
+      "after": {
+        "status": "partial",
+        "passed": 4,
+        "failed": 0,
+        "warnings": 1
+      },
+      "conclusion": "✓ Historical check — gastric τ must not fall by more than 0.5 min between neighbours. liquid sugar (juice): 16, dextrose (solid glucose): 25, fruit (banana): 42, white flour (pasta): 60, mixed (default): 60, vegetable (salad): 73, whole grain (oatmeal): 78 min\n\n✓ Historical check — neighbouring maximum slopes may increase by up to 1.2 mmol/L/h. liquid sugar (juice): 14.26, dextrose (solid glucose): 8.67, fruit (banana): 6.37, white flour (pasta): 3.75, mixed (default): 3.95, vegetable (salad): 4.04, whole grain (oatmeal): 3.30 mmol/L/h\n\n✓ Historical check — time to maximum slope may fall by up to 3 min between neighbours. liquid sugar (juice): 13.5m, dextrose (solid glucose): 20.5m, fruit (banana): 29.5m, white flour (pasta): 45.5m, mixed (default): 44.5m, vegetable (salad): 42.5m, whole grain (oatmeal): 52.5m\n\nFive-minute sampling is coarser than the 3 min timing tolerance. Using only every fifth sample, the pairs above tolerance are white flour (pasta) → mixed (default) (47.5 → 42.5 min). The one-minute samples determine the result.\n\n✓ Historical check — AUC spread 13% across 25g servings (internal threshold <35%): liquid sugar (juice): 2082, dextrose (solid glucose): 2033, fruit (banana): 1991, white flour (pasta): 1860, mixed (default): 1878, vegetable (salad): 1890, whole grain (oatmeal): 1821 mmol·min/L\n\nEvidence boundary These checks track internal behaviour. Glucose slope and AUC also depend on insulin action, glucose disposal and hepatic production. The current fibre modifier acts on gastric transport. The model has no separate intestinal fibre-viscosity state. The need for such a mechanism and the provisional profile times remain open calibration questions."
+    },
+    {
+      "number": 15,
+      "id": "C.6",
+      "title": "Macronutrients — fat and protein vs. pure carbohydrates",
+      "anchor": "macronutrients-fat-and-protein-vs-pure-carbohydrates",
+      "line": 2928,
+      "before": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Expected increases with protein. Model glucagon signal at 180 min is 0.134 vs 0.000. Mean BG difference at 180–300 min is 1.23 mmol/L.\n\n✓ Expected reductions with fat. By 60 min, 11.06 vs 12.12 g left the intestinal pool before the bioavailability factor. Maximum slopes are 5.36 vs 5.96 mmol/L/h."
+    },
+    {
+      "number": 16,
+      "id": "C.7",
+      "title": "Low-carb model response — varying protein-linked insulin input",
+      "anchor": "low-carb-model-response-varying-protein-linked-insulin-input",
+      "line": 3002,
+      "before": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "partial",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 2
+      },
+      "conclusion": "✓ Each input increase lowered BG at one or more sample times during the first 180 min.\n\n⚠ Mean BG did not fall at every step for 75g protein (25% → 30%, 4.287 → 4.293 mmol/L, BG differences at 180 and 300 min -0.20 and 0.13 mmol/L). Small differences between these sampled means are sensitive to time resolution.\n\n⚠ Simulated nadir below 4 mmol/L for 50g protein at 30%, 75g protein at 25%, 75g protein at 30%."
+    },
+    {
+      "number": 17,
+      "id": "C.8",
+      "title": "Low-carb model response — varying fat-linked insulin input",
+      "anchor": "low-carb-model-response-varying-fat-linked-insulin-input",
+      "line": 3124,
+      "before": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Mean BG at 180–300 min fell at each of the four input steps.\n\nOnly insulin input varies. These curves cannot establish a treatment strategy or identify the separate effect of fat."
+    },
+    {
+      "number": 18,
+      "id": "D.1",
+      "title": "Fixed characters — Oscar, Erik and Frank with the same 1U model input",
+      "anchor": "fixed-characters-oscar-erik-and-frank-with-the-same-1u-model-input",
+      "line": 3216,
+      "before": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Both arms use the listed weight, ISF and ICR for each character.\n\n✓ Effects for Oscar, Erik and Frank are 5.77, 2.43, 1.14 mmol/L (expected positive in descending order)."
+    },
+    {
+      "number": 19,
+      "id": "D.2",
+      "title": "Body-size isolation — Oscar, Erik and Frank bodies at fixed ISF/ICR",
+      "anchor": "body-size-isolation-oscar-erik-and-frank-bodies-at-fixed-isf-icr",
+      "line": 3297,
+      "before": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ The paired runs match the fixed ISF and ICR and weight-scaled distribution volumes.\n\n✓ Effects for 40, 70 and 100 kg are 4.42, 2.43, 1.65 mmol/L (expected positive in descending order)."
+    },
+    {
+      "number": 20,
+      "id": "D.3",
+      "title": "Frank — supported large-body character boundary",
+      "anchor": "frank-supported-large-body-character-boundary",
+      "line": 3376,
+      "before": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ The three runs match Frank’s parameters.\n\n✓ One-minute baseline BG range is 5.0–19.4 mmol/L.\n\n✓ Frank’s 3U maximum effect is 3.9 mmol/L against control (expected >0.5)."
+    },
+    {
+      "number": 21,
+      "id": "D.4",
+      "title": "Oscar — supported child-body character boundary",
+      "anchor": "oscar-supported-child-body-character-boundary",
+      "line": 3445,
+      "before": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ The four runs match Oscar’s parameters.\n\n✓ One-minute baseline BG range is 5.0–19.2 mmol/L.\n\n✓ Oscar’s maximum effects are 5.8 and 11.0 mmol/L (expected 0 < 1U effect < 2U effect)."
+    },
+    {
+      "number": 22,
+      "id": "E.1",
+      "title": "Exercise from steady state — 60 min cardio, strength and mixed",
+      "anchor": "exercise-from-steady-state-60-min-cardio-strength-and-mixed",
+      "line": 3531,
+      "before": {
+        "status": "checks-passed",
+        "passed": 5,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 5,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Control remains stable (5.50 → 5.49 mmol/L).\n\n✓ Acute BG ordering at 60 min: cardio 2.67 < mixed 3.67 < strength 5.67 mmol/L.\n\n✓ Strength activates a larger exercise-driven hepatic response and higher peak liver glucose production than cardio.\n\n✓ Medium strength reproduces the 4 October 2026 model regression: +0.17 mmol/L at 60 min. This is not a clinical target.\n\n✓ All exercise types retain higher effective insulin sensitivity at 8 h."
+    },
+    {
+      "number": 23,
+      "id": "E.2",
+      "title": "Strength training — intensity regression and flux comparison",
+      "anchor": "strength-training-intensity-regression-and-flux-comparison",
+      "line": 3709,
+      "before": {
+        "status": "checks-passed",
+        "passed": 4,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 4,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Low/medium/high intensity reproduces the 4 October 2026 model regression: +0.08 / +0.17 / +0.37 mmol/L. These values describe the implementation, not clinical acceptance intervals.\n\n✓ Medium strength at 45 min. Extra EGP 1.35 mmol/L (comparison range 0.65–1.43) and contraction uptake 1.19 mmol/L (internal range 0.80–1.70).\n\nYoung et al. (2023) reported total glucose disposal. The contraction term represents only part of that endpoint.\n\n✓ Exercise-driven hepatic response is intensity-ordered.\n\n✓ Post-exercise insulin sensitivity remains above control for all three intensities."
+    },
+    {
+      "number": 24,
+      "id": "E.3",
+      "title": "Activity matrix — 60 min cardio, strength and mixed at all intensities",
+      "anchor": "activity-matrix-60-min-cardio-strength-and-mixed-at-all-intensities",
+      "line": 3884,
+      "before": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 5,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Cardio < mixed < strength for acute ΔBG at all three intensities.\n\n✓ The strength-training rise increases from low to medium to high intensity.\n\n✓ In this protocol, both cardio and mixed activity show larger 60-minute BG falls at higher intensity.\n\n✓ Peak hepatic drive is highest for strength at each intensity.\n\n✓ All nine scenarios remain finite through the 3-hour observation."
+    },
+    {
+      "number": 25,
+      "id": "E.4",
+      "title": "Rapid-insulin timing around cardio — BG over time",
+      "anchor": "rapid-insulin-timing-around-cardio-bg-over-time",
+      "line": 4052,
+      "before": {
+        "status": "checks-passed",
+        "passed": 4,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 5,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ All five curves begin at the same finite 10.0 mmol/L steady state.\n\n✓ The pre-intervention curves agree and every cardio arm shows contraction uptake and stops after 60 active minutes.\n\n✓ Bolus and activity events change rates, not BG instantaneously.\n\n✓ Every rapid-insulin arm is below the no-additional-insulin control at the end of cardio.\n\n✓ At 60 minutes, earlier bolus timing produces a larger modeled BG reduction: −60, −30, 0, +30, then control."
+    },
+    {
+      "number": 26,
+      "id": "E.5",
+      "title": "Long activity continuity — 180 min strength without a stop-time switch",
+      "anchor": "long-activity-continuity-180-min-strength-without-a-stop-time-switch",
+      "line": 4265,
+      "before": {
+        "status": "checks-passed",
+        "passed": 4,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 4,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Insulin-mediated sensitivity remains near baseline at 45 and 75 minutes of ongoing exercise.\n\n✓ ISF increases across the sampled minutes 75, 90 and 120 and exceeds control at 150 min.\n\n✓ The activity stops at 180 min. The largest adjacent ISF change over minutes 179–181 is 0.006 mmol/L/U.\n\n✓ Hepatic drive halves over the 30 minutes after stop while sensitivity remains above control."
+    },
+    {
+      "number": 27,
+      "id": "F.1",
+      "title": "Counter-regulation dose-response — 4U, 8U, 12U, 16U overdose from BG=8",
+      "anchor": "counter-regulation-dose-response-4u-8u-12u-16u-overdose-from-bg-8",
+      "line": 4405,
+      "before": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Nadirs are non-increasing and sampled time below 2.0 mmol/L is non-decreasing across all inputs.\n\n✓ The acute signal rises in each low-glucose arm with stress enabled and stays within the 0.4 cap.\n\n✓ Minutes below 2.0 mmol/L at 8 U are 149 with stress enabled versus 213 with it disabled.\n\nThe numerical minimum for reported BG is 0.1 mmol/L. This limit has no physiological interpretation. Disabling stress affects multiple pathways, including counterregulation and liver-pool dynamics."
+    },
+    {
+      "number": 28,
+      "id": "F.2",
+      "title": "Renal excretion — kidney threshold and BG stabilization",
+      "anchor": "renal-excretion-kidney-threshold-and-bg-stabilization",
+      "line": 4486,
+      "before": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Renal flux 0.1 mmol/L below, at and 0.1 above 9.0 mmol/L is 0.00000 / 0.00000 / 0.00336 mmol/min.\n\n✓ Measured flux follows the threshold equation and falls to zero with clearance off.\n\n✓ The meal peak exceeds the no-meal peak and is lower with renal clearance than without it."
+    },
+    {
+      "number": 29,
+      "id": "G.1",
+      "title": "Protein timing — glucagon-driven HGP from amino acids",
+      "anchor": "protein-timing-glucagon-driven-hgp-from-amino-acids",
+      "line": 4567,
+      "before": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Protein signal at 180 min is 0.209. Mean BG difference from control at 180–300 min is 2.50 mmol/L. Both should be positive.\n\n✓ Expected smaller maximum slope for protein. Observed 0.85 vs 2.50 mmol/L/h.\n\n✓ Expected later maximum slope for protein. Observed 97.5 vs 42.5 min.\n\nThis comparison does not reproduce Paterson's 75g protein-versus-water endpoint at 240–300 min. Maximum slope is not onset; protocol-matched validation remains open (F05)."
+    },
+    {
+      "number": 30,
+      "id": "G.2",
+      "title": "Matched-control glucagon response — full modeled liver pool",
+      "anchor": "matched-control-glucagon-response-full-modeled-liver-pool",
+      "line": 4749,
+      "before": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 4,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ ΔBG at injection is 0.00 and at 2 min is 0.19 mmol/L (expected zero, then 0 to 1.5).\n\n✓ Glucagon remains measurably above its matched control: maximum ΔBG +14.61 mmol/L.\n\n✓ Cumulative modeled release is 35.0 g (target approximately 35 g).\n\n✓ The measured plasma input follows the configured 45-minute triangle and peaks at minute 12.\n\nMaximum incremental separation occurs at t=42 min. This endpoint is descriptive because the protocol does not reproduce an insulin-induced clinical hypo."
+    },
+    {
+      "number": 31,
+      "id": "G.3",
+      "title": "Modeled liver-pool dose-response — matched controls",
+      "anchor": "modeled-liver-pool-dose-response-matched-controls",
+      "line": 4807,
+      "before": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 4,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Maximum ΔBG is pool-ordered: 14.6 > 5.9 > 1.8 mmol/L.\n\n✓ Incremental AUC is pool-ordered: 619 > 251 > 76 mmol·min/L.\n\n✓ Cumulative release is pool-ordered: 35.0 > 15.0 > 5.0 g.\n\n✓ Measured plasma input and the release counter agree with the 35, 15 and 5 g targets in these runs.\n\nThe 5 g arm is a modeled capacity ablation, not a complete fasting- or alcohol-hypoglycemia protocol."
+    },
+    {
+      "number": 32,
+      "id": "G.4",
+      "title": "Liver-pool dynamics — mass-conservation during 45-min injection",
+      "anchor": "liver-pool-dynamics-mass-conservation-during-45-min-injection",
+      "line": 4898,
+      "before": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Injection transfer, checked each minute. Liver loss 35.00 g, plasma gain 35.00 g, counter 35.00 g.\n\n✓ Net pool minimum at 32 min, 20.7 g below start. The full liver-capacity model has other inputs and outputs."
+    },
+    {
+      "number": 33,
+      "id": "G.5",
+      "title": "Recovery dynamics — liver pool refill with meals vs. fasting",
+      "anchor": "recovery-dynamics-liver-pool-refill-with-meals-vs-fasting",
+      "line": 4973,
+      "before": {
+        "status": "descriptive",
+        "passed": 0,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "descriptive",
+        "passed": 0,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "First sampled return to 65 g with meals was 0.9 h and without meals 1.3 h. The pool may fall again after that first return.\n\nNB: the game-mechanical 24-h glucagon cooldown is independent of pool recovery — these are two separate clocks."
+    },
+    {
+      "number": 34,
+      "id": "G.6",
+      "title": "Glucagon after exercise — liver pool and net BG response",
+      "anchor": "glucagon-after-exercise-liver-pool-and-net-bg-response",
+      "line": 5035,
+      "before": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Pre-injection liver pool decreases across the four scenarios.\n\n✓ Measured release is positive and within the planned amount, capped at 35 g or the available pool.\n\n✓ All four matched pairs show a net rise and a positive effect versus their no-glucagon controls.\n\nOther liver fluxes can limit actual release during the 45-minute injection response."
+    },
+    {
+      "number": 35,
+      "id": "H.1",
+      "title": "Stress response — acute vs. chronic input from matched steady state",
+      "anchor": "stress-response-acute-vs-chronic-input-from-matched-steady-state",
+      "line": 5136,
+      "before": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 5,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Chronic input after 1 min (30 min time constant) — pending 0.4836, active 0.0164.\n\n✓ Acute stress follows a 60-minute half-life from 0.150 at 1 h to 0.000 at 12 h.\n\n✓ At 1 h the acute arm has higher EGP (0.917 vs. 0.748 mmol/min) and BG with unchanged effective ISF.\n\n✓ Chronic stress exceeds the acute-arm signal at 6 and 12 h and declines between those times.\n\n✓ Chronic stress lowers effective ISF at 6 h (2.54 vs. control 3.00 mmol/L/U)."
+    },
+    {
+      "number": 36,
+      "id": "H.2",
+      "title": "Sleep disruption — night awakenings to morning stress and ISF change",
+      "anchor": "sleep-disruption-night-awakenings-to-morning-stress-and-isf-change",
+      "line": 5258,
+      "before": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Three separate awakenings produce 3.00 h of non-overlapping modeled sleep loss.\n\n✓ One 07:00 transfer adds 0.18 to pending stress and clears sleep debt. Chronic stress is higher at 09:00.\n\n✓ Morning effective ISF is lower after the disturbed night (2.00 vs. 2.16 mmol/L/U)."
+    },
+    {
+      "number": 37,
+      "id": "H.3",
+      "title": "Glucotoxicity — 24 h hyperglycemia exposure and 24 h recovery",
+      "anchor": "glucotoxicity-24-h-hyperglycemia-exposure-and-24-h-recovery",
+      "line": 5371,
+      "before": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ The configured load equation gives divisor 1.221 and an implied ISF reduction of 18.1%. This checks model arithmetic.\n\n✓ The load halves from 57.60 to 28.80 during 24 hours below threshold.\n\n✓ The normal-BG control remains neutral."
+    },
+    {
+      "number": 38,
+      "id": "I.1",
+      "title": "Ketones — Normal day (basal + 3 meals, 48h observation)",
+      "anchor": "ketones-normal-day-basal-3-meals-48h-observation",
+      "line": 5552,
+      "before": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Expected at least one sampled BHB increase and a maximum below 0.3 mmol/L. Observed maximum 0.21 mmol/L."
+    },
+    {
+      "number": 39,
+      "id": "I.2",
+      "title": "Ketones — Low carb diet (30g carbs/day, 72h)",
+      "anchor": "ketones-low-carb-diet-30g-carbs-day-72h",
+      "line": 5608,
+      "before": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "partial",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 1
+      },
+      "conclusion": "✓ Expected a BHB increase in at least one sampling interval.\n\n⚠ Historical check at 48 and 72 h. Expected both values in 0.5–2.0 mmol/L and an absolute difference below 0.3. Observed 0.24 and 0.24 mmol/L.\n\nBG ranged from 5.4 to 11.5 mmol/L. Two similar morning values cannot demonstrate a continuous plateau."
+    },
+    {
+      "number": 40,
+      "id": "I.3",
+      "title": "Ketones — Ketogenic diet (< 20g carbs/day, high fat, 72h)",
+      "anchor": "ketones-ketogenic-diet-20g-carbs-day-high-fat-72h",
+      "line": 5669,
+      "before": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Expected a rise in BHB and a positive dietary contribution at 72 h. Difference 0.29 mmol/L.\n\n✓ Historical check. Maximum 0.88 mmol/L (expected below 2.0). Absolute 48–72 h difference 0.0004 mmol/L (expected below 0.3).\n\nThe dietary coefficient maps a model FFA pool into the production equation. These measurements do not identify a hepatic extraction fraction or prove a sustained plateau."
+    },
+    {
+      "number": 41,
+      "id": "I.4",
+      "title": "Ketones — 10h overnight fast (sleep, 23:00-09:00)",
+      "anchor": "ketones-10h-overnight-fast-sleep-23-00-09-00",
+      "line": 5742,
+      "before": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "partial",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 1
+      },
+      "conclusion": "✓ Expected at least one sampled BHB increase and a maximum below 0.5 mmol/L. Observed maximum 0.41 mmol/L.\n\n⚠ Historical 4–8 mmol/L check. Observed BG range 3.80–11.25 mmol/L.\n\n✓ Expected higher 09:00 BG with the dawn module. Difference 2.66 mmol/L.\n\n✓ Historical check. BG at 09:00 minus the minimum is 7.45 mmol/L (expected above 0.5). This comparison alone cannot isolate dawn."
+    },
+    {
+      "number": 42,
+      "id": "I.5",
+      "title": "Ketones — 72h fast (basal insulin only, no food)",
+      "anchor": "ketones-72h-fast-basal-insulin-only-no-food",
+      "line": 5807,
+      "before": {
+        "status": "partial",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 1
+      },
+      "after": {
+        "status": "partial",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 3
+      },
+      "conclusion": "✓ Expected a BHB increase in at least one sampling interval.\n\n⚠ Historical BHB check. At 48 and 72 h, 0.40 and 0.40 mmol/L. Expected both in 0.5–2.0, with difference below 0.5.\n\n⚠ Mean sampled BG 9.67 mmol/L. Historical expectation 5–7.\n\n⚠ Liver capacity proxy 120.0 → 120.0 g. Expected a fall to below 80 g. The model lacks a conserved liver glycogen balance (F06).\n\nThe simulation has no acid–base endpoint. BHB alone cannot classify DKA. The fixed basal input has no dosing implication."
+    },
+    {
+      "number": 43,
+      "id": "I.6",
+      "title": "Ketones — zero-insulin-state ablation (24 h baseline + 48 h observation)",
+      "anchor": "ketones-zero-insulin-state-ablation-24-h-baseline-48-h-observation",
+      "line": 5873,
+      "before": {
+        "status": "partial",
+        "passed": 0,
+        "failed": 0,
+        "warnings": 1
+      },
+      "after": {
+        "status": "partial",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 1
+      },
+      "conclusion": "✓ Expected higher BHB four hours after deletion than at baseline and with residual insulin. At +4 h, 1.82 vs 0.49 mmol/L.\n\nThe 120 min parameter is the clearance half-life of the lipolysis-derived FFA pool. It does not impose a fixed delay before ketone production.\n\nBoth arms stop new inputs after a long-acting injection on day one. Neither reproduces pump interruption. Clinical comparison and acid–base assessment remain open (F04)."
+    },
+    {
+      "number": 44,
+      "id": "J.1",
+      "title": "Bolus variability — 7× identical 3U insulin at 14:00, BG=8.0",
+      "anchor": "bolus-variability-7-identical-3u-insulin-at-14-00-bg-8-0",
+      "line": 5978,
+      "before": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "Boluses lowering BG below the start and versus control: 7/7.\n\nAbsorption time constants span 40.7–79.2 min. Nadir spread: 0.64 mmol/L (internal check >0.5).\n\nThe seven fixed draws exercise the model. They do not estimate variability between people."
+    },
+    {
+      "number": 45,
+      "id": "J.2",
+      "title": "Meal variability — 7× identical 40g carbs at 14:00, BG=6.0",
+      "anchor": "meal-variability-7-identical-40g-carbs-at-14-00-bg-6-0",
+      "line": 6057,
+      "before": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "40 g carbohydrate queued in 7/7 trials.\n\nPositive meal effect in 7/7 paired comparisons.\n\nRaw peak spread: 2.40 mmol/L (internal check >0.3). Spread of maximum paired effects: 0.52 mmol/L.\n\nThese are responses to a fixed meal in different simulated backgrounds. The model does not draw a new absorption coefficient for each meal here."
+    },
+    {
+      "number": 46,
+      "id": "J.3",
+      "title": "CGM vs. true BG — qualitative noise, delay and drift over 6 hours",
+      "anchor": "cgm-vs-true-bg-qualitative-noise-delay-and-drift-over-6-hours",
+      "line": 6136,
+      "before": {
+        "status": "descriptive",
+        "passed": 0,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 3,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "40.0 g carbohydrate queued at 14:00 (expected 40 g).\n\n72/72 readings. Five-minute spacing and sensor range: verified.\n\nRising interstitial signal behind plasma: yes. Readings differ from the interstitial signal: yes.\n\nMean relative difference over 72 paired readings with plasma glucose above 2 mmol/L: 5.6%. This is descriptive. Separate component tests check the delay equation, proportional noise, drift and sensor faults."
+    },
+    {
+      "number": 47,
+      "id": "K.1",
+      "title": "Correction boluses — 1-5U from BG 9, with a matched zero-dose control",
+      "anchor": "correction-boluses-1-5u-from-bg-9-with-a-matched-zero-dose-control",
+      "line": 6250,
+      "before": {
+        "status": "descriptive",
+        "passed": 0,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ At 4 h, the 1U effect is 2.99 mmol/L and the second unit adds 3.05 mmol/L. All five effects meet the stated model checks.\n\nFinal BG after 1U is 9.09 versus 12.08 mmol/L without the bolus. Joint bolus and sustained-clamp calibration remains open."
+    },
+    {
+      "number": 48,
+      "id": "K.2",
+      "title": "Bolus response — rest vs 7 h after cardio ends",
+      "anchor": "bolus-response-rest-vs-7-h-after-cardio-ends",
+      "line": 6303,
+      "before": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ At 14:00 the muscle sensitivity factor is 1.000 at rest and 1.334 after exercise (expected 1 and >1). All ten effects should be positive.\n\n✓ Matched effects at rest and after cardio are 2.35 and 2.75 mmol/L for 1U, 4.98 and 5.95 mmol/L for 2U. The post-cardio effect is larger at both doses.\n\nZero-dose final BG is 14.82 at rest and 15.63 mmol/L after exercise."
+    },
+    {
+      "number": 49,
+      "id": "K.3",
+      "title": "Insulin dose-response (euglycemic glucose clamp) — production and disposal",
+      "anchor": "insulin-dose-response-euglycemic-glucose-clamp-production-and-disposal",
+      "line": 6375,
+      "before": {
+        "status": "partial",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 1
+      },
+      "after": {
+        "status": "partial",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 1
+      },
+      "conclusion": "✓ Basal EGP range in hours 4–24 is 0.748–0.748 mmol/min (expected 0.748, range and deviations <0.1).\n\n✓ Across 101 points the largest one-minute flux or balance discrepancy is 7.11e-15 mmol/min (expected <10⁻⁸). EGP and Rd follow the expected directions.\n\n⚠ At 60 mU/L the model requires 14.5 mg/kg/min. Shetty et al. reported 4.4 ± 0.4. The model value lies outside two standard errors of that mean. This comparison cannot establish an individual acceptance interval.\n\nA negative Rd minus EGP would require glucose removal to hold BG constant. Lipolysis is shown separately."
+    },
+    {
+      "number": 50,
+      "id": "K.4",
+      "title": "Tissue-specific insulin response functions",
+      "anchor": "tissue-specific-insulin-response-functions",
+      "line": 6477,
+      "before": {
+        "status": "descriptive",
+        "passed": 0,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 2,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ Response fractions at the selected markers are 0.500, 0.500, 0.500, 0.500 (lipolysis, EGP suppression and the two muscle actions, each expected 0.500).\n\n✓ Maximum absolute lipolysis rate error across 121 concentrations is 1.39e-17 per minute.\n\nA bolus passes through these concentrations transiently. Its glucose effect requires a matched control."
+    },
+    {
+      "number": 51,
+      "id": "K.5",
+      "title": "Dose-response gain map — normalized response and marginal gain",
+      "anchor": "dose-response-gain-map-normalized-response-and-marginal-gain",
+      "line": 6582,
+      "before": {
+        "status": "descriptive",
+        "passed": 0,
+        "failed": 0,
+        "warnings": 0
+      },
+      "after": {
+        "status": "checks-passed",
+        "passed": 1,
+        "failed": 0,
+        "warnings": 0
+      },
+      "conclusion": "✓ The sampled responses are nondecreasing.\n\nAt 20 mU/L, modeled liver suppression is 83% and muscle disposal is 8% of its displayed maximum. At the muscle-action EC50 (55 mU/L), disposal reaches 51% of that same maximum.\n\nK.3 compares the shared equations with a core model step and provides an external study comparison."
+    }
+  ]
+}

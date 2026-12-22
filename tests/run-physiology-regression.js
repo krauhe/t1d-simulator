@@ -9,7 +9,8 @@
 //   4. Standalone-paritet mellem motor og facade
 //   5. Ekstern insulin-clamp-diagnostik
 //   6. Litteraturkoblet aktivitetsvalidering
-//   7. Eksisterende fuld Node-suite
+//   7. Genoptaget aktivitet, sensortid, måltider og modelberegninger
+//   8. Eksisterende fuld Node-suite
 //
 // Brug:
 //   tests/.bin/node.exe tests/run-physiology-regression.js
@@ -23,7 +24,7 @@ const node = process.execPath;
 
 const checks = [
     {
-        name: 'Kontraktionsoptag: massebalance, ablation og eventgrænser',
+        name: 'Kontraktionsoptag og leverrespons ved aktivitetsskift',
         args: ['tests/exercise-conservation.test.js']
     },
     {
@@ -54,6 +55,24 @@ const checks = [
         name: 'Litteraturkoblet aktivitetsvalidering',
         args: ['tests/activity-validation.js']
     },
+    // Kør også de scenarier, der før kun blev prøvet enkeltvis.
+    // Hver fil får sin egen proces, så et gemt forløb ikke deles mellem prøverne.
+    {
+        name: 'Afbrudt træning, søvn og genafspilning over midnat',
+        args: ['tests/activity-restore.test.cjs']
+    },
+    {
+        name: 'Sensorens måletider og alarmer ved lavt blodsukker',
+        args: ['tests/cgm-low-alarm.test.cjs']
+    },
+    {
+        name: 'Mavetømning og optag fra tarmen',
+        args: ['tests/gastric-intestinal.test.cjs']
+    },
+    {
+        name: 'Restinsulin, profiler, modregulering, ketoner og fast glukose',
+        args: ['tests/scientific-audit.test.cjs']
+    },
     {
         name: 'Fuld Node-suite',
         args: ['tests/simulation.test.js']
@@ -79,4 +98,4 @@ for (const check of checks) {
 }
 
 console.log('\n========================================');
-console.log('Alle physiology regression checks bestod.');
+console.log('Alle interne kontroller bestod. Sammenligninger med forsøg skal vurderes særskilt.');

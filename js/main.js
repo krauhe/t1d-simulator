@@ -2349,13 +2349,16 @@ function initializeApp() {
         if (isPanelOpen('dock-panel-insulin')) {
             const fastBlocked = campaignEngine && !campaignEngine.isActionAllowed('fastInsulin');
             const basalBlocked = campaignEngine && !campaignEngine.isActionAllowed('basalInsulin');
-            if (!fastBlocked) {
-                if (key === 'z') { game.addFastInsulin(0.5); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'fast'); return true; }
-                if (key === 'x') { game.addFastInsulin(1); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'fast'); return true; }
-                if (key === 'c') { game.addFastInsulin(2); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'fast'); return true; }
-                if (key === 'v') { game.addFastInsulin(4); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'fast'); return true; }
-                if (key === 'b') { game.addFastInsulin(8); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'fast'); return true; }
-                if (key === 'n') { game.addFastInsulin(parseFloat(fastInsulinSlider.value)); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'fast'); return true; }
+            // Skjulte knapper skal også være utilgængelige via genvejstaster.
+            // Markér tasten som håndteret, så den ikke åbner et andet panel.
+            const dose = key === 'n' ? parseFloat(fastInsulinSlider.value)
+                : ({ z: 0.5, x: 1, c: 2, v: 4, b: 8 })[key];
+            if (dose !== undefined) {
+                if (!fastBlocked && Number.isFinite(dose) && dose <= (campaignEngine?.getMaxBolusDose() ?? Infinity)) {
+                    game.addFastInsulin(dose);
+                    flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'fast');
+                }
+                return true;
             }
             if (!basalBlocked) {
                 // A/S/D/F/G map to the five basal preset chips — same doses as the

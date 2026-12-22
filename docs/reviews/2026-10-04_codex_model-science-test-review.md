@@ -69,6 +69,8 @@ STATUS: ✅ FIKSET (2026-10-04, working tree). Retain depots beyond 360 min unti
 
 ### F03 — WARNING: the insulin “dead zone” is overinterpreted, and sustained action remains miscalibrated
 
+**STATUS ⚠️ DELVIST (2026-12-18).** A finite 90–120 min analysis at the four study insulin concentrations still overshoots the resting group means. See [S01](2026-12-18_model-evidence-review.md). Calibration remains open.
+
 Location: `js/hovorka.js:120–150, 436–451`; `MODEL-IMPLEMENTATION.md:527–574`; HTML K.1–K.5; `tests/insulin-clamp-validation.js`.
 
 [Rizza et al. (1981)](#references) studied sequential insulin clamps in 15 healthy participants. Different half-maximal concentrations for suppression of production and stimulation of utilisation do not establish a small-injection threshold in T1D, nor identify the simulator's Hill coefficient of 1.5. The revised BG Science §25 correctly separates these claims. The implementation still states that small corrections leave BG almost unchanged until a muscle threshold is crossed.
@@ -82,6 +84,8 @@ Required resolution: jointly assess transient bolus effects and sustained clamp 
 STATUS: ⚠️ DELVIST (2026-10-04). K.1/K.2/K.4/K.5 and implementation prose now distinguish control-adjusted response from a hypothesised threshold. Clamp status requires a sampled value inside the target interval. Joint bolus/clamp calibration remains open.
 
 ### F04 — WARNING: ketone calibration combines incompatible endpoints and an artificial withdrawal protocol
+
+**STATUS ⚠️ DELVIST (2026-12-18).** A new controlled comparison preserves residual insulin after stopping input. It measures the consequence of deleting state, without establishing human DKA timing. See [S02](2026-12-18_model-evidence-review.md).
 
 Location: engine ketone constants `js/physiology-engine.js:558–578`, `_substepKetones:1988–2093`, acidosis logic `1856–1909`; implementation §11; HTML I.5–I.6 (`5627–5747`).
 
@@ -160,6 +164,8 @@ Required resolution: define recovery after the post-glucagon nadir or another ex
 STATUS: ✅ FIKSET (2026-10-04, working tree). Set 65 g immediately before glucagon; require observed depletion before recovery. Distinguish no depletion from no recovery, and preserve an observed first recovery despite later depletion. Corrected experiment gives 1.2 h with meals and no return within 12 h fasting; unsupported clinical time targets removed.
 
 ### F10 — WARNING: steady-state reinitialisation can inherit a phantom rapid-insulin input
+
+**STATUS ✅ FIKSET (2026-12-18, related engine safeguard).** The earlier core repair is retained. A separate [initialisation and replay review](2026-12-18_engine-sampling-fix.md) prevents double deposition through the engine API and profile mixing on import.
 
 Location: `js/hovorka.js:271–288`; engine `initSteadyState:817–827`.
 
@@ -358,3 +364,5 @@ Reviewed raw-file SHA-256 values:
 | `tests/model-validation.html` | `ffda024249db4bd69ec3ccb422b4e342c6101bdb339a043b4a927ec80fe2de6c` |
 
 Repair status, 4 October 2026: **10 fixed** (F01–F02, F07–F11, F13–F15), **5 partial** (F03–F06, F12), **0 wholly unaddressed**. The hashes above identify the pre-repair audit, not the modified files. Checkpoint `1c8243e` precedes the initial repairs committed as `3969eac`; F01 was repaired subsequently in the working tree. The [initial decision record](2026-10-04_model-review-fixes.md) and [exercise revision](2026-10-04_exercise-transport-revision.md) document verification. Passing regression checks does not close the remaining physiological calibration or glycogen-conservation findings.
+
+**Follow-up, 18 December 2026.** The October disposition remains 10 fixed and 5 partial. New experiments narrow F03 and F04 without closing them. F10 gained a separate higher-level regression check. See the [December review](2026-12-18_model-evidence-review.md).

@@ -2,61 +2,21 @@
 // KETONE PATHWAY RECALIBRATION HARNESS
 // =============================================================================
 //
-// Fits the full ketone model (lipolysis + CPT-1 gate + BHB production/clearance)
-// against the consolidated clinical target table:
-//
-//   Plasma insulin (steady) | Target BHB    | Source
-//   ------------------------|---------------|-------------------------------
-//   I = 20 (postprandial)   | < 0.15        | Pinnaro 2021
-//   I = 12 (good basal)     | 0.2 - 0.5     | Cahill 1970, Owen 1967
-//   I = 8  (typical basal)  | 0.5 - 1.2     | Mitchell 1995
-//   I = 6  (late-night)     | 0.8 - 1.8     | (interpolated)
-//
-//   Transient scenarios:
-//   Keto diet (3 meals)     | 0.3 - 1.5     | Ozoran 2023 VLCD
-//   72h fast (basal only)   | 0.5 - 2.0     | Cahill, Owen
-//   Pump failure +4h        | 0.5 - 1.0     | Guerci 2006
-//   Pump failure +8h        | 1.5 - 2.0     | PMC11531023
-//   Pump failure +12h       | ~3.0          | PMC11531023
+// Historiske intervaller til sammenligning af parameterforsøg. Koden
+// indeholder flere generationer af mål, ikke kliniske acceptgrænser.
+// I.6 sletter alle insulintilstande. Afbrydelse af ny tilførsel med
+// restinsulin behandles særskilt i scientific-audit.test.cjs.
+// Dokumentation: docs/reviews/2026-12-18_dashboard-review.md.
 //
 // KEY INSIGHT: at I=0, cpt1Activity = 1.0 regardless of CPT-1 parameters, so
 // CPT-1 EC50/Hill only reshape the MODERATE-insulin region without touching the
-// zero-insulin (pump failure) ramp. This lets us raise moderate-insulin BHB
-// (G.2-G.5) independently of the pump-failure kinetics (G.6).
+// zero-insulin ramp. This lets us raise moderate-insulin BHB
+// (I.2-I.5) independently of the zero-insulin kinetics (I.6).
 //
 // Run with: tests/.bin/node.exe tests/calibrate-ketone-pathway.js
 // =============================================================================
 
-const { Simulator } = require('./harness.js');
-Simulator.prototype.gameOver = function() {};
-
-// --- Helpers ---
-function createSim(profile = { weight: 70, isf: 3.0, icr: 10 }) {
-    global.cgmDataPoints = []; global.trueBgPoints = []; global.physiologyDataPoints = [];
-    const origGauss = Simulator.prototype.gaussRand;
-    Simulator.prototype.gaussRand = function(mean) { return mean; };
-    const sim = new Simulator(profile);
-    Simulator.prototype.gaussRand = origGauss;
-    sim._dawnAmplitude = 0.15;
-    sim.gaussRand = function(mean) { return mean; };
-    return sim;
-}
-
-// Apply a candidate parameter set to a fresh sim.
-function applyParams(sim, p) {
-    if (p.LIPOLYSIS_MAX !== undefined) sim.LIPOLYSIS_MAX = p.LIPOLYSIS_MAX;
-    if (p.LIPOLYSIS_EC50 !== undefined) sim.LIPOLYSIS_EC50 = p.LIPOLYSIS_EC50;
-    if (p.LIPOLYSIS_HILL_N !== undefined) sim.LIPOLYSIS_HILL_N = p.LIPOLYSIS_HILL_N;
-    if (p.CPT1_EC50 !== undefined) sim.CPT1_EC50 = p.CPT1_EC50;
-    if (p.CPT1_HILL_N !== undefined) sim.CPT1_HILL_N = p.CPT1_HILL_N;
-    if (p.CPT1_MAX_SUPP !== undefined) sim.CPT1_MAX_SUPP = p.CPT1_MAX_SUPP;
-    if (p.BHB_PROD_RATE !== undefined) sim.BHB_PROD_RATE = p.BHB_PROD_RATE;
-    if (p.FFA_LIPO_CLEAR_HALF !== undefined) sim.FFA_LIPO_CLEAR_HALF = p.FFA_LIPO_CLEAR_HALF;
-    if (p.BHB_DIET_FAT_FRAC !== undefined) sim.BHB_DIET_FAT_FRAC = p.BHB_DIET_FAT_FRAC;
-    if (p.BHB_VMAX !== undefined) sim.BHB_VMAX = p.BHB_VMAX;
-    if (p.BHB_KM !== undefined) sim.BHB_KM = p.BHB_KM;
-    if (p.BHB_RENAL_VMAX !== undefined) sim.BHB_RENAL_VMAX = p.BHB_RENAL_VMAX;
-}
+const { createSim, advanceTo, clampBG, runSchedule, applyParams } = require('./ketone-test-setup.cjs');
 
 // --- STEADY-STATE PROBE: clamp plasma insulin, run ketone substep to equilibrium ---
 // Isolates the insulin → BHB dose-response (no food → ffaBlood=0).
@@ -74,10 +34,10 @@ function steadyStateBHB(params, insulinLevel, minutes = 48 * 60) {
     return sim.ketoneLevel;
 }
 
-// --- FAST G.6 PROXY: zero-insulin BHB ramp from clean state ---
-// Real G.6 starts day 2 with ffaLipolysis ≈ 0 (full insulin coverage on day 1),
+// --- FAST I.6 PROXY: zero-insulin BHB ramp from clean state ---
+// Real I.6 starts day 2 with ffaLipolysis ≈ 0 (full insulin coverage on day 1),
 // then insulin → 0. This proxy reproduces that ramp without the full update loop,
-// so it can be scored cheaply in the sweep. Validated against the real G.6 below.
+// so it can be scored cheaply in the sweep. Validated against the real I.6 below.
 function zeroInsulinRamp(params) {
     const sim = createSim();
     applyParams(sim, params);
@@ -94,37 +54,7 @@ function zeroInsulinRamp(params) {
     return out;
 }
 
-// --- TRANSIENT G.6: 24h normal day then pump failure (insulin → 0) ---
-function advanceTo(sim, targetMinutes) {
-    while (sim.totalSimMinutes < targetMinutes - 5.01) sim.update(5.0);
-    while (sim.totalSimMinutes < targetMinutes - 0.01) sim.update(1.0);
-}
-function clampBG(sim, targetBG) {
-    const currentBG = sim.hovorka.glucoseConcentration;
-    if (Math.abs(currentBG - targetBG) < 0.1) return;
-    const ratio = targetBG / currentBG;
-    sim.hovorka.state[4] *= ratio;
-    sim.hovorka.state[5] *= ratio;
-    for (let i = 0; i < 15; i++) sim.update(1.0);
-}
-function runSchedule(sim, schedule, durationMinutes) {
-    const startTime = sim.totalSimMinutes;
-    const endTime = startTime + durationMinutes;
-    let schedIdx = 0;
-    const samples = [{ time: 0, bhb: sim.ketoneLevel }];
-    while (sim.totalSimMinutes < endTime - 0.01) {
-        while (schedIdx < schedule.length && sim.totalSimMinutes >= schedule[schedIdx].time - 0.01) {
-            const s = schedule[schedIdx];
-            if (s.food) sim.addFood(s.food[0], s.food[1], s.food[2]);
-            if (s.insulin) sim.addFastInsulin(s.insulin);
-            if (s.basal) sim.addLongInsulin(s.basal);
-            schedIdx++;
-        }
-        sim.update(Math.min(5.0, endTime - sim.totalSimMinutes));
-        samples.push({ time: sim.totalSimMinutes - startTime, bhb: sim.ketoneLevel });
-    }
-    return samples;
-}
+// Forsøg med 24 timers forhistorie og derefter fuldstændig fjernelse af insulin.
 function scenarioG6(params) {
     const sim = createSim();
     applyParams(sim, params);
@@ -141,15 +71,15 @@ function scenarioG6(params) {
     sim.lastInsulinTime = sim.totalSimMinutes - 12 * 60;
     [2,3,6,7,8,9,13,14,15].forEach(i => { sim.hovorka.state[i] = 0; });
     const day2 = runSchedule(sim, [], 48 * 60);
-    const bhbAt = (h) => {
-        const target = h * 60; let best = day2[0];
-        for (const s of day2) if (Math.abs(s.time - target) < Math.abs(best.time - target)) best = s;
-        return best.bhb;
+    const bhbAt = h => {
+        const sample = day2.find(s => s.time === h * 60);
+        if (!Number.isFinite(sample?.bhb)) throw new Error('Missing ketone measurement');
+        return sample.bhb;
     };
     return { at4h: bhbAt(4), at8h: bhbAt(8), at12h: bhbAt(12), at24h: bhbAt(24), max: Math.max(...day2.map(s => s.bhb)) };
 }
 
-// --- TRANSIENT G.3 keto + G.5 fast (dietary-fat / lipolysis plateau checks) ---
+// --- TRANSIENT I.3 keto + I.5 fast (dietary-fat / lipolysis plateau checks) ---
 function scenarioG3(params) {
     const sim = createSim();
     applyParams(sim, params);
@@ -204,14 +134,14 @@ function report(label, params) {
     console.log('    I=12: ' + ss.I12.toFixed(2) + '  [0.2-0.5]    ' + chk(ss.I12, 0.2, 0.5));
     console.log('    I=8:  ' + ss.I8.toFixed(2) + '  [0.5-1.2]    ' + chk(ss.I8, 0.5, 1.2));
     console.log('    I=6:  ' + ss.I6.toFixed(2) + '  [0.8-1.8]    ' + chk(ss.I6, 0.8, 1.8));
-    console.log('  Transient scenarios:');
-    console.log('    G.3 keto plateau:  ' + g3.toFixed(2) + '  [0.3-1.5]  ' + chk(g3, 0.3, 1.5));
-    console.log('    G.5 fast plateau:  ' + g5.toFixed(2) + '  [0.5-2.0]  ' + chk(g5, 0.5, 2.0));
-    console.log('    G.6 +4h:   ' + g6.at4h.toFixed(2) + '  [0.5-1.0]  ' + chk(g6.at4h, 0.5, 1.0));
-    console.log('    G.6 +8h:   ' + g6.at8h.toFixed(2) + '  [1.5-2.0]  ' + chk(g6.at8h, 1.5, 2.0));
-    console.log('    G.6 +12h:  ' + g6.at12h.toFixed(2) + '  [~3.0]     ' + chk(g6.at12h, 2.5, 3.5));
-    console.log('    G.6 +24h:  ' + g6.at24h.toFixed(2) + '  (DKA)');
-    console.log('    G.6 max:   ' + g6.max.toFixed(2));
+    console.log('  Historical comparisons in mmol/L (I.6 uses zero-insulin ablation):');
+    console.log('    I.3 keto, final 12 h mean:  ' + g3.toFixed(2) + '  [0.3-1.5]  ' + chk(g3, 0.3, 1.5));
+    console.log('    I.5 fast, final 12 h mean:  ' + g5.toFixed(2) + '  [0.5-2.0]  ' + chk(g5, 0.5, 2.0));
+    console.log('    I.6 +4h:   ' + g6.at4h.toFixed(2) + '  [0.5-1.0]  ' + chk(g6.at4h, 0.5, 1.0));
+    console.log('    I.6 +8h:   ' + g6.at8h.toFixed(2) + '  [1.5-2.0]  ' + chk(g6.at8h, 1.5, 2.0));
+    console.log('    I.6 +12h:  ' + g6.at12h.toFixed(2) + '  [~3.0]     ' + chk(g6.at12h, 2.5, 3.5));
+    console.log('    I.6 +24h:  ' + g6.at24h.toFixed(2) + '');
+    console.log('    I.6 max:   ' + g6.max.toFixed(2));
     return { ss, g3, g5, g6 };
 }
 
@@ -219,14 +149,14 @@ function report(label, params) {
 // CANDIDATE PARAMETER SETS
 // =============================================================================
 
-// Baseline = current model values
+// Historisk parametersæt til sammenligning. Det følger ikke motorens aktuelle værdier.
 const BASELINE = {
     LIPOLYSIS_MAX: 0.09, LIPOLYSIS_EC50: 8, LIPOLYSIS_HILL_N: 3,
     CPT1_EC50: 5, CPT1_HILL_N: 5, CPT1_MAX_SUPP: 0.95,
     BHB_PROD_RATE: 0.0028, FFA_LIPO_CLEAR_HALF: 60, BHB_DIET_FAT_FRAC: 0.35,
 };
 
-const MODE = process.env.KETONE_MODE || 'baseline';
+const MODE = require.main === module ? process.env.KETONE_MODE || 'baseline' : null;
 
 // Steady-state target table (insulin level -> [lo, hi])
 const SS_TARGETS = [
@@ -247,7 +177,7 @@ function ssPenalty(params) {
     return { pen, vals };
 }
 
-// G.6 proxy targets (zero-insulin ramp): codex / Guerci / PMC11531023
+// I.6 proxy targets (zero-insulin ramp): codex / Guerci / PMC11531023
 function g6Penalty(params) {
     const r = zeroInsulinRamp(params);
     let pen = 0;
@@ -264,11 +194,11 @@ function g6Penalty(params) {
 }
 
 if (MODE === 'baseline') {
-    report('BASELINE (current model)', BASELINE);
-    // Verify the zero-insulin proxy matches the real G.6 transient.
+    report('Historical baseline, not the current engine', BASELINE);
+    // Verify the zero-insulin proxy matches the real I.6 transient.
     const proxy = zeroInsulinRamp(BASELINE);
     const real = scenarioG6(BASELINE);
-    console.log('\n--- G.6 proxy vs real (baseline) ---');
+    console.log('\n--- I.6 proxy vs full simulation (baseline) ---');
     console.log('  +4h  proxy ' + proxy.at4h.toFixed(2) + '  real ' + real.at4h.toFixed(2));
     console.log('  +8h  proxy ' + proxy.at8h.toFixed(2) + '  real ' + real.at8h.toFixed(2));
     console.log('  +12h proxy ' + proxy.at12h.toFixed(2) + '  real ' + real.at12h.toFixed(2));
@@ -276,11 +206,11 @@ if (MODE === 'baseline') {
 
 if (MODE === 'sweep') {
     // Combined sweep: CPT-1 shape (moderate-insulin lever) + BHB_PROD_RATE +
-    // FFA_LIPO_CLEAR_HALF (G.6 ramp-speed lever). Scored against steady-state
-    // targets AND the zero-insulin G.6 proxy.
+    // FFA_LIPO_CLEAR_HALF (I.6 ramp-speed lever). Scored against steady-state
+    // targets AND the zero-insulin I.6 proxy.
     // Pair each FFA_LIPO_CLEAR_HALF with BHB_PROD_RATE values scaled inversely
     // (longer clearance → higher steady-state ffaLipolysis → need lower PROD to
-    // keep moderate-insulin BHB in range). Longer CLR gives a more S-shaped G.6
+    // keep moderate-insulin BHB in range). Longer CLR gives a more S-shaped I.6
     // ramp (slow early, DKA late) which is what codex's slow-ramp target needs.
     const clrProd = [
         { clr: 60,  prods: [0.0016, 0.0020, 0.0024] },
@@ -304,7 +234,7 @@ if (MODE === 'sweep') {
         results.push({ params, total: ss.pen + g6.pen, ssPen: ss.pen, g6Pen: g6.pen, vals: ss.vals, g6: g6.r });
     }
     results.sort((a, b) => a.total - b.total);
-    console.log('\n=== COMBINED SWEEP: top 15 (steady-state + G.6 proxy) ===');
+    console.log('\n=== COMBINED SWEEP: top 15 (steady-state + I.6 proxy) ===');
     console.log('rk total ssP  g6P  | EC50 HiN PROD   CLR | I20  I12  I8   I6   | g6_4 g6_8 g6_12');
     results.slice(0, 15).forEach((r, i) => {
         const p = r.params, v = r.vals, g = r.g6;
@@ -336,8 +266,8 @@ function zeroInsulinRampSeries(params, hours) {
 
 if (MODE === 'svg') {
     // Generate the calibration figure: two stacked panels.
-    //   Panel A: steady-state insulin -> BHB (old vs new curve + clinical target boxes)
-    //   Panel B: pump-failure ramp time -> BHB (old vs new + codex target points)
+    //   Panel A: steady-state insulin -> BHB (old vs new curve + historical target boxes)
+    //   Panel B: zero-insulin ramp time -> BHB (old vs new + codex target points)
     // Explicit old/new parameter sets (independent of the live simulator.js defaults).
     const COMMON = { LIPOLYSIS_MAX: 0.09, LIPOLYSIS_HILL_N: 3, CPT1_MAX_SUPP: 0.95, BHB_DIET_FAT_FRAC: 0.35 };
     const OLD = { ...COMMON, LIPOLYSIS_EC50: 8, CPT1_EC50: 5, CPT1_HILL_N: 5, FFA_LIPO_CLEAR_HALF: 60, BHB_PROD_RATE: 0.0028, BHB_VMAX: 0.02 };
@@ -349,13 +279,13 @@ if (MODE === 'svg') {
     const ssOld = insAxis.map(I => ({ I, bhb: steadyStateBHB(OLD, I, 36 * 60) }));
     const ssNew = insAxis.map(I => ({ I, bhb: steadyStateBHB(NEW, I, 36 * 60) }));
     const ssTargets = [
-        { I: 20, lo: 0.00, hi: 0.15, src: 'Pinnaro (postpr.)' },
+        { I: 20, lo: 0.00, hi: 0.15, src: 'post-meal target' },
         { I: 12, lo: 0.10, hi: 0.35, src: 'good day basal' },
         { I: 9,  lo: 0.15, hi: 0.40, src: 'overnight basal' },
         { I: 7,  lo: 0.25, hi: 0.50, src: 'night basal tail' },
     ];
 
-    // Panel B data: ramp 0..24h (long enough to show the severe-DKA climb, not just early)
+    // Panel B viser en modelberegning fra nul insulin, uden syre-base-data.
     const rampOld = zeroInsulinRampSeries(OLD, 24);
     const rampNew = zeroInsulinRampSeries(NEW, 24);
     const rampTargets = [
@@ -367,7 +297,7 @@ if (MODE === 'svg') {
     // --- SVG builders ---
     const W = 720, padL = 60, padR = 180, padT = 38, panelH = 230, gapV = 60;
     const plotW = W - padL - padR;
-    const H = padT + panelH * 2 + gapV + 30;
+    const H = padT + panelH * 2 + gapV + 42;
 
     // Panel A scales: x 0..24, y 0..2.0
     const ax0 = padT;
@@ -404,7 +334,7 @@ if (MODE === 'svg') {
 <rect class="bg" x="0" y="0" width="${W}" height="${H}"/>`;
 
     // ---- Panel A ----
-    svg += `\n<text class="title" x="${padL}" y="20">A — Steady-state plasma insulin to BHB (calibration of CPT-1 shape)</text>`;
+    svg += `\n<text class="title" x="${padL}" y="20">A — BHB after 36 h at fixed plasma insulin</text>`;
     // gridlines y
     for (let y = 0; y <= axMaxY + 0.001; y += 0.5) {
         svg += `\n<line class="grid" x1="${padL}" y1="${aY(y).toFixed(1)}" x2="${padL+plotW}" y2="${aY(y).toFixed(1)}"/>`;
@@ -429,7 +359,7 @@ if (MODE === 'svg') {
     svg += `\n<text class="axlabel" x="${18}" y="${(ax0+panelH/2).toFixed(1)}" text-anchor="middle" transform="rotate(-90 18 ${(ax0+panelH/2).toFixed(1)})">BHB (mmol/L)</text>`;
 
     // ---- Panel B ----
-    svg += `\n<text class="title" x="${padL}" y="${(bx0-12).toFixed(1)}">B — Pump-failure ramp: BHB after insulin to zero (calibration of ramp speed)</text>`;
+    svg += `\n<text class="title" x="${padL}" y="${(bx0-12).toFixed(1)}">B — BHB after removal of all insulin (historical comparison)</text>`;
     for (let y = 0; y <= bxMaxY + 0.001; y += 1) {
         svg += `\n<line class="grid" x1="${padL}" y1="${bY(y).toFixed(1)}" x2="${padL+plotW}" y2="${bY(y).toFixed(1)}"/>`;
         svg += `\n<text class="tick" x="${padL-8}" y="${(bY(y)+3).toFixed(1)}" text-anchor="end">${y}</text>`;
@@ -437,9 +367,9 @@ if (MODE === 'svg') {
     for (let x = 0; x <= bxMaxX; x += 4) {
         svg += `\n<text class="tick" x="${bX(x).toFixed(1)}" y="${(bx0+panelH+14).toFixed(1)}" text-anchor="middle">${x}</text>`;
     }
-    // DKA threshold
+    // BHB alene kan ikke afgøre, om der er ketoacidose.
     svg += `\n<line class="dka" x1="${padL}" y1="${bY(3).toFixed(1)}" x2="${padL+plotW}" y2="${bY(3).toFixed(1)}"/>`;
-    svg += `\n<text class="dkatxt" x="${(padL+plotW-4).toFixed(1)}" y="${(bY(3)-4).toFixed(1)}" text-anchor="end">DKA threshold 3.0</text>`;
+    svg += `\n<text class="dkatxt" x="${(padL+plotW-4).toFixed(1)}" y="${(bY(3)-4).toFixed(1)}" text-anchor="end">BHB reference 3.0 mmol/L</text>`;
     // target error bars
     for (const t of rampTargets) {
         const x = bX(t.t);
@@ -451,7 +381,7 @@ if (MODE === 'svg') {
     svg += `\n<polyline class="curveNew" points="${polyB(rampNew)}"/>`;
     svg += `\n<line class="axis" x1="${padL}" y1="${bx0}" x2="${padL}" y2="${bx0+panelH}"/>`;
     svg += `\n<line class="axis" x1="${padL}" y1="${bx0+panelH}" x2="${padL+plotW}" y2="${bx0+panelH}"/>`;
-    svg += `\n<text class="axlabel" x="${padL+plotW/2}" y="${(bx0+panelH+28).toFixed(1)}" text-anchor="middle">hours after insulin to zero</text>`;
+    svg += `\n<text class="axlabel" x="${padL+plotW/2}" y="${(bx0+panelH+28).toFixed(1)}" text-anchor="middle">hours at zero insulin</text>`;
     svg += `\n<text class="axlabel" x="${18}" y="${(bx0+panelH/2).toFixed(1)}" text-anchor="middle" transform="rotate(-90 18 ${(bx0+panelH/2).toFixed(1)})">BHB (mmol/L)</text>`;
 
     // ---- Legend (right margin) ----
@@ -466,18 +396,18 @@ if (MODE === 'svg') {
     legLine('curveOld', 'Old (pre-2026-06-06)');
     // target box swatch
     svg += `\n<rect class="tbox" x="${lx}" y="${ly-8}" width="28" height="14"/>`;
-    svg += `\n<text class="legtxt" x="${lx+34}" y="${ly+3}">Clinical target</text>`; ly += 22;
+    svg += `\n<text class="legtxt" x="${lx+34}" y="${ly+3}">Historical target</text>`; ly += 22;
     svg += `\n<line class="tpt" x1="${lx+14}" y1="${ly-8}" x2="${lx+14}" y2="${ly+6}"/>`;
     svg += `\n<line class="tpt" x1="${lx+10}" y1="${ly-8}" x2="${lx+18}" y2="${ly-8}"/>`;
     svg += `\n<line class="tpt" x1="${lx+10}" y1="${ly+6}" x2="${lx+18}" y2="${ly+6}"/>`;
     svg += `\n<text class="legtxt" x="${lx+34}" y="${ly+3}">Target range</text>`; ly += 30;
     // source notes
-    svg += `\n<text class="legtxt" x="${lx}" y="${ly}" font-size="9.5">Panel A sources:</text>`; ly += 14;
+    svg += `\n<text class="legtxt" x="${lx}" y="${ly}" font-size="9.5">Panel A targets:</text>`; ly += 14;
     for (const t of ssTargets) { svg += `\n<text class="legtxt" x="${lx}" y="${ly}" font-size="9">I=${t.I}: ${t.src}</text>`; ly += 13; }
     ly += 6;
-    svg += `\n<text class="legtxt" x="${lx}" y="${ly}" font-size="9.5">Panel B sources:</text>`; ly += 14;
-    svg += `\n<text class="legtxt" x="${lx}" y="${ly}" font-size="9">Guerci 2006,</text>`; ly += 12;
-    svg += `\n<text class="legtxt" x="${lx}" y="${ly}" font-size="9">PMC11531023</text>`;
+    svg += `\n<text class="legtxt" x="${lx}" y="${ly}" font-size="9.5">Panel B context:</text>`; ly += 14;
+    svg += `\n<text class="legtxt" x="${lx}" y="${ly}" font-size="9">Different protocol</text>`; ly += 12;
+    svg += `\n<text class="legtxt" x="${lx}" y="${ly}" font-size="9">(pump suspension)</text>`;
 
     svg += `\n</svg>\n`;
 
@@ -490,7 +420,7 @@ if (MODE === 'svg') {
         ', +12h ' + rampNew.find(p => p.t === 12).bhb.toFixed(2));
 }
 
-// --- G.4 overnight fast (10h, 14U basal, evening meal then sleep) ---
+// --- legacy overnight fast (10h, 14U basal, evening meal then sleep) ---
 function scenarioG4(params) {
     const sim = createSim();
     applyParams(sim, params);
@@ -513,25 +443,25 @@ function scenarioG4(params) {
 }
 
 if (MODE === 'check') {
-    // Measure overnight-fast (G.4) and full pump-failure (G.6) with LIVE params.
+    // Measure overnight-fast (legacy overnight) and full zero-insulin (I.6) with LIVE params.
     const live = {}; // no override -> uses simulator.js current values
     const g4 = scenarioG4(live);
     const g6 = scenarioG6(live);
-    console.log('--- Current live calibration ---');
-    console.log('G.4 overnight fast (10h): max BHB ' + g4.max.toFixed(2) +
-        ', morning BHB ' + g4.end.toFixed(2) + '  [Pinnaro 2021 well-ctrl T1D: 0.05-0.3]');
-    console.log('       overnight mean plasma insulin ' + g4.meanI.toFixed(1) + ' mU/L, mean BG ' + g4.meanBG.toFixed(1) + ' mmol/L');
-    console.log('G.6 pump failure (full scenario after normal day):');
-    console.log('  +4h  ' + g6.at4h.toFixed(2) + '  [Guerci 0.5-1.0; Laffel 1.5-2.0]');
-    console.log('  +8h  ' + g6.at8h.toFixed(2) + '  [Guerci 1.5-2.0; Laffel 3.5-4.5]');
-    console.log('  +12h ' + g6.at12h.toFixed(2) + '  [~3.0]');
+    console.log('Current engine. Ketone concentrations in mmol/L.');
+    console.log('Historical overnight setup, 22:00–08:00, evening meal at 20:00. HTML I.4 uses different hours.');
+    console.log('Maximum BHB ' + g4.max.toFixed(2) + ', morning BHB ' + g4.end.toFixed(2));
+    console.log('Mean overnight plasma insulin ' + g4.meanI.toFixed(1) + ' mU/L, mean BG ' + g4.meanBG.toFixed(1) + ' mmol/L');
+    console.log('I.6: all insulin states removed after the first day.');
+    console.log('  +4h  ' + g6.at4h.toFixed(2));
+    console.log('  +8h  ' + g6.at8h.toFixed(2));
+    console.log('  +12h ' + g6.at12h.toFixed(2));
     console.log('  +24h ' + g6.at24h.toFixed(2));
     console.log('  max  ' + g6.max.toFixed(2));
 }
 
 if (MODE === 'sweep2') {
     // Revised targets after user feedback (2026-06-06): overnight (I≈9, well-
-    // controlled) was too high (~0.9 vs Pinnaro 0.05-0.3), pump-failure a bit low.
+    // controlled) was too high (~0.9 vs historical target 0.05-0.3), zero-insulin a bit low.
     // Pull moderate-insulin DOWN (steeper CPT-1) and zero-insulin ramp UP (higher
     // production). The two are separable because CPT-1 shape doesn't affect I=0.
     const SS2 = [
@@ -550,7 +480,7 @@ if (MODE === 'sweep2') {
         }
         return { pen, vals };
     }
-    // G.6 proxy targets raised toward Laffel (clean-state proxy reads ~1.2x low vs full):
+    // I.6 proxy targets raised toward Laffel (clean-state proxy reads ~1.2x low vs full):
     function g6p2(params) {
         const r = zeroInsulinRamp(params);
         let pen = 0;
@@ -573,7 +503,7 @@ if (MODE === 'sweep2') {
         results.push({ params, total: ss.pen + g6.pen, ssPen: ss.pen, g6Pen: g6.pen, vals: ss.vals, g6: g6.r });
     }
     results.sort((a, b) => a.total - b.total);
-    console.log('=== SWEEP2: top 15 (revised: lower overnight, higher pump-failure) ===');
+    console.log('=== SWEEP2: top 15 (revised: lower overnight, higher zero-insulin) ===');
     console.log('rk total ssP  g6P  | EC50 HiN PROD   CLR | I20  I12  I9   I8   I6   | g6_4 g6_8 g6_12');
     results.slice(0, 15).forEach((r, i) => {
         const p = r.params, v = r.vals, g = r.g6;
@@ -595,21 +525,21 @@ if (MODE === 'validate2') {
         const g4 = scenarioG4(params);
         const g6 = scenarioG6(params);
         console.log('\n--- CANDIDATE ' + (i + 1) + ' --- ' + JSON.stringify({EC50:params.CPT1_EC50,Hill:params.CPT1_HILL_N,PROD:params.BHB_PROD_RATE,CLR:params.FFA_LIPO_CLEAR_HALF}));
-        console.log('  G.4 overnight: max ' + g4.max.toFixed(2) + ' (I=' + g4.meanI.toFixed(1) + ', target 0.2-0.5)');
-        console.log('  G.6 full: +4h ' + g6.at4h.toFixed(2) + '  +8h ' + g6.at8h.toFixed(2) + '  +12h ' + g6.at12h.toFixed(2) + '  +24h ' + g6.at24h.toFixed(2));
+        console.log('  legacy overnight: max ' + g4.max.toFixed(2) + ' (I=' + g4.meanI.toFixed(1) + ', target 0.2-0.5)');
+        console.log('  I.6 full: +4h ' + g6.at4h.toFixed(2) + '  +8h ' + g6.at8h.toFixed(2) + '  +12h ' + g6.at12h.toFixed(2) + '  +24h ' + g6.at24h.toFixed(2));
     });
 }
 
 if (MODE === 'sweep3') {
     // Add LIPOLYSIS_EC50 as a second moderate-insulin lever (independent of I=0,
     // where lipolyseRate = LIPOLYSIS_MAX regardless of EC50). Target the I=7 morning
-    // operating point tightly (G.4 peaks there as basal wanes) while keeping the
-    // zero-insulin pump-failure ramp high.
+    // operating point tightly (legacy overnight peaks there as basal wanes) while keeping the
+    // zero-insulin ramp high.
     const SS3 = [
         { I: 20, lo: 0.00, hi: 0.15, w: 1 },
         { I: 12, lo: 0.10, hi: 0.35, w: 1 },
         { I: 9,  lo: 0.15, hi: 0.40, w: 2 },
-        { I: 7,  lo: 0.25, hi: 0.50, w: 3 },   // G.4 morning operating point
+        { I: 7,  lo: 0.25, hi: 0.50, w: 3 },   // legacy overnight morning operating point
         { I: 5,  lo: 0.50, hi: 1.20, w: 1 },
     ];
     function ssp(params) {
@@ -660,24 +590,17 @@ if (MODE === 'sweep3') {
 }
 
 if (MODE === 'clearance') {
-    // The pump-failure ramp plateaus at ~5.7 (production ≈ clearance). Real severe
-    // untreated DKA keeps climbing toward 10-15+. Lowering BHB_VMAX (peripheral
-    // ketone-oxidation ceiling, impaired in severe acidosis) lets severe DKA climb,
-    // and because MM clearance is near-LINEAR at low BHB but SATURATED at high BHB,
-    // lowering Vmax disproportionately raises the high-BHB plateau while barely
-    // touching the low-BHB overnight value. Sweep to find the balance.
-    const live = {}; // current simulator.js values
-    console.log('Vmax  | G.4 overnight | G.6 +12h +24h +48h +72h max');
+    // Variation af fjernelseshastigheden i isolerede modelkopier.
+    console.log('Vmax  | overnight | I.6 +12h +24h max through +48h');
     for (const vmax of [0.020, 0.018, 0.016, 0.014, 0.012]) {
         const p = { BHB_VMAX: vmax };
         const g4 = scenarioG4(p);
         const g6 = scenarioG6(p);
-        // also need +72h — scenarioG6 returns at72? no, returns at24 max. Extend:
         console.log(`${vmax.toFixed(3)} |   ${g4.max.toFixed(2)}        | ${g6.at12h.toFixed(2)} ${g6.at24h.toFixed(2)} ${g6.max.toFixed(2)}`);
     }
-    console.log('(G.6 max ≈ +48h plateau; current live Vmax=0.020)');
+    console.log('Maximum over 48 h. A plateau is not assumed.');
     console.log('\n--- combos: Vmax + LIPOLYSIS_EC50 (re-lower overnight) ---');
-    console.log('Vmax  LipEC | G.4 overnight | G.3 keto | G.5 fast | G.6 +12h +24h +48h');
+    console.log('Vmax  LipEC | overnight | I.3 keto | I.5 fast | I.6 +12h +24h max through +48h');
     for (const [vmax, le] of [[0.016, 5], [0.016, 6], [0.017, 5], [0.018, 5]]) {
         const p = { BHB_VMAX: vmax, LIPOLYSIS_EC50: le };
         const g4 = scenarioG4(p), g3 = scenarioG3(p), g5 = scenarioG5(p), g6 = scenarioG6(p);
@@ -686,7 +609,7 @@ if (MODE === 'clearance') {
 }
 
 if (MODE === 'g4trace') {
-    // Trace G.4 overnight BHB + insulin hour by hour with candidate 1 params.
+    // Trace legacy overnight BHB + insulin hour by hour with candidate 1 params.
     const p = { ...BASELINE, CPT1_EC50: 8, CPT1_HILL_N: 2.5, BHB_PROD_RATE: 0.0012, FFA_LIPO_CLEAR_HALF: 120 };
     const sim = createSim(); applyParams(sim, p);
     sim.addLongInsulin(14, -2 * 60, true);
@@ -705,10 +628,10 @@ if (MODE === 'g4trace') {
 }
 
 if (MODE === 'dietfat') {
-    // How does BHB_DIET_FAT_FRAC affect G.4 (evening meal + overnight) vs G.3 (keto)?
+    // How does BHB_DIET_FAT_FRAC affect legacy overnight (evening meal + overnight) vs I.3 (keto)?
     // Uses candidate 1 base params (steeper CPT-1, higher production).
     const base = { ...BASELINE, CPT1_EC50: 8, CPT1_HILL_N: 2.5, BHB_PROD_RATE: 0.0012, FFA_LIPO_CLEAR_HALF: 120 };
-    console.log('alpha | G.4 overnight max | G.3 keto plateau');
+    console.log('alpha | legacy overnight max | I.3 final 12 h mean');
     for (const a of [0, 0.10, 0.20, 0.30, 0.35]) {
         const p = { ...base, BHB_DIET_FAT_FRAC: a };
         const g4 = scenarioG4(p);
@@ -718,13 +641,13 @@ if (MODE === 'dietfat') {
 }
 
 if (MODE === 'probe') {
-    // Measure the clean-state pump-failure ramp using the LIVE simulator.js params
+    // Measure the clean-state zero-insulin ramp using the LIVE simulator.js params
     // (no override) at multiple timepoints — replicates what the node tests do.
     const sim = createSim();
     sim.activeFastInsulin = []; sim.activeLongInsulin = [];
     sim.lastInsulinTime = sim.totalSimMinutes;
     [2,3,6,7,8,9,13,14,15].forEach(i => { sim.hovorka.state[i] = 0; });
-    console.log('Clean-state pump-failure ramp (live simulator.js params):');
+    console.log('Zero-insulin experiment with current engine parameters:');
     let t = 0;
     for (const target of [4, 8, 12, 16, 20]) {
         while (t < target * 60) { sim.update(1.0); t++; }
@@ -732,8 +655,11 @@ if (MODE === 'probe') {
     }
 }
 
+// Del de faktiske scenarier med den automatiske sammenligning.
+module.exports = { steadyStateBHB, scenarioG3, scenarioG4, scenarioG5, scenarioG6 };
+
 if (MODE === 'validate') {
-    // PHASE 2: run full transients (G.3/G.5/G.6) for the top steady-state candidates.
+    // PHASE 2: run full transients (I.3/I.5/I.6) for the top steady-state candidates.
     const top = JSON.parse(fs.readFileSync(path.join(__dirname, '.ketone-top.json'), 'utf8'));
     top.forEach((params, i) => {
         report('CANDIDATE ' + (i + 1), params);

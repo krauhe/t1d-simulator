@@ -1,0 +1,922 @@
+{
+  "note": "Research only. See 2026-12-18_defronzo-cardio-review.md for endpoint definitions and protocol mismatches.",
+  "units": {
+    "reference": "mg/kg/min, whole body mass",
+    "transfer": "micromol/kg fat-free mass/min",
+    "small": "mmol/L, positive extraFall means stronger glucose fall with extra insulin during cardio than at rest"
+  },
+  "hashes": {
+    "../../js/physiology-engine.js": "7cd27f92d030fdd9b7edd9ebc8b01a54e0c3d4eee285a6295bd3116ee725a3ab",
+    "../../js/hovorka.js": "68f3f59cd34103208825d9ab7c14e6c4730dd86da2b9a8892022107d65760ef7"
+  },
+  "gain": 7.7581717,
+  "combinedGain": 5.7278216,
+  "restIsf": 2.6683049,
+  "adjusted": {
+    "observed": 4.34,
+    "model": -0.0373048
+  },
+  "storageShare": 0.5343116,
+  "maxDiffFine": 0.001921,
+  "observed": [
+    {
+      "period": [
+        0,
+        20
+      ],
+      "rest": 3.65,
+      "active": 3.99,
+      "rise": null,
+      "excess": null
+    },
+    {
+      "period": [
+        20,
+        40
+      ],
+      "rest": 6.27,
+      "active": 6.33,
+      "rise": null,
+      "excess": null
+    },
+    {
+      "period": [
+        40,
+        60
+      ],
+      "rest": 7.74,
+      "active": 8.3,
+      "rise": null,
+      "excess": null
+    },
+    {
+      "period": [
+        60,
+        75
+      ],
+      "rest": 8.58,
+      "active": 13.32,
+      "rise": 1.03,
+      "excess": 3.71
+    },
+    {
+      "period": [
+        75,
+        90
+      ],
+      "rest": 8.87,
+      "active": 16.81,
+      "rise": 1.83,
+      "excess": 6.11
+    },
+    {
+      "period": [
+        90,
+        105
+      ],
+      "rest": 8.97,
+      "active": 12.65,
+      "rise": 0.91,
+      "excess": 2.77
+    },
+    {
+      "period": [
+        105,
+        120
+      ],
+      "rest": 9.01,
+      "active": 10.56,
+      "rise": 0.39,
+      "excess": 1.16
+    },
+    {
+      "period": [
+        0,
+        60
+      ],
+      "rest": 5.88,
+      "active": 6.23,
+      "rise": null,
+      "excess": null
+    },
+    {
+      "period": [
+        60,
+        90
+      ],
+      "rest": 8.73,
+      "active": 15.06,
+      "rise": 1.43,
+      "excess": 4.9
+    },
+    {
+      "period": [
+        90,
+        120
+      ],
+      "rest": 8.99,
+      "active": 11.6,
+      "rise": 0.65,
+      "excess": 1.96
+    }
+  ],
+  "reference": [
+    {
+      "period": [
+        0,
+        20
+      ],
+      "rest": 3.479742,
+      "active": 2.9706615,
+      "rise": 0,
+      "lowUse": 0,
+      "lowProduction": 0,
+      "excess": -0.5090805,
+      "observedExerciseOnly": null,
+      "high": 0,
+      "interaction": 0,
+      "interactionUse": 0,
+      "restMatched": 2.9706615,
+      "activeRd": 2.7239162,
+      "restRd": 2.9522644,
+      "activeStorage": 0.639755,
+      "restStorage": 0.770869,
+      "activeEGP": 0.3930096,
+      "restEGP": 0.2433915,
+      "work": 0,
+      "highUse": 0,
+      "lowGIR": 0.0011766,
+      "lowExerciseGIR": 0.0011766,
+      "lowI": 8.7391989,
+      "highI": 76,
+      "restI": 115
+    },
+    {
+      "period": [
+        20,
+        40
+      ],
+      "rest": 6.3148225,
+      "active": 5.3995318,
+      "rise": 0,
+      "lowUse": 0,
+      "lowProduction": 0,
+      "excess": -0.9152908,
+      "observedExerciseOnly": null,
+      "high": 0,
+      "interaction": 0,
+      "interactionUse": 0,
+      "restMatched": 5.3995318,
+      "activeRd": 4.2086078,
+      "restRd": 4.9359572,
+      "activeStorage": 1.1909239,
+      "restStorage": 1.3788653,
+      "activeEGP": 0,
+      "restEGP": 0,
+      "work": 0,
+      "highUse": 0,
+      "lowGIR": 0.0011783,
+      "lowExerciseGIR": 0.0011783,
+      "lowI": 8.7391989,
+      "highI": 76,
+      "restI": 115
+    },
+    {
+      "period": [
+        40,
+        60
+      ],
+      "rest": 8.123559,
+      "active": 6.7436251,
+      "rise": 0,
+      "lowUse": 0,
+      "lowProduction": 0,
+      "excess": -1.3799339,
+      "observedExerciseOnly": null,
+      "high": 0,
+      "interaction": 0,
+      "interactionUse": 0,
+      "restMatched": 6.7436251,
+      "activeRd": 5.5151759,
+      "restRd": 6.7260459,
+      "activeStorage": 1.2284492,
+      "restStorage": 1.397513,
+      "activeEGP": 0,
+      "restEGP": 0,
+      "work": 0,
+      "highUse": 0,
+      "lowGIR": 0.0011787,
+      "lowExerciseGIR": 0.0011787,
+      "lowI": 8.7391989,
+      "highI": 76,
+      "restI": 115
+    },
+    {
+      "period": [
+        60,
+        75
+      ],
+      "rest": 9.4172118,
+      "active": 8.8448412,
+      "rise": 0.9751563,
+      "lowUse": 0.957773,
+      "lowProduction": 0,
+      "excess": -1.547527,
+      "observedExerciseOnly": -1.6023706,
+      "high": 1.156025,
+      "interaction": 0.1808687,
+      "interactionUse": 0.2176007,
+      "restMatched": 7.6888162,
+      "activeRd": 7.6988984,
+      "restRd": 8.0940814,
+      "activeStorage": 1.1459428,
+      "restStorage": 1.3231304,
+      "activeEGP": 0,
+      "restEGP": 0,
+      "work": 0.9979845,
+      "highUse": 1.1753737,
+      "lowGIR": 0.0011787,
+      "lowExerciseGIR": 0.976335,
+      "lowI": 8.7391989,
+      "highI": 77,
+      "restI": 115
+    },
+    {
+      "period": [
+        75,
+        90
+      ],
+      "rest": 10.3741015,
+      "active": 11.0280273,
+      "rise": 1.9408763,
+      "lowUse": 1.8536133,
+      "lowProduction": 0,
+      "excess": -1.2869504,
+      "observedExerciseOnly": -1.1760742,
+      "high": 2.6360175,
+      "interaction": 0.6951412,
+      "interactionUse": 0.7852147,
+      "restMatched": 8.3920098,
+      "activeRd": 9.9377582,
+      "restRd": 9.1357914,
+      "activeStorage": 1.0902692,
+      "restStorage": 1.2383101,
+      "activeEGP": 0,
+      "restEGP": 0,
+      "work": 1.8710184,
+      "highUse": 2.6388279,
+      "lowGIR": 0.0011787,
+      "lowExerciseGIR": 1.9420549,
+      "lowI": 8.7391989,
+      "highI": 77,
+      "restI": 115
+    },
+    {
+      "period": [
+        90,
+        105
+      ],
+      "rest": 11.2270948,
+      "active": 11.0587274,
+      "rise": 0.8983809,
+      "lowUse": 0.7446978,
+      "lowProduction": 0,
+      "excess": -1.0667483,
+      "observedExerciseOnly": -1.0783674,
+      "high": 2.0458516,
+      "interaction": 1.1474707,
+      "interactionUse": 1.2032397,
+      "restMatched": 9.0128758,
+      "activeRd": 9.9455634,
+      "restRd": 10.0799389,
+      "activeStorage": 1.113164,
+      "restStorage": 1.1471558,
+      "activeEGP": 0,
+      "restEGP": 0,
+      "work": 0.6117678,
+      "highUse": 1.9479375,
+      "lowGIR": 0.0011786,
+      "lowExerciseGIR": 0.8995595,
+      "lowI": 8.7391989,
+      "highI": 77,
+      "restI": 115
+    },
+    {
+      "period": [
+        105,
+        120
+      ],
+      "rest": 11.9954872,
+      "active": 11.3845337,
+      "rise": 0.3611869,
+      "lowUse": 0.2068067,
+      "lowProduction": 0,
+      "excess": -0.9721404,
+      "observedExerciseOnly": -1.0009535,
+      "high": 1.8161696,
+      "interaction": 1.4549827,
+      "interactionUse": 1.4021401,
+      "restMatched": 9.5683641,
+      "activeRd": 10.2410391,
+      "restRd": 10.9393079,
+      "activeStorage": 1.1434945,
+      "restStorage": 1.0561793,
+      "activeEGP": 0,
+      "restEGP": 0,
+      "work": 0.0293184,
+      "highUse": 1.6089468,
+      "lowGIR": 0.0011786,
+      "lowExerciseGIR": 0.3623655,
+      "lowI": 8.7391989,
+      "highI": 77,
+      "restI": 115
+    },
+    {
+      "period": [
+        0,
+        60
+      ],
+      "rest": 5.9727078,
+      "active": 5.0379394,
+      "rise": 0,
+      "lowUse": 0,
+      "lowProduction": 0,
+      "excess": -0.9347684,
+      "observedExerciseOnly": null,
+      "high": 0,
+      "interaction": 0,
+      "interactionUse": 0,
+      "restMatched": 5.0379394,
+      "activeRd": 4.1492333,
+      "restRd": 4.8714225,
+      "activeStorage": 1.0197094,
+      "restStorage": 1.1824158,
+      "activeEGP": 0.1310032,
+      "restEGP": 0.0811305,
+      "work": 0,
+      "highUse": 0,
+      "lowGIR": 0.0011779,
+      "lowExerciseGIR": 0.0011779,
+      "lowI": 8.7391989,
+      "highI": 76,
+      "restI": 115
+    },
+    {
+      "period": [
+        60,
+        90
+      ],
+      "rest": 9.8956566,
+      "active": 9.9364342,
+      "rise": 1.4580163,
+      "lowUse": 1.4056931,
+      "lowProduction": 0,
+      "excess": -1.4172387,
+      "observedExerciseOnly": -1.3892224,
+      "high": 1.8960212,
+      "interaction": 0.4380049,
+      "interactionUse": 0.5014077,
+      "restMatched": 8.040413,
+      "activeRd": 8.8183283,
+      "restRd": 8.6149364,
+      "activeStorage": 1.118106,
+      "restStorage": 1.2807202,
+      "activeEGP": 0,
+      "restEGP": 0,
+      "work": 1.4345014,
+      "highUse": 1.9071008,
+      "lowGIR": 0.0011787,
+      "lowExerciseGIR": 1.459195,
+      "lowI": 8.7391989,
+      "highI": 77,
+      "restI": 115
+    },
+    {
+      "period": [
+        90,
+        120
+      ],
+      "rest": 11.611291,
+      "active": 11.2216305,
+      "rise": 0.6297839,
+      "lowUse": 0.4757523,
+      "lowProduction": 0,
+      "excess": -1.0194444,
+      "observedExerciseOnly": -1.0396605,
+      "high": 1.9310106,
+      "interaction": 1.3012267,
+      "interactionUse": 1.3026899,
+      "restMatched": 9.29062,
+      "activeRd": 10.0933013,
+      "restRd": 10.5096234,
+      "activeStorage": 1.1283292,
+      "restStorage": 1.1016676,
+      "activeEGP": 0,
+      "restEGP": 0,
+      "work": 0.3205431,
+      "highUse": 1.7784422,
+      "lowGIR": 0.0011786,
+      "lowExerciseGIR": 0.6309625,
+      "lowI": 8.7391989,
+      "highI": 77,
+      "restI": 115
+    }
+  ],
+  "same77": [
+    {
+      "period": [
+        60,
+        75
+      ],
+      "rest": 7.7360998,
+      "active": 8.8922508,
+      "rise": 1.0373334,
+      "lowUse": 1.0188579,
+      "lowProduction": 0,
+      "excess": 0.1188176,
+      "observedExerciseOnly": 0.126151,
+      "high": 1.156151,
+      "interaction": 0.1188176,
+      "interactionUse": 0.1570754,
+      "restMatched": 7.7360998,
+      "activeRd": 7.7399955,
+      "restRd": 6.5640622,
+      "activeStorage": 1.1522553,
+      "restStorage": 1.1720376,
+      "activeEGP": 0,
+      "restEGP": 0,
+      "work": 0.9979845,
+      "highUse": 1.1759333,
+      "lowGIR": 0.0013623,
+      "lowExerciseGIR": 1.0386957,
+      "lowI": 8.5667724,
+      "highI": 77,
+      "restI": 77
+    },
+    {
+      "period": [
+        75,
+        90
+      ],
+      "rest": 8.4274444,
+      "active": 11.064447,
+      "rise": 2.0609952,
+      "lowUse": 1.9689058,
+      "lowProduction": 0,
+      "excess": 0.5760075,
+      "observedExerciseOnly": 0.8070026,
+      "high": 2.6370026,
+      "interaction": 0.5760075,
+      "interactionUse": 0.6720917,
+      "restMatched": 8.4274444,
+      "activeRd": 9.9716764,
+      "restRd": 7.3306788,
+      "activeStorage": 1.0927706,
+      "restStorage": 1.0967656,
+      "activeEGP": 0,
+      "restEGP": 0,
+      "work": 1.8710184,
+      "highUse": 2.6409976,
+      "lowGIR": 0.0013623,
+      "lowExerciseGIR": 2.0623574,
+      "lowI": 8.5667724,
+      "highI": 77,
+      "restI": 77
+    },
+    {
+      "period": [
+        90,
+        105
+      ],
+      "rest": 9.0405002,
+      "active": 11.0884703,
+      "rise": 0.9455941,
+      "lowUse": 0.7843081,
+      "lowProduction": 0,
+      "excess": 1.1023759,
+      "observedExerciseOnly": 1.1379701,
+      "high": 2.0479701,
+      "interaction": 1.1023759,
+      "interactionUse": 1.1666496,
+      "restMatched": 9.0405002,
+      "activeRd": 9.9757579,
+      "restRd": 8.0248002,
+      "activeStorage": 1.1127124,
+      "restStorage": 1.0157001,
+      "activeEGP": 0,
+      "restEGP": 0,
+      "work": 0.6117678,
+      "highUse": 1.9509577,
+      "lowGIR": 0.0013622,
+      "lowExerciseGIR": 0.9469564,
+      "lowI": 8.5667724,
+      "highI": 77,
+      "restI": 77
+    },
+    {
+      "period": [
+        105,
+        120
+      ],
+      "rest": 9.5911659,
+      "active": 11.4099048,
+      "rise": 0.3720842,
+      "lowUse": 0.2110812,
+      "lowProduction": 0,
+      "excess": 1.4466548,
+      "observedExerciseOnly": 1.4287389,
+      "high": 1.8187389,
+      "interaction": 1.4466548,
+      "interactionUse": 1.4004747,
+      "restMatched": 9.5911659,
+      "activeRd": 10.2677884,
+      "restRd": 8.6562324,
+      "activeStorage": 1.1421164,
+      "restStorage": 0.9349334,
+      "activeEGP": 0,
+      "restEGP": 0,
+      "work": 0.0293184,
+      "highUse": 1.611556,
+      "lowGIR": 0.0013622,
+      "lowExerciseGIR": 0.3734464,
+      "lowI": 8.5667724,
+      "highI": 77,
+      "restI": 77
+    }
+  ],
+  "sensitivity": {
+    "reference": {
+      "rest": 9.8956566,
+      "active": 9.9364342,
+      "rise": 1.4580163,
+      "excess": -1.4172387,
+      "activeRd": 8.8183283,
+      "activeStorage": 1.118106,
+      "recovery": 11.2216305
+    },
+    "low": {
+      "rest": 9.8956566,
+      "active": 9.084221,
+      "rise": 0.8145588,
+      "excess": -1.6259944,
+      "activeRd": 7.9628448,
+      "activeStorage": 1.1213762,
+      "recovery": 10.3311584
+    },
+    "high": {
+      "rest": 9.8956566,
+      "active": 10.649212,
+      "rise": 1.8961626,
+      "excess": -1.1426072,
+      "activeRd": 9.5325127,
+      "activeStorage": 1.1166993,
+      "recovery": 11.7075993
+    },
+    "coarse": {
+      "rest": 9.894447,
+      "active": 9.9398847,
+      "rise": 1.4618202,
+      "excess": -1.4163824,
+      "activeRd": 8.8213867,
+      "activeStorage": 1.118498,
+      "recovery": 11.2224669
+    },
+    "fine": {
+      "rest": 9.8962607,
+      "active": 9.9346858,
+      "rise": 1.4560953,
+      "excess": -1.4176703,
+      "activeRd": 8.8167769,
+      "activeStorage": 1.1179089,
+      "recovery": 11.2212126
+    },
+    "prior": {
+      "rest": 10.337438,
+      "active": 10.0328433,
+      "rise": 1.4580163,
+      "excess": -1.762611,
+      "activeRd": 8.9339467,
+      "activeStorage": 1.0988966,
+      "recovery": 11.3094726
+    },
+    "ramp": {
+      "rest": 10.1267461,
+      "active": 9.8347841,
+      "rise": 1.4580163,
+      "excess": -1.7499783,
+      "activeRd": 8.7100803,
+      "activeStorage": 1.1247038,
+      "recovery": 11.1388673
+    },
+    "measuredLow": {
+      "rest": 9.8956566,
+      "active": 9.9364342,
+      "rise": 1.6058297,
+      "excess": -1.5650521,
+      "activeRd": 8.8183283,
+      "activeStorage": 1.118106,
+      "recovery": 11.2216305
+    },
+    "imposedBaselines": {
+      "rest": 10.1267461,
+      "active": 9.8347841,
+      "rise": 1.6058297,
+      "excess": -1.8977917,
+      "activeRd": 8.7100803,
+      "activeStorage": 1.1247038,
+      "recovery": 11.1388673
+    },
+    "same77": {
+      "rest": 8.0817721,
+      "active": 9.9783489,
+      "rise": 1.5491643,
+      "excess": 0.3474125,
+      "activeRd": 8.8558359,
+      "activeStorage": 1.1225129,
+      "recovery": 11.2491876
+    },
+    "same115": {
+      "rest": 9.8956566,
+      "active": 11.6859508,
+      "rise": 1.5491643,
+      "excess": 0.2411299,
+      "activeRd": 10.4280201,
+      "activeStorage": 1.2579307,
+      "recovery": 13.170923
+    },
+    "same77low": {
+      "rest": 8.0817721,
+      "active": 9.1258495,
+      "rise": 0.8659943,
+      "excess": 0.1780831,
+      "activeRd": 7.999672,
+      "activeStorage": 1.1261775,
+      "recovery": 10.3576528
+    },
+    "same77high": {
+      "rest": 8.0817721,
+      "active": 10.6912428,
+      "rise": 2.0260854,
+      "excess": 0.5833854,
+      "activeRd": 9.5702961,
+      "activeStorage": 1.1209467,
+      "recovery": 11.7356182
+    },
+    "bg77": {
+      "rest": 9.3978269,
+      "active": 9.4338744,
+      "rise": 1.4580163,
+      "excess": -1.4219688,
+      "activeRd": 8.3883698,
+      "activeStorage": 1.0455046,
+      "recovery": 10.6392349
+    },
+    "bg87": {
+      "rest": 10.3910523,
+      "active": 10.4366191,
+      "rise": 1.4580163,
+      "excess": -1.4124495,
+      "activeRd": 9.2457935,
+      "activeStorage": 1.1908257,
+      "recovery": 11.8016868
+    },
+    "smaller": {
+      "rest": 9.8956558,
+      "active": 9.9365495,
+      "rise": 1.4580633,
+      "excess": -1.4171696,
+      "activeRd": 8.8184563,
+      "activeStorage": 1.1180932,
+      "recovery": 11.2226602
+    },
+    "larger": {
+      "rest": 9.8956558,
+      "active": 9.9363097,
+      "rise": 1.4579654,
+      "excess": -1.4173114,
+      "activeRd": 8.8181898,
+      "activeStorage": 1.11812,
+      "recovery": 11.2205205
+    },
+    "isf2": {
+      "rest": 6.5154592,
+      "active": 7.1461331,
+      "rise": 1.4636167,
+      "excess": -0.8329428,
+      "activeRd": 6.3139509,
+      "activeStorage": 0.8321822,
+      "recovery": 7.2881195
+    },
+    "isf4": {
+      "rest": 13.6252437,
+      "active": 13.0193305,
+      "rise": 1.4508532,
+      "excess": -2.0567665,
+      "activeRd": 11.7061427,
+      "activeStorage": 1.3131878,
+      "recovery": 15.6092184
+    },
+    "isf5": {
+      "rest": 17.6093369,
+      "active": 16.3236297,
+      "rise": 1.4442288,
+      "excess": -2.7299361,
+      "activeRd": 14.8730394,
+      "activeStorage": 1.4505903,
+      "recovery": 20.3169157
+    },
+    "prior360": {
+      "rest": 11.1676849,
+      "active": 10.2132274,
+      "rise": 1.6312363,
+      "excess": -2.5856938,
+      "activeRd": 9.1555828,
+      "activeStorage": 1.0576446,
+      "recovery": 11.4776182
+    },
+    "noShift": {
+      "rest": 9.8956566,
+      "active": 9.4749144,
+      "rise": 1.3470318,
+      "excess": -1.767774,
+      "activeRd": 8.3457289,
+      "activeStorage": 1.1291855,
+      "recovery": 9.6111631
+    },
+    "double": {
+      "rest": 9.8956566,
+      "active": 10.2108393,
+      "rise": 1.5764518,
+      "excess": -1.2612692,
+      "activeRd": 9.0928925,
+      "activeStorage": 1.1179468,
+      "recovery": 12.0483946
+    },
+    "maxShift": {
+      "rest": 9.8956566,
+      "active": 11.2733658,
+      "rise": 4.6520931,
+      "excess": -3.274384,
+      "activeRd": 10.1007116,
+      "activeStorage": 1.1726542,
+      "recovery": 12.9119716
+    },
+    "gateOne": {
+      "rest": 9.8956566,
+      "active": 10.8309394,
+      "rise": 1.5382524,
+      "excess": -0.6029697,
+      "activeRd": 9.7128334,
+      "activeStorage": 1.118106,
+      "recovery": 11.4215101
+    },
+    "faster": {
+      "rest": 9.8956566,
+      "active": 13.1127919,
+      "rise": 2.3802271,
+      "excess": 0.8369081,
+      "activeRd": 10.297521,
+      "activeStorage": 2.8152708,
+      "recovery": 13.9044862
+    },
+    "oneStep": {
+      "rest": 9.8956566,
+      "active": 14.0298201,
+      "rise": 2.6460774,
+      "excess": 1.488086,
+      "activeRd": 10.9699874,
+      "activeStorage": 3.0598327,
+      "recovery": 13.4413912
+    },
+    "restFit": {
+      "rest": 8.7300005,
+      "active": 8.9743414,
+      "rise": 1.4602809,
+      "excess": -1.2159399,
+      "activeRd": 7.938829,
+      "activeStorage": 1.0355124,
+      "recovery": 9.8581706
+    },
+    "fitted": {
+      "rest": 9.8956566,
+      "active": 16.8761586,
+      "rise": 2.080502,
+      "excess": 4.9,
+      "activeRd": 15.7580527,
+      "activeStorage": 1.118106,
+      "recovery": 12.7723303
+    },
+    "combinedFit": {
+      "rest": 9.8956566,
+      "active": 15.06,
+      "rise": 1.9175945,
+      "excess": 3.2467488,
+      "activeRd": 13.941894,
+      "activeStorage": 1.118106,
+      "recovery": 12.3665048
+    }
+  },
+  "matchedInteraction": {
+    "current": 0.3474125,
+    "noShift": 0,
+    "double": 0.4994599,
+    "maxShift": -1.7093559,
+    "faster": 2.5680554,
+    "oneStep": 3.2103768,
+    "gateOne": 1.158842
+  },
+  "transfer": {
+    "current": [
+      37.2620181,
+      66.8733532,
+      67.7502955
+    ],
+    "noShift": [
+      22.4261651,
+      38.1024155,
+      40.7760198
+    ],
+    "double": [
+      49.7353139,
+      79.1825485,
+      90.4290147
+    ],
+    "maxShift": [
+      109.4651714,
+      104.5118787,
+      199.0287604
+    ],
+    "faster": [
+      66.7265877,
+      117.3551622,
+      121.3222406
+    ],
+    "oneStep": [
+      70.3556322,
+      121.0140203,
+      127.9205036
+    ],
+    "gateOne": [
+      40.91443,
+      77.6894334,
+      74.3910443
+    ],
+    "fitted": [
+      65.5980563,
+      150.7863611,
+      119.2703649
+    ],
+    "combinedFit": [
+      58.1823813,
+      128.8259308,
+      105.7873196
+    ]
+  },
+  "small": {
+    "current": {
+      "extraRest": 0.4066225,
+      "extraActive": 0.3161694,
+      "extraFall": -0.0904531
+    },
+    "noShift": {
+      "extraRest": 0.4066225,
+      "extraActive": 0.2773065,
+      "extraFall": -0.129316
+    },
+    "double": {
+      "extraRest": 0.4066225,
+      "extraActive": 0.3504348,
+      "extraFall": -0.0561877
+    },
+    "maxShift": {
+      "extraRest": 0.4066225,
+      "extraActive": 0.1551988,
+      "extraFall": -0.2514237
+    },
+    "faster": {
+      "extraRest": 0.4066225,
+      "extraActive": 0.5004348,
+      "extraFall": 0.0938123
+    },
+    "oneStep": {
+      "extraRest": 0.4066225,
+      "extraActive": 0.5302418,
+      "extraFall": 0.1236194
+    },
+    "gateOne": {
+      "extraRest": 0.4066225,
+      "extraActive": 0.3420425,
+      "extraFall": -0.0645799
+    },
+    "fitted": {
+      "extraRest": 0.4066225,
+      "extraActive": 0.4904057,
+      "extraFall": 0.0837832
+    },
+    "combinedFit": {
+      "extraRest": 0.4066225,
+      "extraActive": 0.4504084,
+      "extraFall": 0.0437859
+    }
+  }
+}

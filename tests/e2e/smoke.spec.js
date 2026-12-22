@@ -119,6 +119,17 @@ test.describe('T1D Simulator smoke', () => {
         await page.locator('.dock-item.d-insulin').click();
         await expect(page.locator('#dock-panel-insulin')).toHaveClass(/visible/);
 
+        // De skjulte knapper i bane 1 må heller ikke kunne bruges via tastaturet.
+        // Tjek også den tilladte grænse, så en lukket menu ikke giver falsk grønt.
+        const rapidDoses = () => page.evaluate(() => game.engine.activeFastInsulin.map(item => item.dose));
+        const beforeShortcuts = await rapidDoses();
+        await page.keyboard.press('v');
+        await page.keyboard.press('b');
+        await page.keyboard.press('8');
+        expect(await rapidDoses()).toEqual(beforeShortcuts);
+        await page.keyboard.press('c');
+        expect(await rapidDoses()).toEqual([...beforeShortcuts, 2]);
+
         // Aktivitet er med vilje låst i bane 1. Det er selve gating-reglen,
         // ikke et manglende panel, der skal være synlig i den offentlige smoke-test.
         await expect(page.locator('.dock-item.d-exercise')).toHaveClass(/campaign-disabled/);
@@ -515,6 +526,8 @@ test.describe('T1D Simulator smoke', () => {
     });
 
     test('gennemfører alle model-validation-sektioner uden JavaScript-fejl', async ({ page }) => {
+        // Hele testsiden kan tage længere end standardgrænsen på langsomme maskiner.
+        test.setTimeout(120_000);
         const consoleErrors = [];
         const pageErrors = [];
         page.on('console', msg => {
@@ -526,13 +539,28 @@ test.describe('T1D Simulator smoke', () => {
         // "createEngine is not defined"-fejl på den offentlige testside.
         await page.goto('/tests/model-validation.html');
         await expect(page).toHaveTitle(/Model Behaviour Checks/);
-        await expect(page.locator('#status')).toHaveText(
-            '51 test sections completed.',
-            { timeout: 30_000 }
-        );
+        // Statuslinjen viser også advarsler og rent beskrivende afsnit.
+        // Kontrollér de faktiske resultater uafhængigt af præsentationsteksten.
+        await expect.poll(() => page.evaluate(() => window.modelValidation?.running),
+            { timeout: 90_000 }).toBe(false);
+        const summary = await page.evaluate(() => window.modelValidation.summary);
+        expect(summary).toMatchObject({ total: 51, errors: 0, failed: 0 });
+        await expect(page.locator('#status')).toContainText('51 sections processed');
 
         await expect(page.locator('#results > .test-section')).toHaveCount(51);
         await expect(page.locator('#results .fail')).toHaveCount(0);
+        await expect(page.locator('#toc .toc-section .assessment')).toHaveCount(51);
+        await expect(page.locator('#status a')).toHaveCount(summary.warnings);
+        const layout = () => page.evaluate(() => ({
+            wrongTarget: [...document.querySelectorAll('#toc a, #status a')]
+                .some(link => !document.getElementById(link.hash.slice(1))),
+            overflow: document.documentElement.scrollWidth > window.innerWidth + 1 ||
+                [...document.querySelectorAll('#results .test-section')]
+                    .some(section => section.scrollWidth > section.clientWidth + 1)
+        }));
+        expect(await layout()).toEqual({ wrongTarget: false, overflow: false });
+        await page.setViewportSize({ width: 390, height: 840 });
+        expect(await layout()).toEqual({ wrongTarget: false, overflow: false });
         expect(pageErrors).toEqual([]);
         expect(consoleErrors).toEqual([]);
     });

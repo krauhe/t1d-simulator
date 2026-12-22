@@ -138,6 +138,12 @@ dH_ex/dt = hepaticDriveRate - ln(2)/30 * H_ex
 0 <= H_ex <= hepaticDriveCeiling
 ```
 
+**STATUS ✅ FIKSET (2026-12-18, local).** The ceiling above describes
+buildup within an activity. For a change to a lower ceiling, the
+[December decision](2026-12-18_exercise-transition-fix.md) preserves the
+decaying contribution from the previous activity. This clarification
+supersedes the absolute bound for that transition only.
+
 After activity, only the 30-min half-life washout remains. Its hepatic
 contribution is:
 

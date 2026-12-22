@@ -1,4 +1,4 @@
-<!-- doc-version: 2026-10-25-v4 -->
+<!-- doc-version: 2026-12-18-v3 -->
 # Physiological Model — T1D Simulator
 
 *This page is the technical documentation of the simulator's physiological engine.
@@ -278,7 +278,7 @@ realistic and educational experience:
 | **ISF → ODE feedback** | All ISF modifiers drive the actual simulation | Muscle x1/x2: Hill amplitude + PEIS EC50 shift; hepatic x3: linear amplitude scaling | [§8 Dawn](#dawn) |
 | **Post-exercise ISF** | Improved sensitivity after exercise (three components) | Fast AMPK + early glycogen-coupled PEIS + late AS160 memory (t½ = 18 h) | [§6 Activity](#activity) |
 | **Sleep disruption** | Nighttime interventions increase chronic stress | +12% dawn amplitude per lost hour | [§9 Sleep](#sleep) |
-| **HAAF** | Repeated hypos blunt counterregulation | Area-based sigmoid decay, floor = 0.3 | [§10 HAAF](#haaf) |
+| **HAAF** | Repeated hypos blunt counterregulation | Exponential response to accumulated glucose deficit, floor = 0.3 | [§10 HAAF](#haaf) |
 | **FFA insulin resistance** | Dietary fat → delayed ISF reduction | Hill function on FFA pool, maximum resistance multiplier 1.42 (29.6% ISF reduction) | [§5 Food](#ffa-resistance) |
 | **Ketone model (FFA-driven)** | Low plasma insulin → lipolysis → CPT-1 → BHB accumulation | Two Hill gates (lipolysis + CPT-1), Michaelis-Menten clearance | [§11 Ketones](#ketones) |
 | **CGM noise & drift** | Realistic sensor inaccuracy | Gaussian σ = 0.3 mmol/L, drift ±0.5 | [§12 CGM](#cgm) |
@@ -542,8 +542,13 @@ to its muscle action channels:
   x_target = amplitudeMod × x_max × I^n / (EC50_eff^n + I^n)
   ```
 
-  with selected parameters `EC50_muscle = 55 mU/L` and `n = 1.5`. These are model
-  choices, not a fitted T1D bolus-response curve from Rizza's healthy-participant clamps.
+  The selected parameters are `EC50_muscle = 55 mU/L` and `n = 1.5`.
+  At resting sensitivity, 55 mU/L gives half the asymptote of each **action target**.
+  Whole-body disposal also depends on the amount of glucose in the peripheral
+  compartment. At steady state without exercise, `Q2 = x1·Q1/(k12 + x2)`,
+  so the disposal flux `x2·Q2` need not reach half its asymptote at 55 mU/L.
+  The healthy-participant clamps by Rizza et al. do not identify a T1D
+  bolus-response curve or either game parameter.
   The deactivation rate `k_a`
   still sets the time delay (`dx = k_a × (x_target − x)`). `x_max` is calibrated so the
   Hill curve matches the old linear response at a typical bolus peak (~35 mU/L), so meal
@@ -869,7 +874,7 @@ Each component captures one physiological mechanism:
   variability. The simulator does not model: (1) accelerated emptying observed
   in adolescent and early T1D (Perano 2015; Kishi 2019 mouse mechanism),
   (2) liquid vs solid meal differences, or (3) potential plateau above
-  BG ≈ 15 mmol/L. See [BG-SCIENCE.md §5 T1D-specific point 3](BG-SCIENCE.md#food)
+  BG ≈ 15 mmol/L. See [BG-SCIENCE.md §5 T1D-specific point 3](BG-SCIENCE.md#carbohydrates)
   for the full literature review.
 
   This negative feedback loop — hyperglycemia → slower emptying → prolonged
@@ -1036,13 +1041,14 @@ The logarithmic shape means that:
 - 60 g fat → ~35 min added delay (high-fat pizza)
 - 100 g fat → ~43 min added delay (diminishing slope, no finite upper limit)
 
-This is the reason why a pizza (high fat content, ~60 g per portion)
-produces a different blood glucose profile than a slice of white bread (low
-fat content), even if the carbohydrate content might be the same. The
-absorption peak comes later, is lower, and lasts longer. The τG increase is
-the *first wave* of the pizza effect — see [§5 FFA-Induced Insulin
-Resistance](#ffa-resistance) for the *second wave* (delayed insulin
-resistance from accumulated FFA in blood).
+The game pizza contains 25 g fat, 55 g carbohydrate and 20 g protein. The
+60 g example above illustrates the formula at a larger fat load. Comparing
+the pizza with pasta also changes protein, carbohydrate, weight and eating
+time. To isolate fat in the model, keep the same food profile and compare
+cumulative carbohydrate appearance at a fixed time. Peak BG slope combines
+absorption with glucose disposal and production. See [the later effect of
+circulating fatty acids](#ffa-resistance) and the paired experiment in
+[meal check C.2](../tests/model-validation.html).
 
 ### Limitations and simplifications of the carbohydrate model
 
@@ -1228,11 +1234,14 @@ validated endpoints from Paterson et al. (2016):
 | Peak BG effect | ~150-180 min | AA pool at maximum → peak glucagon-driven HGP |
 | Sustained tail | 180-300+ min | Slow AA clearance (t½ = 60 min) sustains effect > 5 hours |
 
-Paterson et al. (2016) reported a 1.65 mmol/L difference from water after 75 g
-protein during the 240–300 min interval, with background basal insulin maintained.
-This is neither a 150–180 min peak target nor an insulin-free response. Matching
-that late interval, the water control and the basal protocol remains necessary;
-the slope-based G.1 diagnostic does not measure the study's onset criterion.
+Paterson et al. (2016, Table 2) compared a 75 g protein drink with water
+during ongoing basal insulin treatment. The difference in glucose excursion
+averaged −1.10 mmol/L at 60–120 min and +1.65 mmol/L at 240–300 min.
+In the [evening protocol comparison](reviews/artifacts/2026-12-18_dashboard/meals-ketones.md),
+three starting glucose levels gave +0.54 to +0.64 and +2.45 to +2.67 mmol/L,
+respectively. The model misses the early decrease and overstates the later
+increase in this approximation. G.1 tests the timing of a modeled response.
+It cannot establish agreement with those interval means.
 
 #### Parameter table
 
@@ -1456,12 +1465,22 @@ parameter cannot silently compensate for another:
    stressors:
 
    ```
-   drive(t + dt) = min(ceiling, drive(t) + rate × dt)
-   exerciseHGP = drive × glycogenAvailability
+   decayed = drive(t) × 2^(−dt / 30 min)
+   room = max(0, ceiling − decayed)
+   added = min(room, rate × dt)   if stressScale > 0 and rate > 0
+         = 0                      otherwise
+   drive(t + dt) = decayed + added
+   exercise contribution to stressBase = stressScale × drive(t + dt) × (0.6 × glycogenReserve + 0.4)
    ```
 
-   After activity, the drive decays with a 30-minute half-life. Its parameters
-   belong to the activity type and intensity, not to an individual character.
+   The dimensionless drive decays during and after exercise. When a new
+   activity has a lower ceiling, residual drive above it continues to decay
+   with the existing 30-minute half-life. The new activity can add to the
+   drive once the residual falls below its ceiling. Insulin suppression,
+   glycogen availability and the output floor also affect the final glucose
+   flux. The [transition rule](reviews/2026-12-18_exercise-transition-fix.md) is a
+   continuity assumption. The half-life applies to the drive, not directly
+   to glucose production or plasma glucose.
 
 3. **Insulin-mediated sensitivity.** Each exercise session creates a continuous,
    delayed three-component response. The response develops while exercise is
@@ -1506,14 +1525,17 @@ during exercise.
 
 **Net result:** BG drops, often markedly.
 
-**Current quantitative checks:** From exact basal steady state, the reference
-adult changes by approximately -1.85, -3.01 and -3.41 mmol/L relative to its
-matched inactive control over 60 minutes of low, medium and high cardio. In a
-virtual hyperinsulinaemic-euglycaemic clamp, the modeled extra glucose-infusion
-increments are approximately 1.16, 2.19 and 2.83 mg·kg⁻¹·min⁻¹. These values
-fall within Shetty et al. (2021)'s mean ± 2 SEM intervals for 35%, 50% and 80%
-V̇O₂peak. The game has no separate 65% condition, so it cannot independently
-test the observed 65-to-80% plateau. The model's absolute resting clamp
+**Current quantitative checks.** From basal steady state at 14:00 the 70 kg
+reference adult changes by approximately −2.00, −2.83 and −2.97 mmol/L relative
+to matched rest over 60 minutes of low, medium and high cardio. The check uses
+one-minute steps, noise and dawn disabled. A separate 40-minute virtual
+clamp at 5.5 mmol/L glucose and 60 mU/L insulin gives extra glucose-infusion
+rates of 1.76, 3.26 and 4.37 mg·kg⁻¹·min⁻¹. The comparison with Shetty et al.
+(2021) pairs these levels with 35%, 50% and 80% V̇O₂peak by convention.
+All three increments are within two standard errors of the corresponding
+means. Only two of nine participants completed 40 minutes at 80% V̇O₂peak.
+The game has no separate 65% condition to assess the reported flattening
+between 65% and 80%. The model's absolute resting clamp
 requirement at the assumed 60 mU/L insulin concentration is approximately
 14.5 mg·kg⁻¹·min⁻¹, substantially above the study control value of
 4.4 ± 0.4 mg·kg⁻¹·min⁻¹. Therefore, only control-subtracted exercise increments
@@ -1560,13 +1582,15 @@ gluconeogenesis. Lactate is not an explicit model compartment; its net
 contribution is aggregated into the exercise hepatic-drive term.
 
 **Contraction-mediated uptake without live insulin amplification:**
-Strength training is interval-based (sets + rest), not continuous
-muscle work. Its contraction scaling is therefore lower than cardio. Young et
-al. (2023) found that
-non-insulin-mediated glucose utilization increased during resistance exercise,
-whereas insulin-mediated utilization remained unchanged throughout the study,
-including the early recovery window. The fast sensitivity component is
-therefore disabled for strength. The smaller early and late components are
+The lower contraction scale approximates the rest periods between sets.
+Young et al. (2023) reported increases of 1.04 mmol/L in integrated endogenous
+glucose production and 1.26 mmol/L in integrated **total** glucose disposal
+during 45 minutes of resistance exercise relative to the preceding period.
+Their partition of disposal suggested increased non-insulin-mediated uptake
+with no significant rise in insulin-mediated uptake during exercise or early
+recovery. The contraction-only range in the regression test is an internal
+check. The fast sensitivity component is disabled for strength. The smaller
+early and late components are
 multiplied by a smooth Hill latency gate. They are non-zero but remain near
 baseline during a conventional 45-minute session and its early recovery,
 rather than switching on at one exact minute.
@@ -1574,9 +1598,11 @@ rather than switching on at one exact minute.
 **Delayed BG drop:**
 After strength training, the hepatic drive declines with a 30-minute half-life.
 A smaller insulin-mediated sensitivity response develops after the early
-recovery period and persists into the following day. Its late amplitude is
-calibrated so the muscle Hill response at basal insulin is approximately 12%
-higher after 24 hours, matching Breen et al. (2011). A session that continues
+recovery period and persists into the following day. The approximate 12%
+increase in muscle Hill response at basal insulin after 24 hours is a model
+target. Breen et al. (2011) studied whole-body disposal during an oral
+glucose challenge in healthy adults 24 hours after exercise. That comparison
+provides only indirect evidence for this T1D response. A session that continues
 for several hours develops this response while it is still running; stopping
 the session causes no discontinuity.
 
@@ -1597,7 +1623,7 @@ a fed context can still convert the rise into a fall.
 ### ⚽ Mixed sports
 
 **Parameters:** contraction scaling = 0.45, fast/early/late sensitivity scaling
-= 0.85/0.85/0.85 with a 10-minute delay, glycogen-use scaling = 0.85,
+= 0.85/0.85/0.85 with a 10-minute onset half-time, glycogen-use scaling = 0.85,
 hepatic-drive
 rate = 0.003/0.006/0.012 per minute and ceiling = 0.20/0.40/0.65.
 
@@ -1608,14 +1634,13 @@ recovery intervals explicitly. It applies their average effect continuously:
 moderate contraction-mediated uptake, a smaller hepatic drive than strength
 exercise and a short delay before the insulin-mediated sensitivity response.
 
-**Net result:** In the reference state, mixed sport produces a smaller fall than
-matched cardio and a larger fall than matched strength. Across the three body
-archetypes, 30 minutes of medium activity changes BG by a mean of approximately
--0.50 mmol/L relative to matched controls, between cardio (-1.18) and strength
-(+0.04). The ordering matches the T1DEXI population ordering, and all three
-modeled means lie within the broad observed standard deviations. This is a
-partial holdout result because three fictional body archetypes are not a
-representative virtual population.
+**Net result.** Averaged across the 40, 70 and 100 kg profiles, 30 minutes of
+medium mixed activity changes BG by −0.78 mmol/L relative to matched rest,
+between cardio (−1.60) and strength (−0.08). The check starts from basal
+steady state at 14:00 with noise and dawn disabled and one-minute steps.
+The ordering agrees with the T1DEXI group means. Its interval exercise
+is only a proxy for mixed sport. Three deterministic profiles cannot
+establish a population distribution or predict individual responses.
 
 The Rempel et al. (2018) protocol cannot yet be reproduced: it used six explicit
 60-second vigorous intervals separated by moderate work. The continuous mixed
@@ -1643,10 +1668,10 @@ only a negligible direct uptake signal. There is no delayed exercise
 sensitivity component.
 
 **Parasympathetic activation and stress reduction:**
-Yoga, meditation, and breathing exercises activate the parasympathetic
-nervous system and dampen the HPA axis (hypothalamic-pituitary-adrenal axis).
-This reduces circulating cortisol and catecholamines. In the model,
-both `acuteStressLevel` and `chronicStressLevel` are reduced per sim-minute.
+With the stress module enabled, each minute subtracts the specified rate
+from `acuteStressLevel` and 30% of that rate from `chronicStressLevel`.
+Both states have a lower bound of zero. These rates are assumptions.
+The model does not measure changes in cortisol or catecholamines.
 
 Meta-analysis (Pascoe et al. 2017): yoga interventions were associated with
 lower cortisol, lower resting heart rate, and lower fasting glucose compared
@@ -1654,9 +1679,9 @@ with active controls. For T1D, the evidence is limited, but the mechanism
 (stress reduction → lower HGP) is physiologically plausible.
 
 **Peripheral vasodilation:**
-Relaxation exercises increase peripheral blood flow (vasodilation), which
-provides a mild improvement in insulin sensitivity during the activity
-(2–5% ISF boost). This effect ceases when the activity stops.
+The game assumes a 2–5% increase in its ISF multiplier during relaxation.
+The multiplier returns to baseline at stop. The magnitude and immediate
+timing are unvalidated for T1D.
 
 **Stretch/yoga component:**
 Passive stretch and yoga-like movement can increase skeletal muscle glucose
@@ -1680,10 +1705,14 @@ current stress level is already elevated.
 
 Heart rate rises and falls gradually via exponential smoothing:
 
-- During activity: half-life approximately 2 minutes (rapid rise)
-- After activity: half-life approximately 5 minutes (gradual recovery)
+- When the target exceeds the current heart rate, the half-time is 2 minutes.
+- When the target falls below the current heart rate, the half-time is 5 minutes.
 
 The target heart rate depends on activity type and intensity (see tables above).
+Below 3.5 mmol/L the target excess above resting heart rate is multiplied by
+`max(0.05, (BG − 1.5) / 2)` with BG in mmol/L. This affects the exercise
+input and perfusion. Nominal calories, muscle glycogen use and sensitivity
+scales continue to use the selected activity and intensity.
 
 Literature-linked activity checks are defined in
 `tests/fixtures/activity-literature-targets.json` and executed by
@@ -1828,9 +1857,9 @@ the late component persists longest. The combined multiplier is capped at
 documentation does not duplicate values that depend on the current glycogen
 state.
 
-Daily exercise creates overlapping slow-tails → sustained ~10–15% ISF boost,
-matching Riddell 2017's observation of reduced daily insulin requirements with
-regular training.
+Repeated exercise can produce overlapping delayed responses. Their size
+depends on the exercise history and muscle glycogen reserve. A change in
+this multiplier cannot directly quantify daily insulin requirements.
 
 #### Muscle glycogen depot — capacity proxy
 
@@ -1904,8 +1933,8 @@ Each profile has one parameter per physiological responsibility:
   exercise-specific hepatic-output state.
 
 For strength exercise, zero fast scaling and the 150-minute onset half-time
-keep insulin-mediated utilization near baseline during the 45-minute clamp
-window measured by Young et al. (2023), while preserving a smaller sensitivity
+keep the exercise sensitivity multiplier near baseline during the 45-minute
+window studied by Young et al. (2023), while preserving a smaller sensitivity
 response that develops gradually through recovery. The
 response is a function of session start time and accumulated duration, not of
 the stop event. Automated event-boundary tests compare automatic and manual stop
@@ -1915,7 +1944,8 @@ multiple integration steps.
 
 #### Cleanup
 
-Sessions are removed from `activeMotion` after the hard 96-hour lifetime bound.
+Sessions cease contributing 96 hours after the exercise ends. The next
+activity stop prunes expired sessions from `activeMotion`.
 Mikines et al. found the acute sensitivity effect no longer detectable at five
 days; the bound prevents inactive session objects accumulating indefinitely.
 
@@ -1936,7 +1966,7 @@ days; the bound prevents inactive session objects accumulating indefinitely.
 | Fast sensitivity scaling | 1.0 | 0.0 | 0.85 | 0 |
 | Early sensitivity scaling | 1.0 | 0.45 | 0.85 | 0 |
 | Late sensitivity scaling | 1.0 | 0.45 | 0.85 | 0 |
-| Sensitivity onset delay | 0 min | 120 min | 10 min | 0 min |
+| Sensitivity onset half-time | 0 min | 150 min | 10 min | 0 min |
 | Glycogen-use scaling | 1.0 | 0.90 | 0.85 | 0 |
 | Hepatic-drive rate (High) | 0.005/min | 0.03125/min | 0.012/min | 0 |
 | Hepatic-drive ceiling (High) | 0.40 | 1.25 | 0.65 | 0 |
@@ -1956,8 +1986,8 @@ days; the bound prevents inactive session objects accumulating indefinitely.
   stable BG than pure cardio due to intermittent anaerobic elements (Riddell 2017).
 - **Stress and BG are connected:** Yoga/meditation can lower BG indirectly
   by reducing stress hormones. Particularly useful when stress levels are elevated.
-- **Evening exercise:** Elevated insulin sensitivity at night increases the risk
-  of nocturnal hypoglycemia — regardless of activity type.
+- **Evening exercise.** Cardio, strength and mixed sport can leave elevated
+  insulin sensitivity overnight. Relaxation has no such delayed component.
 
 > 📖 **Scientific background:** See [Aerobic exercise](BG-SCIENCE.md#aerobic-exercise), [Anaerobic training](BG-SCIENCE.md#anaerobic-exercise), [Exercise-induced inflammation](BG-SCIENCE.md#exercise-inflammation), and [Relaxation, yoga, and meditation](BG-SCIENCE.md#relaxation-yoga) in BG-SCIENCE for the underlying physiology and research.
 
@@ -2256,41 +2286,35 @@ mobilized.
 
 ### What is the dawn phenomenon?
 
-Many T1D patients experience their blood glucose rising in the morning — even though
-they have not eaten anything. This is due to the body's natural cortisol rhythm:
-cortisol rises in the hours before awakening as part of the circadian rhythm,
-and cortisol stimulates the liver's glucose production.
-
-But the dawn phenomenon is only half the story. Insulin sensitivity also varies
-throughout the day: in the morning insulin works less effectively (peripheral
-insulin resistance), and in the evening it works better. These two mechanisms
-work together to make mornings harder for T1D patients.
+Some people with T1D experience a rise in fasting glucose before breakfast.
+Hepatic glucose production and insulin action can vary with time of day.
+The pattern differs among individuals. The simulator represents one
+possible pattern using two time-dependent inputs.
 
 ### Hybrid model: two mechanisms
 
-The simulator models the morning effect as a combination of two separate
-physiological processes:
+**Hepatic glucose production.** The dimensionless `circadianKortisolNiveau`
+term adds to `stressMultiplier`. The resulting production rate in mmol/min
+is `max(0, EGP_0 × (stressMultiplier − x3))`. The term represents a net
+morning signal without resolving individual hormone concentrations.
 
-**Mechanism 1 — HGP increase (liver production):**
-Cortisol and growth hormone cause the liver to produce more glucose. BG rises
-regardless of insulin level. Modeled via `circadianKortisolNiveau` (sine arc
-at 04-12). The player can give the character insulin; its modeled action remains normal.
+**Insulin action.** The `circadianISF` factor scales the targets for muscle
+transport and disposal (x1 and x2) and hepatic suppression (x3). These
+states approach their targets over time. Muscle response also depends
+nonlinearly on plasma insulin.
 
-**Mechanism 2 — ISF reduction (peripheral insulin resistance):**
-The body's cells respond less well to insulin in the morning. The same dose
-lowers BG less. Modeled via `circadianISF` (diurnal curve). The model therefore
-requires a larger insulin input to produce the same BG reduction.
+With dawn variability off, no sleep loss or chronic stress and the dawn
+module at full strength, the two inputs are as follows.
 
-The combined morning effect (HGP and ISF compound multiplicatively):
-```
-08:00 (morning):   HGP ×1.15  ×  1/(ISF ×0.70)  →  ~64% more insulin needed
-14:00 (afternoon): HGP ×1.00  ×  1/(ISF ×1.00)  →  normal (baseline)
-19:00 (evening):   HGP ×1.00  ×  1/(ISF ×1.20)  →  ~17% less insulin needed
-```
+| Time | Addition to hepatic multiplier | Circadian ISF factor |
+|---|---:|---:|
+| 08:00 | +0.15 | 0.70 |
+| 14:00 | 0 | 1.00 |
+| 19:00 | 0 | 1.20 |
 
-(Math: 1.15 / 0.70 = 1.643. The HGP boost requires +15% insulin alone, and
-the ISF reduction requires 1/0.70 ≈ +43% alone. Combined effect compounds
-to +64%, not the simple sum.)
+Dividing 1.15 by 0.70 does not yield an insulin requirement. The glucose
+trajectory depends on the evolving hepatic and peripheral fluxes, insulin
+exposure and other inputs.
 
 ### HGP component (liver production via cortisol)
 
@@ -2315,8 +2339,9 @@ HGP component (amplitude ~0.15, peak 08:00):
       00   04   08   12   16   20   24
 ```
 
-The amplitude was previously 0.30 when it alone covered the entire morning effect.
-It has been reduced to 0.15 because the other half is now handled by the ISF curve.
+The earlier hepatic-only model used an amplitude of 0.30. The current
+0.15 and the ISF curve are a joint modelling choice. Their contributions
+to the resulting glucose change need not be equal.
 
 The random HGP amplitude and the circadian-ISF amplitude are deliberately separate.
 `_dawnAmplitude` is an additive HGP multiplier with a mean near 0.15, whereas the
@@ -2335,9 +2360,8 @@ The curve uses cosine interpolation between control points for smooth transition
 | 00:00-04:00 | 1.20 | Night: high sensitivity |
 | 04:00→08:00 | 1.20→0.70 | Dawn drop: sensitivity falls markedly |
 | 08:00 | 0.70 | Morning nadir: lowest sensitivity |
-| 08:00→14:00 | 0.70→1.00 | Gradual normalization |
-| 14:00-15:00 | 1.00 | Afternoon: nominal (baseline) |
-| 15:00→19:00 | 1.00→1.20 | Rise toward evening peak |
+| 08:00→14:00 | 0.70→1.00 | Gradual return to baseline |
+| 14:00→19:00 | 1.00→1.20 | Rise toward evening peak |
 | 19:00-00:00 | 1.20 | Evening/night: highest sensitivity |
 
 ```
@@ -2358,19 +2382,23 @@ ISF factor over the day:
       00   02   04   06   08   10   12   14   16   18   20  24
 ```
 
-ISF factor 0.70 means that insulin works 30% less effectively. In practice: if
-a bolus normally lowers BG by 3.0 mmol/L, it only lowers it by 2.1 mmol/L in
-the morning. To achieve the same effect in the model requires ~43% more insulin input
-(1/0.70 = 1.43).
+With all other modifiers neutral, an ISF setting of 3.0 and a factor of
+0.70 give an instantaneous model index of 2.1 mmol/L per unit. The
+reciprocal factor (1/0.70 ≈ 1.43) is an arithmetic ratio only. Neither
+the glucose change after a bolus nor the amount of insulin needed for a
+given glucose response can be inferred from this ratio alone.
 
 ### What amplifies the dawn effect?
 
 The HGP amplitude is affected by two factors calculated at the day change (midnight):
 
-1. **Poor sleep:** +12% amplitude per lost hour of sleep.
-   With 4 hours of lost sleep (max): +48% → amplitude ~0.22 instead of 0.15.
-   Based on Leproult et al. (1997) who found that sleep deprivation increases
-   morning cortisol peak by 30-50%.
+1. **Sleep loss recorded by midnight.** Each lost hour increases the base
+   amplitude by 12% in relative terms. The 22:00 start of the sleep window
+   leaves at most two hours before this calculation. With no chronic stress
+   and a base amplitude of 0.15, the corresponding upper bound is 0.186.
+   The coefficient is a model assumption. Leproult et al. (1997) reported
+   elevated evening cortisol in healthy men after sleep loss. Their result
+   cannot quantify a morning hepatic response in T1D.
 
 2. **Chronic stress from the previous day:** +30% amplitude at chronicStress = 1.0.
    Chronic stress (t½ = 12 hours) has partially decayed by the next morning,
@@ -2379,7 +2407,7 @@ The HGP amplitude is affected by two factors calculated at the day change (midni
 
 The combined formula at day change:
 ```
-hgpDawnAmplitude = baseAmplitude × (1 + lostSleep × 0.12) × (1 + chronicStress × 0.30)
+hgpDawnAmplitude = min(0.35, baseAmplitude × (1 + lostSleepAtMidnight × 0.12) × (1 + chronicStress × 0.30))
 ```
 
 *Code: `regenerateDawn()`, `circadianKortisolNiveau` and `circadianISF` in
@@ -2425,9 +2453,13 @@ stress, and natural random variation means the dawn effect is never exactly the 
 
 ### Scientific basis
 
-Donga et al. (2010, Diabetes Care) showed that a single night of partial
-sleep restriction reduces insulin sensitivity by approximately 21% in T1D patients.
-Zheng et al. (2017) found that poor sleep quality amplifies the dawn phenomenon.
+In seven adults with T1D, Donga et al. (2010, Diabetes Care) found that a
+night restricted to four hours of sleep reduced glucose disposal by about
+14% and the glucose infusion rate by about 21% during an insulin clamp.
+Endogenous glucose production showed no significant difference. These
+results provide no estimate of the cost of a single awakening. Huang et
+al. (2017) observed an association between sleep quality and the dawn
+phenomenon in type 2 diabetes. The causal effect in T1D remains uncertain.
 
 ### How is it modeled?
 
@@ -2470,26 +2502,22 @@ drives direct insulin resistance through:
 insulinResistanceFactor = 1 + chronicStressLevel * 0.5
 ```
 
-The direct insulin-resistance effect in practice:
-- 1 hour of lost sleep: +0.06 stress boost, approximately +3% insulin-resistance factor after the pending pool drains
-- 3 hours of lost sleep: +0.18 stress boost, approximately +9% insulin-resistance factor
-- 5+ hours of lost sleep: stress boost capped at +0.30, approximately +15% insulin-resistance factor
+For an isolated sleep loss with no prior stress, the pending amounts are
+0.06, 0.18 and 0.30 after 1, 3 and at least 5 lost hours respectively.
+Decay already occurs during transfer. With the stress module at its default
+setting, the modeled insulin-resistance factor peaks about 110 minutes
+after 07:00 at approximately 1.027, 1.081 and 1.135 respectively.
 
-In addition, sleep loss also directly amplifies the next morning's **dawn effect**
-(+12% amplitude per lost hour — see section 8). The total effect of poor
-sleep is therefore twofold: both increased insulin resistance AND a stronger morning BG rise.
-
-Since chronic stress has a half-life of 12 hours, the insulin resistance
-effect naturally diminishes through the day. But the dawn amplitude is set for the entire morning,
-so a bad night is felt most clearly in the early hours.
+Wake time after midnight contributes to the 07:00 stress calculation.
+Only sleep loss recorded when the day changes can also increase that
+morning's hepatic dawn amplitude directly (section 8).
 
 ### Why is this important to understand?
 
-- Nighttime blood glucose measurements have a real cost (disrupted sleep)
-- Poor sleep amplifies the dawn phenomenon (chronic stress + circadian
-  effect add up)
-- The player must weigh the value of checking the character at night against the
-  modeled consequences of disrupting the character's sleep
+- A nighttime action in the game can change the character's modeled sleep.
+- The fixed timing, wake periods and stress coefficients are gameplay
+  assumptions. These outputs cannot determine whether a person should
+  check glucose at night.
 
 > 📖 **Scientific background:** See [Sleep and sleep deprivation](BG-SCIENCE.md#sleep-deprivation) in BG-SCIENCE for the underlying physiology and research.
 
@@ -2498,22 +2526,21 @@ so a bad night is felt most clearly in the early hours.
 <a name="haaf"></a>
 ## 10. Hypoglycemia Unawareness (HAAF)
 
-> 📊 **[Compartment diagram: HAAF](diagrams/haaf/haaf-diagram.html)** — hypoArea accumulation/decay, sigmoid counterRegFactor gate, and blunted acute stress response.
+> 📊 **[Compartment diagram: HAAF](diagrams/haaf/haaf-diagram.html)** — hypoArea accumulation/decay, exponential attenuation of the acute response, and blunted acute stress response.
 
 ### What is HAAF?
 
-HAAF (Hypoglycemia-Associated Autonomic Failure) is a phenomenon where
-repeated hypoglycemia episodes weaken the body's ability to respond to
-low blood glucose. Counterregulation becomes weaker, and the patient does not
-notice the symptoms as clearly. It is one of the most feared complications
-of intensive insulin therapy.
+Hypoglycemia-associated autonomic failure (HAAF) can involve both a weaker
+counterregulatory response and impaired awareness of falling glucose. The
+engine represents attenuation of the stress response. It has no separate
+measurement of a person's ability to recognise symptoms.
 
 ### How is it modeled?
 
-Instead of counting discrete "hypo episodes," the model uses a
-continuous, area-based approach with two opposing forces:
+The engine tracks recent exposure to low glucose in `hypoArea` (mmol·min/L).
+This state describes a reversible model effect. It does not measure tissue injury.
 
-**Damage (hypoArea):**
+**Accumulation**
 When blood glucose is below 3.0 mmol/L, "hypo burden" accumulates
 proportionally with depth:
 
@@ -2521,50 +2548,33 @@ proportionally with depth:
 hypoArea += max(0, 3.0 - bloodGlucose) * timeStep
 ```
 
-The deeper and longer the hypoglycemia, the more damage. A blood glucose
-of 2.0 for 30 minutes gives (3.0 - 2.0) * 30 = 30 units of damage.
-A blood glucose of 2.8 for 10 minutes gives only (3.0 - 2.8) * 10 = 2 units.
+For example, 30 min at 2.0 mmol/L adds 30 mmol·min/L and 10 min at
+2.8 mmol/L adds 2 mmol·min/L.
 
-**Recovery:**
-When blood glucose is above 4.0, hypoArea decays exponentially with a
-half-life of 3 simulated days. Clinically this corresponds to the
-observation that 2-3 weeks of hypo-free period restores awareness
-(Dagogo-Jack 1993, Cranston 1994).
+**Recovery**
 
-**Effect on counterregulation:**
-Accumulated hypoArea reduces counterregulation strength via a
-sigmoid function:
+From 3.0 up to but excluding 4.0 mmol/L the area stays constant. At or above
+4.0 mmol/L it halves every three simulated days. Values below 0.01 are cleared
+during recovery. The time constant is a design choice. Studies of avoidance
+and restored awareness address a different endpoint.
+
+**Effect on counterregulation**
+
+The stress increment due to low glucose is multiplied by an exponential function.
 
 ```
 counterRegFactor = 0.3 + 0.7 * exp(-hypoArea / 30)
 ```
 
-This curve goes from 1.0 (full response) toward 0.3 (severe HAAF — 70% reduction)
-asymptotically. The floor of 0.3 ensures that counterregulation never disappears
-entirely — even with severe HAAF, the body has a minimal response.
+The factor approaches a chosen floor of 0.3. Starting with zero area, 20 min at
+2.5 mmol/L produces a factor of 0.802. Two such periods with no intervening
+recovery give 0.659. After three days entirely at or above 4.0 mmol/L the
+area has fallen from 20 to 10 and the factor is back to 0.802. The model
+therefore predicts partial recovery after one half-life. The floor and time
+course have not been estimated from longitudinal awareness measurements.
 
-The calibration is set so that:
-- A short hypo (blood glucose 2.5 for 20 minutes) gives approximately 20% reduction
-- Two hypos the same day give approximately 40-50% reduction
-- 3 simulated days without hypo gives nearly full recovery
-
-### Advantages of this model
-
-Compared to simple episode counting, this approach has several advantages:
-
-- **Proportional:** A deep hypo (1.5 mmol/L) causes far more damage than a
-  mild one (2.8 mmol/L)
-- **Continuous:** No arbitrary threshold for what "counts" as an episode
-- **Reversible:** Recovery occurs gradually when hypos are avoided
-- **Realistic:** A short, mild hypo has little effect; a prolonged, deep hypo
-  has a large, lasting effect
-
-### Why is this important to understand?
-
-HAAF illustrates an important vicious cycle in T1D management: hypos make it
-harder to detect and counteract future hypos. The model teaches the player
-that avoiding hypoglycemia is not just important in the moment — it also
-protects against future problems.
+These examples can be reproduced with [the scientific audit checks](../tests/scientific-audit.test.cjs).
+The examples isolate the function from changes in glucose and other hormones.
 
 > 📖 **Scientific background:** See [Insulin overdose and the limitations of counterregulation](BG-SCIENCE.md#insulin-overdose) in BG-SCIENCE for the underlying physiology and research on impaired counterregulation in T1D.
 
@@ -2583,29 +2593,23 @@ including clinical thresholds and the acidosis load model.
 
 ### What are ketones?
 
-When the body does not have enough insulin to use glucose as fuel, it switches
-to burning fat. The byproduct is ketones (specifically β-hydroxybutyrate, BHB —
-an acid in the blood). Without insulin, this can escalate to diabetic
-ketoacidosis (DKA) — a life-threatening condition.
+The liver produces ketone bodies from fatty acids. This implementation tracks
+blood β-hydroxybutyrate (BHB) in mmol/L. Its concentration reflects both
+production and removal. BHB can rise during fasting as well as insulin deficiency.
 
-### Clinical thresholds
+### Interpreting the model output
 
-| Level | Value (mmol/L) | Meaning |
-|-------|----------------|---------|
-| Normal | Below 0.6 | Everything is fine |
-| Elevated | 0.6 - 1.5 | Take extra insulin, drink water |
-| Dangerous | 1.5 - 3.0 | Seek medical attention, give insulin |
-| Significant ketonaemia | At or above 3.0 | Meets the ketone component of DKA criteria; acidosis is also required |
+In the [adult consensus criteria](BG-SCIENCE.md#ketones-dka), blood BHB of
+at least 3.0 mmol/L meets the ketone criterion for diabetic ketoacidosis
+(DKA). Diagnosis also requires the diabetes/glucose criterion and metabolic
+acidosis. The simulator does not measure pH or bicarbonate. Its BHB display
+cannot diagnose or exclude DKA or determine an insulin dose.
 
 ### How is it modeled?
 
-The ketone model is **FFA-driven** (free fatty acid driven), based on
-plasma insulin levels from the Hovorka model. This is physiologically accurate:
-ketogenesis is primarily controlled by insulin's effect on lipolysis and hepatic
-fatty acid oxidation — NOT by blood glucose directly. A person in DKA can have
-very high blood glucose but the root cause is always insulin deficiency.
-
-The model implements the full physiological cascade:
+The ketone model uses plasma insulin from the Hovorka model to regulate
+free fatty acid (FFA) supply and a hepatic activity factor. Blood glucose
+does not directly enter the production equation. The modeled sequence is
 
 ```
 Low plasma insulin → ↑ lipolysis (adipose tissue releases FFA)
@@ -2614,22 +2618,16 @@ Low plasma insulin → ↑ lipolysis (adipose tissue releases FFA)
                    → FFA → β-oxidation → ketones (BHB)
 ```
 
-Insulin blocks ketogenesis at **two levels**:
-1. **Lipolysis suppression** — insulin inhibits hormone-sensitive lipase (HSL)
-   in adipose tissue, preventing FFA release (EC50 ~5 mU/L — the *lowest* of
-   all insulin processes)
-2. **CPT-1 suppression** — insulin → ACC → malonyl-CoA → blocks CPT-1, the
-   gateway to mitochondrial β-oxidation
-
-This two-level gating explains why even low basal insulin effectively prevents
-ketoacidosis: lipolysis has such a low EC50 that even minimal circulating
-insulin is sufficient to suppress FFA release.
+Two model terms depend directly on insulin. The first sets the rate of
+FFA release from adipose tissue. The second represents the effect of
+malonyl-CoA on carnitine palmitoyltransferase 1 (CPT-1). The insulin
+concentrations used for half suppression are fitted model parameters.
+Neither specifies how much insulin an individual needs.
 
 #### Step 1 — Lipolysis: FFA release from adipose tissue
 
-Insulin suppresses lipolysis via a Hill function. At low insulin (below EC50),
-lipolysis runs near maximum and adipose tissue floods the blood with FFA.
-At normal insulin (well above EC50), lipolysis is almost completely suppressed:
+The lipolysis rate declines continuously with plasma insulin I (mU/L).
+The model uses EC50 = 5 mU/L and exponent n = 3.
 
 ```
 lipolyseRate = LIPOLYSIS_MAX × EC50^n / (EC50^n + I^n)
@@ -2657,32 +2655,19 @@ ketogenesis formula, gated by the same CPT-1 as lipolysis-FFA.
 
 #### Step 2 — CPT-1 gating: controlling hepatic ketogenesis
 
-CPT-1 (carnitine palmitoyltransferase 1) is the enzyme that transports FFA
-into the mitochondria for β-oxidation. Insulin regulates CPT-1 indirectly:
-insulin → ACC (acetyl-CoA carboxylase) → malonyl-CoA → blocks CPT-1.
-
-Without insulin, malonyl-CoA falls and CPT-1 opens, allowing FFA to stream
-into the mitochondria and be converted to ketones:
+CPT-1 participates in the carnitine shuttle for long-chain fatty acids.
+The model approximates inhibition by malonyl-CoA with a direct function
+of plasma insulin. It has no separate malonyl-CoA state.
 
 ```
 cpt1Activity = 1.0 - CPT1_MAX_SUPP × I^n / (CPT1_EC50^n + I^n)
 ```
 
-- At I = 0: activity = 1.0 (fully open — maximum ketogenesis), **independent of
-  CPT1_EC50/Hill**. This is the key calibration insight: the CPT-1 shape only
-  affects the moderate-insulin region, not the zero-insulin pump-failure ramp.
-- At I = 7 (night basal tail): activity ≈ 0.58
-- At I = 9 (overnight basal): activity ≈ 0.45
-- At I = 20 (postprandial): activity ≈ 0.10, and lipolysis-FFA is also strongly
-  suppressed at this insulin level, so net ketogenesis stays very low (<0.05 mmol/L)
-
-The CPT-1 EC50 (7 mU/L) and Hill (2.5) chosen in the 2026-06-06 recalibration,
-together with the lowered lipolysis EC50 (6 mU/L), keep moderate-basal ketosis
-low (well-controlled overnight ~0.45 mmol/L) so it is not over-predicted, while
-both gates open fully at zero insulin to drive the pump-failure ramp. Because
-both EC50 levers act only on the moderate-insulin region, they are independent
-of the zero-insulin ramp, which is tuned separately via BHB_PROD_RATE and the
-effective ketogenesis lag.
+With CPT1_EC50 = 7 mU/L, n = 2.5 and CPT1_MAX_SUPP = 0.95, fractional
+activity is 1.000 at zero insulin, 0.525 at 7, 0.381 at 9 and 0.114 at
+20 mU/L. Its lower limit is 0.05. At zero insulin the two suppression
+curves are independent of their EC50 values. The amount of substrate
+already present can still depend on the preceding insulin exposure.
 
 #### Step 3 — BHB production
 
@@ -2694,10 +2679,9 @@ hepaticFFA   = ffaLipolysis + BHB_DIET_FAT_FRAC × ffaBlood
 bhbProduced  = BHB_PROD_RATE × hepaticFFA × cpt1Activity × dt
 ```
 
-Both gates must be open simultaneously for significant ketone production:
-high FFA AND open CPT-1 (from insulin deficiency). This captures the
-physiological requirement that ketoacidosis needs *sustained* insulin absence,
-not a brief dip.
+Changing either substrate supply or the activity factor changes production
+during the same time step. A delay in the BHB rise may result from the time
+needed to accumulate substrate and from concurrent clearance.
 
 **Why dietary fat contributes (added 2026-06-05):** CPT-1 is source-agnostic —
 it gates *any* long-chain acyl-CoA entering the mitochondria, regardless of
@@ -2707,22 +2691,20 @@ spillover). `BHB_DIET_FAT_FRAC = 0.35` is an effective mapping from the gram-sca
 35% hepatic extraction fraction derived from the cited studies. Its units are
 model-pool units per gram, and this mapping remains an unresolved calibration choice.
 
-The dietary contribution is gated by the same `cpt1Activity` as lipolysis, so
-high postprandial insulin (~20 mU/L) closes the gate and suppresses ketogenesis
-from both sources. The contribution becomes visible only in low-insulin steady
-states — keto/low-carb diets with adequate basal but tiny boluses
-(Ozoran 2023). This is consistent with clinical observations of nutritional
-ketosis in the cited low-carbohydrate cohort; maintaining basal insulin does not
-by itself establish absence of DKA risk in all circumstances.
+Both sources enter the same product. At 20 mU/L the CPT-1 term still
+multiplies the dietary contribution by about 0.114. The size of this
+contribution varies with the dietary pool even if insulin is fixed.
+The [diet comparison](reviews/2026-12-18_dashboard-review.md#ketones)
+does not identify the dietary coefficient separately from insulin exposure,
+meal composition and BHB clearance.
 
 #### Step 4 — BHB clearance (two mechanisms)
 
 **4a. Michaelis-Menten oxidation (muscles + brain):**
 
-Muscles and the brain can use ketones as fuel, but this capacity is
-*saturable*. At low BHB, clearance scales roughly linearly. At high BHB,
-the enzymes saturate and clearance plateaus — this is what enables the
-DKA spiral: production exceeds the body's maximum clearance capacity.
+The oxidation term approaches a finite maximum as BHB increases.
+At concentrations well below BHB_KM the rate is approximately
+proportional to BHB.
 
 ```
 mmClearance = effectiveVmax × BHB / (BHB_KM + BHB) × dt
@@ -2740,16 +2722,15 @@ At heart rate 150: boost ≈ 1.75×.
 
 **4b. Renal excretion (ketonuria):**
 
-Above a threshold of ~0.5 mmol/L, the kidneys excrete ketones in the urine.
-This uses a Michaelis-Menten model that saturates at high BHB levels
-(the kidneys have limited transport capacity):
+The simulated renal loss term becomes positive above the chosen
+threshold of 0.5 mmol/L and approaches BHB_RENAL_VMAX.
 
 ```
 renalClearance = BHB_RENAL_VMAX × excess / (BHB_RENAL_KM + excess) × dt
 where excess = max(0, BHB - BHB_RENAL_THR)
 ```
 
-#### Calibration against clinical measurements
+#### Historical calibration and reproducibility
 
 The following records the historical calibration, not a current validation verdict.
 The HTML I.6 experiment deletes subcutaneous depots, plasma insulin and insulin-action
@@ -2760,79 +2741,78 @@ not diagnose DKA; clinical criteria also require acidosis and the diabetes/gluco
 criterion (BG-SCIENCE, ketoacidosis section). The engine has no blood-pH or bicarbonate
 state. Recalibration against a delivery-interruption protocol remains open.
 
-The model was recalibrated 2026-06-06 against a consolidated target table spanning
-the full insulin range, after a U-shaped error was found in the previous
-calibration (under-predicting BHB at moderate-low insulin, over-predicting at
-zero insulin). The fit is reproducible via `tests/calibrate-ketone-pathway.js`
-(run with `KETONE_MODE=svg` to regenerate the figure below).
+A separate [paired test](../tests/scientific-audit.test.cjs) stops new delivery
+while preserving subcutaneous insulin, plasma insulin and delayed action. With
+a 70 kg reference profile starting at 5.5 mmol/L, BG at one hour is 5.59 mmol/L
+after interruption and 9.50 mmol/L after immediate state deletion. At four
+hours the corresponding BHB values are 0.75 and 1.28 mmol/L. The test uses
+the game's basal kinetics. The pump-suspension studies in
+[the physiological review](BG-SCIENCE.md#ketones-dka) used different starting
+conditions and preparations. These runs test protocol sensitivity only.
 
-![Ketone pathway calibration — steady-state insulin→BHB curve and pump-failure ramp, old vs new parameters with clinical target ranges](MODEL-KETONES-CALIBRATION.svg)
+The June 2026 calibration adjusted both the insulin response and the
+time course after setting insulin to zero. The [calibration tool](../tests/calibrate-ketone-pathway.js)
+retains several historical parameter sets. Use `KETONE_MODE=check` for current
+parameters and `KETONE_MODE=svg` for the two specific sets in the figure.
+The [December audit](reviews/2026-12-18_dashboard-review.md#ketones)
+documents the corrected parameter assignments and reproducible setup.
 
-*The figure shows how the calibration levers move the model output and which
-clinical points each was fitted against (old = pre-2026-06-06 dashed, new = solid).
-**Panel A** is the steady-state insulin→BHB dose-response: the old curve (dashed)
-sat far too high through the basal range (I=6-12), making well-controlled overnight
-ketosis too high. Lowering the two EC50 levers (lipolysis 8→6, CPT-1 11→7) pulls the
-new curve into the green clinical target boxes. Because both lipolysis and CPT-1 are
-maximal at I=0 regardless of their EC50, this reshaping does not touch the
-pump-failure ramp. **Panel B** is the zero-insulin BHB ramp over 24 h: the effective
-ketogenesis lag (FFA_LIPO_CLEAR_HALF) plus BHB_PROD_RATE shape an S-shaped rise that
-was compared with Guerci 2006 / pump-occlusion bars during the historical calibration.
-Those comparisons did not match the insulin-withdrawal protocol and do not establish
-the timing of DKA.*
+![BHB after 36 hours at fixed insulin and during complete removal of insulin, with historical comparison ranges](MODEL-KETONES-CALIBRATION.svg)
 
-**Steady-state insulin → BHB** (clamped plasma insulin, no dietary fat):
+**Panel A** isolates the ketone substep at fixed plasma insulin, without dietary
+fat or exercise. From the dashed to the solid curve, lipolysis EC50 changes
+from 8 to 5 mU/L, CPT-1 EC50 from 5 to 7 mU/L and its Hill exponent from 5
+to 2.5. **Panel B** starts with empty FFA and BHB pools at zero insulin.
+The FFA clearance half-life increases from 60 to 120 min, BHB_PROD_RATE
+falls from 0.0028 to 0.0012 and BHB_VMAX from 0.020 to 0.016.
+The plotted pump-suspension points used a different protocol.
 
-| Plasma insulin | Scenario | Target BHB | Model | Source |
-|----------------|----------|------------|:-----:|--------|
-| ~20 mU/L | Postprandial (well-insulinized) | < 0.15 | ~0.01 | Pinnaro 2021 |
-| ~12 mU/L | Good daytime basal | 0.10-0.35 | ~0.05 | Pinnaro 2021 |
-| ~9 mU/L | Overnight basal (well-controlled) | 0.15-0.40 | ~0.18 | Pinnaro 2021 |
-| ~7 mU/L | Night basal tail (morning rise) | 0.25-0.50 | ~0.47 | Cahill 1970, Owen 1967 |
-| ~5 mU/L | Low basal | 0.5-1.2 | ~1.14 | (interpolated) |
+**Fixed insulin.** The original boxes in panel A are historical tuning
+ranges. They are retained for comparison. No matching human insulin-clamp
+series was established for these ranges. The table extends each probe to
+48 h, with less than 0.000005 mmol/L further change by 96 h at these inputs.
 
-**Transient scenarios** (full simulation, validation chapter G):
+| Fixed insulin (mU/L) | Historical BHB range in figure (mmol/L) | BHB at 48 h (mmol/L) |
+|---:|:---:|---:|
+| 20 | 0.00–0.15 | 0.004 |
+| 12 | 0.10–0.35 | 0.040 |
+| 9 | 0.15–0.40 | 0.139 |
+| 7 | 0.25–0.50 | 0.392 |
+| 5 | No box | 1.067 |
 
-| Scenario | Target BHB | Model | Source |
-|----------|------------|:-----:|--------|
-| Overnight fast, 10h (G.4) | 0.2-0.5 | ~0.42 | Pinnaro 2021 |
-| Keto diet, 3 meals/day (G.3) | 0.3-1.5 | ~0.65 | Ozoran 2023 (VLCD) |
-| 72h fast, basal only (G.5) | 0.5-2.0 | ~0.44 | Cahill 1970, Owen 1967 |
-| Zero-insulin ablation +4h (now I.6) | 0.5-2.0 | ~1.82 | Historical pump-interruption comparator; protocol mismatch |
-| Zero-insulin ablation +8h | 1.5-3.5 | ~3.22 | Historical comparator; protocol mismatch |
-| Zero-insulin ablation +12h | 3.0-5.0 | ~4.37 | Historical comparator; protocol mismatch |
-| Zero-insulin ablation +48h | 8-15 | ~9.5 | Historical severe-ketonaemia target; not a DKA diagnosis |
+**Time-varying inputs.** The [HTML checks](../tests/model-validation.html)
+use a changing insulin concentration. Means over the observation interval
+and individual morning samples answer different questions.
 
-The calibration went through two rounds. The first (2026-06-06) fixed a U-shaped
-error and slowed the pump-failure ramp toward the Guerci 2006 timeline. A second
-round, after playtest feedback that the well-controlled overnight fast sat a little
-high and the pump failure a little low, lowered the moderate-insulin region further
-(LIPOLYSIS_EC50 8 → 5 and CPT1_EC50 11 → 7 both suppress moderate insulin without
-touching the I=0 ramp, since lipolysis and CPT-1 are both maximal at zero insulin)
-and raised the ramp (BHB_PROD_RATE 0.0008 → 0.0012, FFA_LIPO_CLEAR_HALF 180 → 120 min).
-A playtest of the *late* pump-failure phase then showed BHB plateauing too low (~5.7)
-instead of climbing toward severe DKA, so BHB_VMAX was lowered 0.020 → 0.016: because
-the Michaelis-Menten oxidation is near-linear at low BHB but saturated at high BHB,
-a lower ceiling raises the high-BHB plateau (severe DKA now climbs to ~9.5 mmol/L by
-+48h) while barely affecting the low-BHB overnight value. The pump-failure ramp now
-sits between selected historical timelines, but complete state deletion is not
-equivalent to basal delivery withdrawal. The earlier rationale is retained in
-`docs/reviews/2026-06-05_codex_pump-failure-outcome.md`.
+| Scenario | BHB in mmol/L | Interpretation |
+|---|---|---|
+| I.1, 180 g carbohydrate/day | 48 h mean 0.116, final 0.174 | Maximum 0.21 |
+| I.2, 30 g/day | 72 h mean 0.311, final 0.237 | Both morning samples fall below the historical 0.5 lower bound |
+| I.3, 15 g/day | 72 h mean 0.548, final 0.379 | Maximum 0.88. The separate tool's last 12 h mean is 0.656 |
+| I.4, overnight 23:00–09:00 | Maximum 0.41 | Glucose 3.80–11.25 mmol/L exceeds the internal bounds |
+| I.5, 72 h fast | 0.40 at both 48 and 72 h | The separate last 12 h mean is 0.440. The liver capacity proxy remains at 120 g |
+| I.6, 24 h history followed by complete insulin removal | 1.82 at +4 h, 3.22 at +8 h, 4.38 at +12 h, 6.75 at +24 h and 9.45 at +48 h | Stopping new inputs with residual insulin gives 0.49 at +4 h in this scenario |
+
+The I.6 initial conditions differ from the 70 kg paired test above and
+from the isolated substep in panel B. The [earlier design rationale](reviews/2026-06-05_codex_pump-failure-outcome.md)
+records the intended late rise. Saturation of the modeled oxidation term
+helps explain this rise. The model cannot estimate the effect of acidosis
+on clearance.
 
 #### Parameter table
 
 | Parameter | Symbol | Value | Unit | Rationale / Source |
 |-----------|--------|-------|------|------|
 | Lipolysis max rate | LIPOLYSIS_MAX | 0.09 | units/min | Maximum FFA release at zero insulin |
-| Lipolysis EC50 | LIPOLYSIS_EC50 | 5 | mU/L | Recalibrated 2026-06-06 (8 → 6 → 5). Lowered to suppress lipolysis more in the moderate-insulin range so well-controlled overnight ketosis is not over-predicted. Independent of the I=0 ramp (lipolysis is maximal at zero insulin regardless of EC50). Physiological reference ~13-18 mU/L (Nurjhan 1986, Campbell 1992). |
+| Lipolysis EC50 | LIPOLYSIS_EC50 | 5 | mU/L | Fitted half suppression of the model source term. Human tracer studies measured different quantities and gave higher values (see references below). |
 | Lipolysis Hill coefficient | LIPOLYSIS_HILL_N | 3 | dimensionless | Moderate curve: gradual transition between insulin-present and insulin-absent |
-| CPT-1 EC50 | CPT1_EC50 | 7 | mU/L | Recalibrated 2026-06-06 (11 → 7 in the second round). Together with LIPOLYSIS_EC50 keeps moderate-basal ketosis low (well-controlled overnight ~0.45) while fasting/keto still produce measurable ketones. At I=0, cpt1Activity=1.0 regardless, so this only reshapes the moderate-insulin region. |
-| CPT-1 Hill coefficient | CPT1_HILL_N | 2.5 | dimensionless | Recalibrated 2026-06-06 (was 4-5, then 2). Moderate slope — gradual transition, no binary gating, removes the U-shaped moderate-insulin error. |
+| CPT-1 EC50 | CPT1_EC50 | 7 | mU/L | Half of the modeled maximum suppression. The remaining activity at this concentration is 0.525. |
+| CPT-1 Hill coefficient | CPT1_HILL_N | 2.5 | dimensionless | Controls the slope of the insulin response. |
 | CPT-1 max suppression | CPT1_MAX_SUPP | 0.95 | dimensionless | 95% suppression at high insulin (5% residual activity) |
-| FFA lipolysis effective lag t½ | FFA_LIPO_CLEAR_HALF | 120 | min | Recalibrated 2026-06-06 (60 → 180 → 120). Represents the effective lag in ramping hepatic ketogenesis after insulin withdrawal (malonyl-CoA depletion + CPT-1 derepression), not fast plasma-FFA turnover. Gives the S-shaped pump-failure ramp; 120 min sits between a fast (Laffel) and slow (Guerci) timeline. |
-| BHB production rate | BHB_PROD_RATE | 0.0012 | mmol/L per min per (FFA × CPT-1) | Recalibrated 2026-06-06 (0.0028 → 0.0008 → 0.0012). Tuned together with FFA_LIPO_CLEAR_HALF and the two EC50 levers: lower EC50s pull moderate insulin down, higher production lifts the zero-insulin pump-failure ramp. |
+| FFA model pool clearance half-life | FFA_LIPO_CLEAR_HALF | 120 | min | Controls first-order loss from the lipolysis-derived pool. Production can start immediately. |
+| BHB production rate | BHB_PROD_RATE | 0.0012 | mmol/L per min per (FFA × CPT-1) | Fitted jointly with substrate supply and clearance. |
 | Dietary-fat → ketone-substrate weight | BHB_DIET_FAT_FRAC | 0.35 | model-pool units/g | Phenomenological mapping between dissimilar pools; not a measured hepatic extraction fraction. |
-| BHB clearance Vmax | BHB_VMAX | 0.016 | mmol/L/min | Recalibrated 2026-06-06 (was 0.02). Peripheral ketone-oxidation ceiling, lowered so severe untreated DKA keeps climbing (to ~9.5 at +48h) instead of plateauing at ~5.7. MM clearance is near-linear at low BHB but saturated at high BHB, so this raises the high-BHB plateau without much affecting overnight ketosis. Reflects oxidation saturation + acidosis-impaired uptake in severe DKA. |
+| BHB clearance Vmax | BHB_VMAX | 0.016 | mmol/L/min | Fitted ceiling for the oxidation term at rest. The model scales this ceiling with heart rate. |
 | BHB clearance Km | BHB_KM | 2.0 | mmol/L | Half-saturation concentration |
 | Renal threshold | BHB_RENAL_THR | 0.5 | mmol/L | Ketonuria onset |
 | Renal Vmax | BHB_RENAL_VMAX | 0.005 | mmol/L/min | Maximum renal clearance rate (Michaelis-Menten) |
@@ -2841,49 +2821,46 @@ equivalent to basal delivery withdrawal. The earlier rationale is retained in
 
 ### DKA as a game over condition — acidosis load model
 
-DKA game over is driven by the **acidosis load** model (`updateAcidosisLoad()`),
-which tracks cumulative metabolic acid burden from elevated ketones:
+The game uses `updateAcidosisLoad()` to accumulate an arbitrary score.
+Neither blood pH nor bicarbonate is a state variable. The score cannot establish
+the presence or severity of metabolic acidosis.
 
 - **Accumulation threshold:** BHB > 3.0 mmol/L (ACIDOSIS_BHB_THRESHOLD)
 - **Rate:** Linear + quadratic with BHB excess: `rate = BASE_RATE × excess + ACCEL_RATE × excess²`
   - BASE_RATE = 0.3 per mmol/L excess per minute
   - ACCEL_RATE = 0.05 per (mmol/L excess)² per minute
-  - The quadratic term captures that pH is logarithmic: doubling BHB causes more-than-double acid damage
+  - The quadratic term increases the score faster at higher BHB. It is an empirical design choice.
 - **Insulin gating:** Acidosis only accumulates when insulin is sufficiently low.
   Uses a Hermite smoothstep gate on `insulinSuppression` (0→1 scale from Hill function
   `EC50² / (EC50² + plasmaI²)`, EC50=5 mU/L):
-  - suppression ≤ 0.3 → gate = 0 (no accumulation — fasting ketosis is safe)
-  - suppression ≥ 0.5 → gate = 1 (full accumulation rate)
-  - between 0.3–0.5: smooth S-curve (C¹-continuous, no discontinuity)
-  This distinguishes true DKA (insulin deficiency) from fasting ketosis
-  (insulin present, physiologically safe even at BHB 3-4 mmol/L).
-- **Rate scaling:** Raw rate is multiplied by `insulinSuppression` — full rate at I=0
-  (complete insulin deficiency), reduced rate at partial insulin.
-- **Game over:** acidosisLoad ≥ 600 (ACIDOSIS_THRESHOLD)
-- **Warning:** At 50% of threshold (shown via symptom overlay, not popup)
-- **Recovery:** Exponential decay with t½ = 45 min when BHB falls below threshold.
-  Bicarbonate buffer regenerates via the kidneys. Giving insulin does NOT instantly
-  reset the load — it lowers ketone production, which gradually resolves acidosis.
+  - suppression ≤ 0.3 → gate = 0
+  - suppression ≥ 0.5 → gate = 1
+  - between these values, `t = (suppression − 0.3)/0.2` and `gate = t²(3 − 2t)`.
+- **Net increment per minute** equals the raw rate times both suppression and
+  gate. At 5 mU/L plasma insulin and 4 mmol/L BHB, the gate is open but
+  suppression is 0.5. The increment is 0.175 score units/min.
+- **Game over** occurs at a score of 600. The internal warning flag is set
+  at 300 and cleared below 150 during recovery.
+- **Recovery** occurs when BHB is at or below 3.0 mmol/L **or** the gate is
+  closed. The score then decays with a 45 min half-life even when BHB remains
+  elevated. Small residual scores below 0.1 are cleared. These rules cannot
+  distinguish clinically safe ketosis from a medical emergency.
 
 | Parameter | Value | Unit | Description |
 |-----------|-------|------|-------------|
-| ACIDOSIS_THRESHOLD | 600 | arbitrary | Game over threshold (bicarbonate buffer capacity) |
+| ACIDOSIS_THRESHOLD | 600 | arbitrary | Game over threshold in the game |
 | ACIDOSIS_BHB_THRESHOLD | 3.0 | mmol/L | BHB level above which acidosis accumulates |
 | ACIDOSIS_BASE_RATE | 0.3 | /min per mmol/L excess | Linear accumulation rate |
 | ACIDOSIS_ACCEL_RATE | 0.05 | /min per (mmol/L)² excess | Quadratic acceleration |
-| ACIDOSIS_RECOVERY_HALF | 45 | min | Recovery half-life when BHB normalizes |
+| ACIDOSIS_RECOVERY_HALF | 45 | min | Recovery half-life when accumulation is inactive |
 
 ### Why is this important to understand?
 
-DKA develops over hours rather than minutes. In the simulator, insulin is the modeled
-intervention that suppresses lipolysis and ketone production; hydration is not modeled.
-The FFA-driven model teaches the player the causal chain: insulin deficiency → lipolysis → ketones,
-rather than the common misconception that high blood glucose *causes* ketones.
-
-Understanding this distinction is clinically important: a person can develop
-ketoacidosis at *any* blood glucose level if insulin is absent (euglycemic DKA),
-and conversely, high blood glucose with adequate insulin does not produce
-dangerous ketone levels.
+In the engine, reduced insulin action permits greater lipolysis and ketone
+production. The calculation does not represent hydration, electrolyte
+losses or renal compensation for metabolic acidosis. Clinically, DKA can
+occur without marked hyperglycemia. The [diagnostic criteria](BG-SCIENCE.md#ketones-dka)
+include acid–base evidence in addition to ketones and the diabetes or glucose criterion.
 
 #### References
 
@@ -2898,13 +2875,21 @@ dangerous ketone levels.
 - **Robinson AM, Williamson DH.** (1980). "Physiological roles of ketone bodies
   as substrates and signals in mammalian tissues." *Physiological Reviews*,
   60(1):143-187. — Ketone clearance kinetics and tissue utilization.
-- **Pinnaro CT et al.** (2021). "Ketone monitoring and management in type 1
-  diabetes." — Clinical thresholds and monitoring guidance.
-- **Nurjhan N et al.** (1986). "Quantitative analysis of fatty acid oxidation
-  and ketogenesis in type 1 diabetes." — Lipolysis EC50 ~13 mU/L.
+- **Pinnaro C et al.** (2021). "Modeling Ketogenesis for Use in Pediatric
+  Diabetes Simulation." PMID 31608650. The abstract describes simulated
+  urine ketone output. It does not establish the fixed-insulin BHB ranges above.
+- **Nurjhan N et al.** (1986). "Insulin dose-response characteristics for
+  suppression of glycerol release and conversion to glucose in humans."
+  PMID 3533681. The abstract reports half suppression of glycerol appearance
+  at 13 ± 2 µU/mL in 13 nonobese participants.
 - **Campbell PJ et al.** (1992). "Regulation of free fatty acid metabolism by
-  insulin in humans: role of lipolysis and reesterification." — Lipolysis
-  EC50 ~18 mU/L.
+  insulin in humans: role of lipolysis and reesterification." PMID 1476178.
+  The abstract reports half suppression of lipolysis, FFA appearance and
+  re-esterification at 106 ± 26, 91 ± 20 and 80 ± 16 pmol/L, respectively,
+  in seven healthy participants.
+- **Ozoran et al.** (2023). PMCID PMC10663138. Observational comparison of
+  capillary BHB in adults with type 1 diabetes choosing different carbohydrate
+  intakes. See the [protocol comparison](reviews/2026-12-18_dashboard-review.md#ketones).
 
 > 📖 **Scientific background:** See [Ketone bodies and diabetic ketoacidosis](BG-SCIENCE.md#ketones-dka) in BG-SCIENCE for the underlying physiology and research.
 
@@ -2917,12 +2902,12 @@ dangerous ketone levels.
 
 ### What is a CGM?
 
-A CGM (Continuous Glucose Monitor) is a sensor that sits under the skin and
-measures glucose concentration in interstitial fluid every 5 minutes. It is the
-primary tool most T1D patients use to track their blood glucose.
-
-But the CGM value is NOT the same as true blood glucose. There are three
-important deviations that the model simulates:
+A continuous glucose monitor estimates glucose from an interstitial signal.
+The game's five-minute schedule starts on the first simulation step. Real
+devices can use other intervals. An update falling between steps is evaluated
+on the first step at or after its deadline. The engine records the actual
+sample time and carries the delay forward so it does not accumulate. A manual
+jump over a full missed period restarts the schedule without inventing readings.
 
 ### 1. Interstitial delay (physiological compartment model)
 
@@ -2942,18 +2927,15 @@ gives a time constant of ~14 minutes.
 This is *not* a simple time shift — it is a first-order low-pass filter.
 The difference is important:
 
-- **Rapidly rising BG (e.g., after food):** CGM lags behind → shows lower than
-  reality. The faster the rise, the greater the delay.
-- **Rapidly falling BG (e.g., after insulin):** CGM lags behind → shows *higher*
-  than reality. True BG can already be hypoglycemic while CGM still shows 4–5 mmol/L.
-- **Stable BG:** CGM = true BG. No delay at steady state.
+- **Rising plasma glucose:** for a sustained rise the filtered signal tends to lie below plasma glucose.
+- **Falling plasma glucose:** it tends to lie above plasma glucose and can cross a threshold later.
+- **Stable plasma glucose:** the filtered state converges to plasma glucose. Noise, drift and compression can still affect displayed readings.
 
 The implemented time constant is `1/0.073 = 13.7 min`. For a sustained linear
 glucose ramp, the asymptotic offset is approximately ramp slope × 13.7 min;
 a universal 5–10 min shift is not a property of this filter.
 
-*Code: `dC = ka_int * (G - C)` in the Hovorka ODE step,
-[hovorka.js](https://github.com/krauhe/t1d-simulator/blob/main/js/hovorka.js) line 398.*
+*Code location* — `HovorkaModel.step()` in [hovorka.js](../js/hovorka.js), equation for `dC`.
 
 ### 2. Random noise
 
@@ -3110,18 +3092,18 @@ The CGM value deviates from true blood glucose in four ways:
 | Systematic drift | Slow sine wave from sensor degradation | Period 4-8h, amplitude 0.3-0.7 mmol/L |
 | Discontinuities | Sudden jumps (compression, calibration) | ~0.7 per day, up to ±2 mmol/L |
 
-The noise parameters are calibrated from approximately 34,000 Freestyle Libre 2 measurements over a year from a real T1D patient.
+The project used approximately 34,000 Libre 2 readings from a single
+wearer to inform the noise settings. Variation in readings includes both
+physiology and measurement error. Without time-matched reference samples
+one cannot estimate sensor accuracy from that series alone.
 
-For comparison, official MARD values (Mean Absolute Relative Difference) for current CGM sensors:
-
-| Sensor | MARD | Source |
-|--------|------|--------|
-| FreeStyle Libre 2 | 9.2% | [Alva 2022](https://pubmed.ncbi.nlm.nih.gov/32954812/) |
-| FreeStyle Libre 3 | 7.9% | Abbott 2022 |
-| Dexcom G6 | 9.9% | Welsh 2024 |
-| Dexcom G7 | 8.2% (arm) | [Shah 2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC9208857/) |
-
-Note: the physiological delay (5-6 min in healthy individuals, **7-8 min in T1D**) is only a part of the total CGM delay. Fibrous encapsulation of the sensor is the dominant source of delay ([Helton 2019](https://diabetesjournals.org/diabetes/article/68/10/1892/35372/)).
+Mean absolute relative difference (MARD) requires a reference method,
+a pairing rule, a defined glucose range and a population. Cross-study
+product figures would conflate those factors with device effects. The
+[tracer studies](BG-SCIENCE.md#cgm-technology) estimate appearance in
+sampled interstitial fluid. They do not identify the relative contributions
+of tissue, sensor chemistry and signal processing to a displayed reading.
+The game combines those delays in a single filter.
 
 > **Implementation:** [`js/physiology-engine.js` — `_computeCgmBG()`](https://github.com/krauhe/t1d-simulator/blob/main/js/physiology-engine.js) (sampling/graph orchestration stays in `js/simulator.js`)
 

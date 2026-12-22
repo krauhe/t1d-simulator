@@ -60,7 +60,8 @@
 //   hepaticDriveRate:
 //                    Katekolamin-medieret leverrespons pr. simulationsminut
 //   hepaticDriveCeiling:
-//                    Maksimal ekstra leverrespons for aktiviteten
+//                    Loft for ny opbygning. En større rest fra tidligere
+//                    aktivitet aftager fortsat med 30 minutters halveringstid.
 //   kcalPerMin:      Calorie expenditure per minute
 //   stressReduction: Stress reduction per simulation minute (relaxation activities only)
 //   vasodilatation:  Temporary ISF improvement during activity (relaxation activities only)
@@ -105,14 +106,13 @@ const AKTIVITETSTYPER = {
         eksempler: "Vægttræning, crossfit, kropsvægt",
         // Lower heart rate than cardio — strength training is interval-based
         hrTarget: { Lav: 85, Medium: 110, Høj: 135 },
-        // Kalibreret mod Young et al. 2023: over 45 minutter giver denne værdi
-        // ca. 1,23 mmol/L ekstra ikke-insulinmedieret glukoseoptagelse.
+        // Modelværdi for kontraktionsoptag. Young et al. (2023) opgjorde
+        // stigningen på 1,26 mmol/L over 45 minutter for det samlede optag.
         contractionUptakeScaling: 0.55,
-        // Young et al. 2023 fandt uændret insulinmedieret optagelse under og
-        // gennem den tidlige recovery efter et 45-minutters styrkepas. Derfor
-        // er den hurtige PEIS-fase slået fra. De mindre early/late-skalaer
-        // bevarer en moderat senere effekt, inklusive ca. 12% højere disposal
-        // efter 24 timer (Breen et al. 2011).
+        // Young et al. (2023) fandt ingen signifikant stigning i estimeret
+        // insulinmedieret optag under eller kort efter styrketræning.
+        // Den hurtige fase er derfor slået fra. Skalaen 0,45 er et modelvalg.
+        // Breen et al. (2011) målte optag efter en glukosebelastning hos raske.
         fastSensitivityScaling: 0.0,
         earlySensitivityScaling: 0.45,
         lateSensitivityScaling: 0.45,
@@ -1326,6 +1326,14 @@ class Simulator {
                     originalEvent.details.duration = d.duration;
                     originalEvent.details.kcalBurned = d.kcal;
                 }
+                // Hvad Nu Hvis skal også følge den faktiske sluttid, hvis
+                // spilleren stopper før den planlagte varighed.
+                const recordedActivity = this.scenarioLog.findLast(e =>
+                    e.kind === 'activity' && e.actType === d.type && e.t === d.startTime);
+                if (recordedActivity) {
+                    recordedActivity.durationMin = Math.max(1, d.duration);
+                    delete recordedActivity._openEnded;
+                }
                 const name = t(`activity.name.${d.type}`);
                 const intensity = t(`activity.intensity.${d.intensity === 'Lav' ? 'low' : d.intensity === 'Høj' ? 'high' : 'medium'}`);
                 logEvent(
@@ -2204,7 +2212,27 @@ class Simulator {
                     }))
                 : []
         };
-        if (startSnapshot) scenario.engineState = startSnapshot.snap;
+        if (startSnapshot) {
+            const saved = startSnapshot.snap;
+            scenario.engineState = saved;
+            // Et pas fra før tidsvinduet fortsætter fra midnat uden en ny
+            // start i hændelseslisten. Kopiér den faktiske varighed fra
+            // passets oprindelige start uden at ændre den gemte tilstand.
+            const running = saved.state.activeAktivitet;
+            if (running && running.startTime < windowStartMin) {
+                const recorded = this.scenarioLog.findLast(e =>
+                    e.kind === 'activity' && e.actType === running.type && e.t === running.startTime);
+                if (recorded?.durationMin > 0 && recorded.durationMin !== running.varighed) {
+                    scenario.engineState = {
+                        ...saved,
+                        state: {
+                            ...saved.state,
+                            activeAktivitet: { ...running, varighed: recorded.durationMin }
+                        }
+                    };
+                }
+            }
+        }
         return scenario;
     }
 
@@ -2711,14 +2739,6 @@ class Simulator {
         if (!this.activeAktivitet) return;
         this.engine.stopActivity();
         this._flushEngineEvents();
-        for (let index = this.scenarioLog.length - 1; index >= 0; index--) {
-            const event = this.scenarioLog[index];
-            if (event.kind === 'activity' && event._openEnded) {
-                event.durationMin = Math.max(1, Math.round(this.totalSimMinutes - event.t));
-                delete event._openEnded;
-                break;
-            }
-        }
     }
 
     // Backwards-compatible wrapper — used by existing tests and possibly keyboard shortcuts
@@ -3567,6 +3587,11 @@ class Simulator {
      * @param {number} targetBG — Desired BG in mmol/L (typically 7.0)
      */
     _resetToStableBG(targetBG) {
+        // Afbryd kun den igangværende trænings vågenperiode. Allerede
+        // optjent søvntab bevares, og de 30 minutter efter stop tælles
+        // som ved et almindeligt stop uden en ekstra besked i loggen.
+        this.engine._closeExerciseAwakeInterval();
+
         // Ryd alle skjulte drivere FØR insulinvirkning og Q2 beregnes.
         // Ellers kan steadyStateActions() bruge PEIS, stress- eller
         // resistensmodifikatorer fra det tabte liv og dermed gøre respawnens

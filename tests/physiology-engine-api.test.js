@@ -42,6 +42,41 @@ function test(name, fn) {
 
 console.log('\n--- PhysiologyEngine API tests ---');
 
+test('gentaget initialisering må ikke lægge endnu et basaldepot oven i det første', () => {
+    const e = createEngine({}, { seed: 42, steadyState: true });
+    const initial = e.exportState();
+    const check = require('node:assert/strict');
+    check.throws(() => e.initSteadyState(), /reset/);
+    check.deepStrictEqual(e.exportState(), initial);
+    e.step(10);
+    e.reset({ steadyState: true });
+    check.deepStrictEqual(e.exportState(), initial);
+    e.reset();
+    e.totalSimMinutes = e.timeInMinutes = 900;
+    e.initSteadyState({ establishDepot: false });
+    check.equal(e.totalSimMinutes, 900);
+    check.throws(() => e.initSteadyState(), /reset/);
+});
+
+test('import afviser en anden profil før ændring af kroppen, hændelserne eller tilfældighedssekvensen', () => {
+    const check = require('node:assert/strict');
+    const e = createEngine({}, { seed: 42, steadyState: true });
+    e.step(15);
+    e.emitEvent('behold');
+    const before = e.exportState();
+    for (const profile of [{ weight: 100 }, { isf: 2 }, { icr: 12 }]) {
+        const other = createEngine(profile, { seed: 23, steadyState: true });
+        check.throws(() => e.importState(other.exportState()), /profil/);
+        check.deepStrictEqual(e.exportState(), before);
+    }
+    // Implicitte standardværdier skal passe til samme eksplicitte karakter.
+    const same = createEngine({ weight: 70, isf: 3, icr: 10 });
+    same.importState(before);
+    e.step(60);
+    same.step(60);
+    check.equal(same.trueBG, e.trueBG);
+});
+
 test('exportState/importState bevarer RNG-fortsættelse uden event-genafspilning', () => {
     const source = createEngine({}, { seed: 123 });
     source.rng();
@@ -91,6 +126,48 @@ test('exportState/importState round-tripper Hovorka ODE-kernen (S9.9)', () => {
     target.step(1);
     source.step(1);
     assert(approx(target.trueBG, source.trueBG), 'efter import skal target.step() fortsætte identisk (ODE-kerne restaureret)');
+});
+
+test('et midnatssnapshot midt i motion bevarer hele forløbet efter stop', () => {
+    // Sammenlign direkte med en motor, som aldrig afbrydes. En kontrol lige
+    // efter import er utilstrækkelig, fordi fejlen først bliver synlig ved stop.
+    for (const dt of [1, 0.5]) {
+        for (const [type, intensity, automatic] of [
+            ['cardio', 'Medium', true], ['styrke', 'Høj', false],
+            ['blandet', 'Medium', true], ['afslapning', 'Lav', false]
+        ]) {
+            const label = `${type}, dt=${dt}`;
+            const original = createEngine({}, {
+                seed: 282, noiseEnabled: false, modules: { dawn: 0, dawnVariability: 0 }
+            });
+            original.totalSimMinutes = original.timeInMinutes = 23 * 60 + 45;
+            original.initSteadyState();
+            original.startActivity({ type, intensity, durationMin: automatic ? 30 : null });
+            for (let t = 0; t < 15; t += dt) original.step(dt);
+            const snapshot = original.exportState();
+            const resumed = createEngine({}, { seed: 283 });
+            resumed.importState(snapshot);
+            original.consumeEvents();
+
+            for (const engine of [original, resumed]) {
+                for (let t = 0; t < 15; t += dt) engine.step(dt);
+                if (!automatic) engine.stopActivity();
+                assert(!engine.activeAktivitet && engine.activeMotion[0].duration === 30,
+                    `${label}: stop skal lukke det oprindelige pas efter 30 minutter`);
+                assert(engine.consumeEvents().filter(ev => ev.type === 'activity-ended').length === 1,
+                    `${label}: præcis én afslutning`);
+                for (let t = 0; t < 120; t += dt) engine.step(dt);
+                assert(approx(engine.lostSleepHoursTonight, 1) && !engine.isNightAwake(),
+                    `${label}: kun én times vågentid i alt`);
+            }
+            assert(snapshot.state.activeMotion[0].duration === null,
+                `${label}: stop må ikke ændre det gemte pas`);
+            assert(approx(resumed.currentISF, original.currentISF) &&
+                approx(resumed.trueBG, original.trueBG) &&
+                approx(resumed.liverGlycogenGrams, original.liverGlycogenGrams),
+                `${label}: følsomhed, blodsukker og leverreserve skal følge kontrollen`);
+        }
+    }
 });
 
 test('step() underinddeler store steps så søvn-krydsninger ikke springes over (S9.9)', () => {

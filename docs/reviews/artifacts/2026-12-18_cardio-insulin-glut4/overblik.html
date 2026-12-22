@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cardio, insulin og GLUT4 | Dansk overblik · T1D Simulator</title>
+<style>
+/* Samme typografi, farver og enkle formularer som de øvrige forsøgsvisninger. */
+*{box-sizing:border-box}
+:root{--ink:#172e3e;--muted:#415d6a;--blue:#15599c;--red:#a03e1f;--green:#06685c;--pale:#eaf5f2;--grid:#dce4e7}
+html{scroll-padding-top:14px}
+body{margin:0;color:var(--ink);background:#f1f5f4;font:16px/1.58 system-ui,sans-serif}
+main{width:min(1010px,100%);margin:auto;padding:30px 26px 52px}
+h1,h2,h3{line-height:1.2;text-wrap:balance}
+h1{font-size:clamp(2rem,4vw,2.7rem);letter-spacing:-.03em;margin:10px 0 16px}
+h2{font-size:clamp(1.34rem,3vw,1.65rem);letter-spacing:-.02em;margin:5px 0 16px}
+h3{font-size:1.08rem;margin:21px 0 7px}
+p{margin:7px 0 13px;max-width:83ch}
+li{margin:7px 0;max-width:83ch}
+ol{padding-inline-start:1.5em}
+li::marker{font-weight:750;color:var(--green)}
+a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:.18em}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid #99451d;outline-offset:4px}
+.muted,small,figcaption{color:var(--muted);font-size:.92rem}
+.kicker{font-size:.8rem;letter-spacing:.1em;font-weight:720;color:var(--green);text-transform:uppercase}
+.lead{font-size:1.14rem;line-height:1.5;max-width:72ch}
+nav{display:flex;gap:7px 19px;flex-wrap:wrap;font-size:.95rem;margin:22px 0;font-weight:650}
+section{background:white;border:1px solid #d5e0df;border-radius:14px;padding:clamp(17px,3vw,30px);margin-block:18px}
+section>:last-child{margin-bottom:0}
+figure{margin:20px 0 16px}
+figcaption{margin-top:12px;max-width:90ch}
+.controls{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:end;margin:15px 0 18px}
+label{font-weight:630;font-size:.92rem;display:grid;gap:4px}
+select{font:inherit;background:white;color:var(--ink);border:1px solid #8097a0;border-radius:6px;padding:8px 26px 8px 10px;max-width:100%;min-height:44px}
+.note{border-left:4px solid var(--green);background:var(--pale);padding:13px 16px;margin:17px 0}
+.note p{margin:0}
+.bars{display:grid;gap:12px;margin:17px 0}
+.bar{display:grid;gap:12px;grid-template-columns: minmax(150px,1.2fr) minmax(110px,2fr) 92px;align-items:center}
+.bar b{font-variant-numeric:tabular-nums;text-align:right}
+.track{display:block;height:16px;background:#edf1f3;border-radius:3px}
+.fill{display:block;height:100%;background:var(--green);border-radius:3px}
+.blue{color:var(--blue)}
+.red{color:var(--red)}
+table{font-size:.96rem;font-variant-numeric:tabular-nums;width:100%;border-collapse:collapse;line-height:1.4;margin:13px 0 8px}
+th,td{text-align:right;padding:10px 9px;border-bottom:1px solid var(--grid);vertical-align:middle}
+thead th{font-weight:650;background:#eff4f5;vertical-align:bottom;font-size:.9em}
+tbody th{font-weight:540}
+th:first-child,td:first-child{text-align:left}
+caption{text-align:left;font-weight:650;margin-bottom:8px}
+.strong{font-weight:730;background:var(--pale)}
+.legend{display:flex;gap:6px 21px;flex-wrap:wrap;font-size:.9rem;font-weight:650;margin:14px 0}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{height:11px;width:17px;border-radius:2px;background:currentColor}
+.paired{display:grid;grid-template-columns:125px 1fr;gap:10px 16px;align-items:center;margin-top:12px}
+.paired .rowlabel{line-height:1.3;font-size:.95rem}
+.paired .pair{display:grid;gap:4px}
+.strip{display:flex;align-items:center;gap:7px;font:620 14px/1.35 system-ui;font-variant-numeric:tabular-nums}
+.strip i{display:block;background:currentColor;height:12px;border-radius:2px}
+details{border-top:1px solid var(--grid);padding:11px 0}
+summary{cursor:pointer;color:var(--blue);font-weight:650;padding:2px 0}
+details p{margin:12px 0 3px}
+.choices h3{margin-top:16px}
+.choices p{margin-bottom:19px}
+.sources{columns:2;column-gap:35px;font-size:.91rem}
+.sources li{break-inside:avoid;margin:0 0 8px}
+.sourceNote{font-size:.9rem}
+footer{padding:10px 5px;color:var(--muted);font-size:.93rem}
+@media(max-width:630px){
+main{padding:22px 11px 27px}header{padding-inline:6px}
+h1{font-size:1.9rem}.lead{font-size:1.04rem}section{padding:15px}
+.bar{grid-template-columns:1fr 85px;gap:4px 8px;font-size:.925rem}
+.bar .track{grid-row:2;grid-column:1/-1;height:12px}
+table{font-size:.84rem}th,td{padding:9px 3px}
+thead th{font-size:.925em;hyphens:auto}
+.paired{grid-template-columns:80px 1fr;gap:12px 8px}
+.paired .rowlabel,.strip{font-size:.82rem}
+.strip{gap:4px}.sources{columns:1}
+.controls{gap:10px}label{min-width:0}select{max-width:100%}
+}
+@media print{
+body{background:white;font:11pt/1.48 system-ui;color:#172e3e;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+main{padding:0}section{border:0;border-top:1px solid #c7d4da;border-radius:0;padding:16px 0;margin:6px 0}
+nav,.toplink{display:none}figure,table,.note,details,li{break-inside:avoid}
+h1,h2,h3,summary{break-after:avoid}
+}
+</style>
+</head>
+<body>
+<main id="top">
+<header>
+<div class="kicker">T1D Simulator · Fagligt overblik · 18. december 2026</div>
+<h1>Cardio, insulin og GLUT4</h1>
+<p class="lead"><strong>Hvorfor kan lidt ekstra insulin føles så kraftigt under en cykeltur?</strong> I simulatoren giver mere insulin ofte et lavere blodsukker. Hvor meget selve cyklingen forstærker virkningen, afhænger især af forløbet før start.</p>
+<p>Undersøgelsen peger på, at vi bør se på blodgennemstrømning, musklernes optag og leverens glukoseproduktion i samme tidsrum. Spillets model er uændret.</p>
+<p class="muted">De viste tal gælder udvalgte forsøg og modelkørsler. De kan ikke bruges til at vælge en personlig insulindosis.</p>
+<nav aria-label="Indhold"><a href="#maal">1. Hvad måler vi?</a><a href="#tid">2. Tidspunkt</a><a href="#forsog">3. Forsøget fra 1981</a><a href="#glut4">4. GLUT4</a><a href="#muligheder">5. Hypoteser</a><a href="#valg">6. Åbne valg</a><a href="#kilder">7. Kilder</a></nav>
+</header>
+<section id="maal">
+<div class="kicker">1 · Modelberegninger efter frokost</div>
+<h2>Hvor lavt blodsukkeret kommer, og hvor meget det falder, er to forskellige mål</h2>
+<p>Vi sammenlignede to mængder måltidsinsulin. Efter 90 minutter begyndte en halv times cardio. Hver af de to beregninger havde også en kopi, hvor modelpersonen hvilede i den samme halve time.</p>
+<figure>
+<div class="controls"><label>Intensitet i spillet<select id="mealChoice"><option value="Alle">Alle tre intensiteter</option><option>Lav</option><option>Middel</option><option>Høj</option></select></label></div>
+<div class="bars" aria-live="polite" id="mealChart"></div>
+<figcaption>Antal modelpar, hvor mere insulin gav det viste resultat. Hver bjælke går fra nul til samtlige par ved den valgte intensitet. De 108 par er variationer af et beregnet måltid og træningsforløb. De siger intet om, hvor tit et menneske vil opleve det.</figcaption>
+</figure>
+<div class="note"><p id="mealNote"></p></div>
+<p>Med mere insulin lå blodsukkeret allerede 2,35–3,64 mmol/L lavere ved træningsstart. I modellen optager musklerne mindre glukose gennem det direkte motionsled, når der er mindre glukose i blodet. Det kan være en del af forklaringen.</p>
+<h3>Hvad viser forsøg med mennesker?</h3>
+<p>Ved jævn cykling efter frokost hos 16 voksne med type 1-diabetes var gruppens gennemsnitlige laveste værdi 5,69 mmol/L med den større mængde insulin og 8,59 med den mindre. Forskellen var allerede stor, da træningen begyndte. Faldet under cyklingen var 3,01 mod 2,82 mmol/L. Forsøget kunne ikke fastslå en sikker forskel i selve faldet. <a href="#s3">Kilde 3</a>.</p>
+<h3>Kan vi bruge samme regel for al sport?</h3>
+<p>I T1DEXI-undersøgelsen af 497 voksne med type 1-diabetes faldt sensorværdien i gennemsnit med cirka 1,0 mmol/L under konditionstræning, 0,8 ved intervaller og 0,5 ved styrketræning. Der var stor forskel mellem de enkelte træningspas. En anden analyse, som delvis brugte de samme data, fandt en større virkning af motion med mere aktiv insulin, også efter sammenligning med hvile. <a href="#s1">Kilde 1–2</a>.</p>
+<p>I et mindre forsøg med 12 deltagere faldt blodsukkeret mere under løb end under styrketræning. Men 4½ til 6 timer senere lå sensorværdien lavere efter styrketræningen. I et forsøg med mærket glukose steg både kroppens produktion og optag under styrketræning. Derfor kan et næsten stabilt blodsukker godt dække over store ændringer i begge dele. <a href="#s17">Kilde 17–18</a>.</p>
+</section>
+<section id="tid">
+<div class="kicker">2 · Modelberegninger uden mad</div>
+<h2>Hvad ville det ekstra insulin have gjort i hvile?</h2>
+<p>Her er måltidet fjernet. Modelpersonen får enten en lille ekstra mængde insulin eller ingen ekstra insulin. Ved træningsstart deles hvert forløb i to. Det giver fire kurver, som du kan <a href="../2026-12-18_insulin-meal/cardio.html">se i den oprindelige graf</a>.</p>
+<div class="controls">
+<label>Intensitet<select id="work"><option>Lav</option><option selected>Middel</option><option>Høj</option></select></label>
+<label>Blodsukker ved indsprøjtning<select id="initial"><option value="7">7 mmol/L</option><option value="9" selected>9 mmol/L</option><option value="11.7">11,7 mmol/L</option></select></label>
+</div>
+<table aria-describedby="timingNote">
+<caption>Ekstra fald med mere insulin i løbet af 30 minutter, mmol/L</caption>
+<thead><tr><th scope="col">Tid før<br>start</th><th scope="col">Under<br>cardio</th><th scope="col">I hvile</th><th scope="col">Forskel</th></tr></thead>
+<tbody id="timingRows"></tbody></table>
+<p class="muted" id="timingNote">En positiv forskel betyder, at den ekstra insulin gav et større fald under cardio end i hvile. En negativ forskel betyder, at virkningen var større i hvile. Hvert tal er afrundet for sig.</p>
+<div class="note" aria-live="polite"><p id="timingText"></p></div>
+<p>Forskellen skiftede fortegn mellem de afprøvede tidspunkter. Modellen starter ens ved indsprøjtningen. Blodsukker og insulinvirkning kan derfor være forskellige, når træningen begynder. Tidspunkterne i tabellen beskriver forsøget og giver ingen klinisk tidsgrænse.</p>
+<h3>Et eksempel med samme startblodsukker</h3>
+<p>I en særskilt modelberegning holdt vi blodsukkeret på 9 mmol/L indtil start og insulinen i blodet på enten 8 eller 10 mU/L. Derefter fik blodsukkeret lov at ændre sig i 30 minutter. Tallene er koncentrationer i modellen og siger ikke, hvor meget insulin man skal tage.</p>
+<table><caption>Fald i blodsukkeret, mmol/L</caption>
+<thead><tr><th scope="col">Forløb</th><th scope="col">8 mU/L</th><th scope="col">10 mU/L</th><th scope="col">Ekstra fald</th></tr></thead>
+<tbody><tr><th scope="row">Cardio</th><td>2,48</td><td>2,80</td><td>0,32</td></tr>
+<tr><th scope="row">Hvile</th><td>0,20</td><td>0,61</td><td>0,41</td></tr></tbody></table>
+<p>Det samlede fald var størst under cardio. Den lille forskel i insulin gav derimod et 0,09 mmol/L større fald i hvile. Det gælder denne beregning med fast insulin i blodet.</p>
+<details><summary>Hvad sker der, hvis vi matcher sensorværdi og kurvens retning?</summary>
+<p>Vi kunne matche sensorværdi og kurvens retning i 33 af 36 par. Ved træningens slutning var den ekstra virkning større under cardio i alle 33 par. Tyve minutter senere gjaldt det 29 af 33. Til gengæld krævede det i ét tilfælde, at modelpersonen med mere insulin tidligere havde spist godt 15 gram ekstra kulhydrat. Så påvirker madens optagelse også sammenligningen.</p>
+</details>
+</section>
+
+<section id="forsog">
+<div class="kicker">3 · Forsøg med mennesker og sammenligning med modellen</div>
+<h2>Hvad afslører cykelforsøget fra 1981?</h2>
+<p>Seks raske mænd cyklede en halv time med højt insulin i blodet. Forskerne tilførte glukose for at holde blodsukkeret stabilt. Jo mere de måtte tilføre, desto større var det samlede behov for glukose udefra. <a href="#s4">Kilde 4</a>.</p>
+<figure>
+<div class="controls"><label>Vælg modelberegning<select id="variant"><option value="reference">Nuværende model</option><option value="faster">Hurtigere muskelrespons</option><option value="combinedFit">Tilpasset gennemsnittet</option></select></label></div>
+<div class="legend"><span class="blue"><i></i>Forsøg med mennesker</span><span class="red"><i></i>Valgt modelberegning</span></div>
+<strong>Glukosebehov i mg/kg/min</strong>
+<div class="paired" id="clampChart" aria-live="polite"></div>
+<figcaption>Hver række er et gennemsnit over 15 minutter. De første to rækker viser selve cyklingen, de næste to restitution med fortsat insulin. Alle bjælker begynder ved nul og bruger samme skala.</figcaption>
+</figure>
+<div class="note"><p id="variantNote" aria-live="polite"></p></div>
+<details><summary>Hvor kommer de ekstra 4,90 mg/kg/min fra?</summary>
+<p>Ved højt insulin i hvile var behovet 8,73. Cykling alene gav en beregnet stigning på 1,43. Kombinationen gav 15,06. Forskellen var derfor 15,06 − 8,73 − 1,43 = 4,90 mg/kg/min.</p>
+<p>Der var cirka en tredjedel mindre insulin i blodet under cykling med insulin end i hvileforsøget med højt insulin. Ved cykling alene beregnede forskerne optaget ud fra den ekstra glukoseafgivelse fra lever- og tarmområdet. Derfor kan vi ikke bruge 4,90 som en fast værdi for samspillet mellem insulin og motion i spillet.</p></details>
+<h3>Holder samme ændring i et andet forsøg?</h3>
+<p>Hos seks personer med type 1-diabetes brugte forskerne mærket glukose til at undersøge, hvor hurtigt glukose forsvandt fra blodet. Her vises ændringen fra før træning til sidst i en times cykling. Kolonnen for modellen viser en tilnærmelse ud fra forbruget i vævene. <a href="#s5">Kilde 5</a>.</p>
+<table><caption>Stigning i glukoseoptag, µmol/kg fedtfri masse/min</caption>
+<thead><tr><th scope="col">Forsøgsbetingelser</th><th scope="col">Målt</th><th scope="col">Model</th></tr></thead>
+<tbody id="transferRows"></tbody></table>
+<p class="muted">Lavere og højere insulin svarer her til cirka 20 og 60 mU/L i plasma. *Artiklens usikkerhedsinterval indeholder ikke dens eget skøn. Vi fortolker derfor tallet forsigtigt. Kolonnerne i denne tabel har en anden enhed end figuren ovenfor.</p>
+<p id="transferNote"></p>
+</section>
+<section id="glut4">
+<div class="kicker">4 · Fra blod til muskel</div>
+<h2>Kan to signaler mobilisere flere GLUT4-transportører?</h2>
+<p>GLUT4 er et protein, som kan transportere glukose gennem muskelcellens membran. Muskelceller kan flytte GLUT4 fra små blærer inde i cellen ud til membranen. Både insulin og muskelsammentrækning kan sætte den bevægelse i gang.</p>
+<ol>
+<li><strong>To veje ind i processen.</strong> En muskel kan reagere på sammentrækning uden først at aktivere insulinreceptoren. Forsøg i rotter tyder på, at de to signaler alligevel kan bruge nogle af de samme beholdninger af GLUT4. <a href="#s8">Kilde 8–10</a>.</li>
+<li><strong>En mulig tredje pulje.</strong> I et rotteforsøg var mængden af mærket GLUT4 på overfladen med begge signaler omtrent, hvad man ville forvente ved at lægge virkningerne sammen. Vi har ikke fundet direkte belæg for en særlig reserve, som kun aktiveres af de to signaler i fællesskab.</li>
+<li><strong>Tidspunktet.</strong> I et forsøg på mennesker ændrede tidligere arbejde i det ene ben placeringen af GLUT4 og reaktionen på insulin fire timer senere. Det belyser restitutionen. <a href="#s11">Kilde 11</a>.</li>
+</ol>
+<h3>Hvorfor kan optaget alligevel blive større end summen?</h3>
+<p>I 1981 målte forskerne også blodgennemstrømning hos fire andre mænd. Under cykling steg gennemstrømningen i benet fra 0,41 til 3,23 liter i minuttet. Andelen af glukose, som benet trak ud af blodet, faldt fra 33 til 21 procent. Alligevel steg benets samlede optag fra 106 til 604 mg i minuttet.</p>
+<p>Der passerede så meget mere blod, at musklerne kunne optage mere glukose, selv om de tog en mindre andel fra hver liter. Forsøget kan ikke afgøre, hvor stor en del af stigningen blodgennemstrømningen alene forklarede.</p>
+<h3>Hvilken rolle kan adenosin spille?</h3>
+<p>Adenosin kan påvirke blodgennemstrømningen og musklernes håndtering af glukose. Fire forsøg viser, hvorfor en fast ekstra effekt i spillet er svær at begrunde.</p>
+<ol>
+<li>I isolerede rottemuskler mindskede blokering af adenosinreceptorer optaget ved samtidig insulin og sammentrækning. I et andet rotteforsøg blev effekterne af de to signaler hver for sig også mindre. <a href="#s12">Kilde 12–13</a>.</li>
+<li>Syv trænede cyklister optog mindre glukose ved blokering med teofyllin under relativt hård cykling. Samtidig steg den anslåede nedbrydning af glykogen i musklerne. <a href="#s14">Kilde 14</a>.</li>
+<li>Ved lettere benarbejde kunne en anden forskergruppe ikke påvise en tilsvarende effekt af blokering med aminofyllin. <a href="#s15">Kilde 15</a>.</li>
+</ol>
+<p class="note"><strong>Åbent spørgsmål.</strong> Vi mangler målinger, der viser, hvor meget adenosin ændrer virkningen af en lille forskel i insulin under cardio ved type 1-diabetes. Tilføjer vi effekten direkte, kan vi komme til at tælle noget af den nuværende motionseffekt to gange.</p>
+</section>
+<section id="muligheder">
+<div class="kicker">5 · Otte forklaringer</div>
+<h2>Hvad skal kunne afgøre, om modellen skal ændres?</h2>
+<p>Vælg en forklaring for at se, hvad der kan afprøves. Flere af mekanismerne kan virke samtidig.</p>
+<details><summary>1. Insulinen når blodet på et andet tidspunkt</summary>
+<p>Afprøv først det målte insulinforløb direkte i modellen. Hvis forskellen bliver mindre, kan en del af årsagen være optagelsen fra indsprøjtningsstedet. En forskel, som også findes med styret insulin i blodet, kræver flere forklaringer.</p></details>
+<details><summary>2. Startblodsukkeret påvirker det direkte optag</summary>
+<p>Gentag samme arbejde ved flere faste blodsukkerniveauer og to insulinniveauer. Se, om det direkte optag stiger for stejlt, når blodsukkeret er højt. I den nuværende model vokser det i takt med glukosekoncentrationen.</p></details>
+<details><summary>3. Insulinvirkningen er stadig stigende i hvile</summary>
+<p>Lad et lige langt hvileforløb følge alle træningsforsøg. Hvis modellen allerede i hvile behøver mere og mere glukose for at holde blodsukkeret stabilt, kan en del af den tilsyneladende træningseffekt komme fra tidligere insulin.</p></details>
+<details><summary>4. Musklerne får hurtigere adgang til glukosen</summary>
+<p>Følg blodgennemstrømning og andelen af glukose, benet trækker ud af blodet, de første 15 minutter. Modellens hurtigere optag af insulin fra huden ved høj puls kan ikke i sig selv beskrive blodgennemstrømningen i musklerne.</p></details>
+<details><summary>5. Muskelresponsen er for langsom i starten</summary>
+<p>Afprøv, om en del af den eksisterende virkning skal komme tidligere. Med en hurtigere reaktion skyldtes 53 procent af det ekstra beregnede glukosebehov, at mere glukose ophobede sig i modellens vævsrum. Det er derfor vigtigt også at måle, hvor meget glukose vævet forbruger.</p></details>
+<details><summary>6. Leveren bidrager for lidt under moderat motion</summary>
+<p>Mærket glukose peger på, at kroppen kan øge sin egen produktion under cardio. En stærkere stigning ved lavt insulin kan mindske faldet dér og gøre forskellen til højt insulin større. Størrelsen er usikker, og forsøgsændringen af leveren havde alene kun lille effekt på samspillet. <a href="#s5">Kilde 5–7</a>.</p></details>
+<details><summary>7. Adenosin forstærker den fælles virkning</summary>
+<p>Se efter forsøg med flere insulinniveauer ved samme arbejde og blodsukker, der også måler betydningen af adenosin. Der skal være en virkning tilbage, som de eksisterende mekanismer ikke allerede forklarer.</p></details>
+<details><summary>8. En tredje pulje GLUT4 bliver tilgængelig</summary>
+<p>Det kræver direkte måling af transportørernes placering i hvile, med insulin alene, med sammentrækning alene og ved begge påvirkninger. En blodsukkerkurve kan ikke vise, hvor transportørerne kom fra.</p></details>
+</section>
+<section class="choices" id="valg">
+<div class="kicker">6 · På projektets todo-liste</div>
+<h2>Tre beslutninger står åbne</h2>
+<h3>51. Hvilken virkning vil vi ramme?</h3>
+<p>Min anbefaling er at bruge forskellen til hvile som hovedmål for selve samspillet. Vis samtidig start, fald, laveste værdi og restitution, så vi kan se, hvordan et forløb opleves.</p>
+<h3>52. Hvilken del af modellen skal undersøges først?</h3>
+<p>Begynd med insulinvirkningens forløb i hvile. Undersøg derefter blodgennemstrømning, optag og leverens bidrag samlet. Kontrollér både begyndelsen, afslutningen og tiden efter motion. Afprøv også styrketræning og intervaller særskilt.</p>
+<h3>53. Skal vi tilføje en ny mekanisme?</h3>
+<p>Jeg anbefaler at afvente mere direkte belæg for en ekstra GLUT4- eller adenosineffekt. En ændring skal kunne forklare flere forsøg og samtidig bevare det, der allerede passer i modellen.</p>
+<p class="muted">Status pr. 18. december 2026. De tre spørgsmål er registreret til beslutning. Ingen af forslagene er indført i spillet.</p>
+</section>
+
+<section id="kilder">
+<div class="kicker">7 · Kilder og beregninger</div>
+<h2>Læs videre</h2>
+<p><a href="../../2026-12-18_cardio-insulin-glut4.md">Hele den videnskabelige rapport på engelsk</a> · <a href="../../2026-12-18_defronzo-cardio-review.md">Forsøgsopstillingen fra 1981</a> · <a href="../../2026-12-18_insulin-meal-cardio-review.md">Beregninger af cardio og insulin</a></p>
+<p class="sourceNote">Kilderne 10 og 13–15 er vurderet ud fra resuméerne. For nogle artikler fører linket til Europe PMC’s bibliografiske oplysninger og resumé i XML-format. Kilde 1 og 2 bygger delvist på de samme deltagere. Kilde 5 og 16 bruger samme forsøgsserie.</p>
+<ol class="sources">
+<li id="s1"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10090894/?report=classic">Riddell, 2023 · Træningsformer og aktiv insulin</a></li>
+<li id="s2"><a href="https://pmc-oa-opendata.s3.amazonaws.com/PMC12628732.1/PMC12628732.1.pdf">Pemberton, 2025 · Bevægelse sammenlignet med hvile</a> · PDF</li>
+<li id="s3"><a href="https://pmc-oa-opendata.s3.amazonaws.com/PMC13121059.1/PMC13121059.1.pdf">Lahouel, 2026 · Cykling efter frokost</a> · PDF</li>
+<li id="s4"><a href="https://www.jci.org/articles/view/110399">DeFronzo, 1981 · Insulin, cykling og blodgennemstrømning</a></li>
+<li id="s5"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7440891/?report=classic">Romeres, 2020 · Kroppens produktion og optag</a></li>
+<li id="s6"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7988786/?report=classic">Nguyen, 2021 · Flere insulinniveauer under cardio</a></li>
+<li id="s7"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2995531/?report=classic">Petersen, 2004 · Leverens glykogen ved motion</a></li>
+<li id="s8"><a href="https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID:27739515%20AND%20SRC:MED&amp;resultType=core&amp;format=xml">Sylow, 2017 · Oversigt over musklers glukoseoptag</a> · XML</li>
+<li id="s9"><a href="https://pmc-oa-opendata.s3.amazonaws.com/PMC2141761.1/PMC2141761.1.pdf">Ploug, 1998 · GLUT4 i rottemuskler</a> · PDF</li>
+<li id="s10"><a href="https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID:10868933%20AND%20SRC:MED&amp;resultType=core&amp;format=xml">Lemieux, 2000 · Delvist fælles kilder til GLUT4</a> · XML</li>
+<li id="s11"><a href="https://pmc-oa-opendata.s3.amazonaws.com/PMC7240215.1/PMC7240215.1.pdf">Knudsen, 2020 · GLUT4 under restitution</a> · PDF</li>
+<li id="s12"><a href="https://www.jci.org/articles/view/117104">Vergauwen, 1994 · Adenosin og sammentrækning</a></li>
+<li id="s13"><a href="https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID:9792534%20AND%20SRC:MED&amp;resultType=core&amp;format=xml">Han, 1998 · Adenosin i isolerede muskler</a> · XML</li>
+<li id="s14"><a href="https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID:8781304%20AND%20SRC:MED&amp;resultType=core&amp;format=xml">Raguso, 1996 · Teofyllin under cykling</a> · XML</li>
+<li id="s15"><a href="https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID:22129615%20AND%20SRC:MED&amp;resultType=core&amp;format=xml">Heinonen, 2012 · Adenosin ved benarbejde</a> · XML</li>
+<li id="s16"><a href="https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID:33998292%20AND%20SRC:MED&amp;resultType=core&amp;format=xml">Romeres, 2021 · Forsøget fra 2020 genanalyseret</a> · XML</li>
+<li id="s17"><a href="https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID:23172972%20AND%20SRC:MED&amp;resultType=core&amp;format=xml">Yardley, 2013 · Styrketræning sammenlignet med løb</a> · XML</li>
+<li id="s18"><a href="https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID:37436961%20AND%20SRC:MED&amp;resultType=core&amp;format=xml">Young, 2023 · Glukoseomsætning ved styrketræning</a> · XML</li>
+<li id="s19"><a href="https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID:33097945%20AND%20SRC:MED&amp;resultType=core&amp;format=xml">Shetty, 2021 · Fire intensiteter ved højt insulin</a> · XML</li>
+</ol>
+</section>
+<footer><a href="#top" class="toplink">Tilbage til toppen</a> · Lokal læseversion baseret på udviklingsmodellen og rapporten af 18. december 2026.</footer>
+</main>
+
+<script>
+'use strict';
+// Selvstændig læseversion. Tallene er faste udtræk fra cardio-grid.cjs
+// og defronzo-exercise.cjs fra 18. december 2026. Rapporten forklarer
+// opsætning og begrænsninger. Siden ændrer intet i spillet.
+// Måltider: antal par, lavere start, lavere bund, større fald, større merfald.
+const meals={"Alle":[108,108,108,46,0],"Lav":[36,36,36,34,0],"Middel":[36,36,36,12,0],"Høj":[36,36,36,0,0]};
+// Tid før start, startglukose ved puls, intensitet, merfald under cardio,
+// merfald i hvile og forskel. Fortegnet er vendt ift. rådata om ændringen.
+const timing=[[15,7,"Lav",0.1569612,0.1283005,0.0286607],[15,7,"Middel",0.1832224,0.1283005,0.0549219],[15,7,"Høj",0.1964437,0.1283005,0.0681432],[15,9,"Lav",0.1820258,0.1461029,0.0359229],[15,9,"Middel",0.2160275,0.1461029,0.0699246],[15,9,"Høj",0.2329616,0.1461029,0.0868587],[15,11.7,"Lav",0.2014399,0.1586279,0.042812],[15,11.7,"Middel",0.2501199,0.1586279,0.091492],[15,11.7,"Høj",0.277645,0.1586279,0.1190171],[30,7,"Lav",0.2321917,0.2188053,0.0133864],[30,7,"Middel",0.2478852,0.2188053,0.0290799],[30,7,"Høj",0.2497584,0.2188053,0.0309531],[30,9,"Lav",0.2686337,0.2496105,0.0190232],[30,9,"Middel",0.2910999,0.2496105,0.0414895],[30,9,"Høj",0.2949167,0.2496105,0.0453063],[30,11.7,"Lav",0.2919828,0.2665423,0.0254405],[30,11.7,"Middel",0.331906,0.2665423,0.0653636],[30,11.7,"Høj",0.3467112,0.2665423,0.0801689],[60,7,"Lav",0.2634189,0.3082434,-0.0448245],[60,7,"Middel",0.2391619,0.3082434,-0.0690816],[60,7,"Høj",0.2083485,0.3082434,-0.0998949],[60,9,"Lav",0.3045527,0.3524254,-0.0478727],[60,9,"Middel",0.2809731,0.3524254,-0.0714523],[60,9,"Høj",0.246644,0.3524254,-0.1057814],[60,11.7,"Lav",0.3138897,0.3587253,-0.0448356],[60,11.7,"Middel",0.311159,0.3587253,-0.0475663],[60,11.7,"Høj",0.2870331,0.3587253,-0.0716922],[90,7,"Lav",0.1762282,0.2849146,-0.1086865],[90,7,"Middel",0.1081297,0.2849146,-0.1767849],[90,7,"Høj",0.0438243,0.2849146,-0.2410904],[90,9,"Lav",0.2051868,0.3271721,-0.1219853],[90,9,"Middel",0.1303077,0.3271721,-0.1968644],[90,9,"Høj",0.057043,0.3271721,-0.2701291],[90,11.7,"Lav",0.18876,0.3088241,-0.1200642],[90,11.7,"Middel",0.1387384,0.3088241,-0.1700858],[90,11.7,"Høj",0.0756816,0.3088241,-0.2331426],[120,7,"Lav",0.0536302,0.2138357,-0.1602055],[120,7,"Middel",-0.0500919,0.2138357,-0.2639275],[120,7,"Høj",-0.1413566,0.2138357,-0.3551923],[120,9,"Lav",0.0658024,0.2479323,-0.1821299],[120,9,"Middel",-0.051184,0.2479323,-0.2991164],[120,9,"Høj",-0.1555865,0.2479323,-0.4035188],[120,11.7,"Lav",0.0296996,0.206014,-0.1763144],[120,11.7,"Middel",-0.0577151,0.206014,-0.2637291],[120,11.7,"Høj",-0.1499198,0.206014,-0.3559338],[180,7,"Lav",-0.1429097,0.0730394,-0.2159491],[180,7,"Middel",-0.2859119,0.0730394,-0.3589513],[180,7,"Høj",-0.4066483,0.0730394,-0.4796877],[180,9,"Lav",-0.1576116,0.0906758,-0.2482875],[180,9,"Middel",-0.3222106,0.0906758,-0.4128864],[180,9,"Høj",-0.4611037,0.0906758,-0.5517796],[180,11.7,"Lav",-0.2019281,0.0236781,-0.2256061],[180,11.7,"Middel",-0.3253848,0.0236781,-0.3490629],[180,11.7,"Høj",-0.4430526,0.0236781,-0.4667307]];
+// Det første forsøg bruger mg/kg/min, det andet µmol/kg fedtfri masse/min.
+const variants={"reference":{"time":[8.8448412,11.0280273,11.0587274,11.3845337],"rd":[37.2620181,66.8733532,67.7502955]},"faster":{"time":[10.9012602,15.3243235,14.7118193,13.0971532],"rd":[66.7265877,117.3551622,121.3222406]},"combinedFit":{"time":[12.4093125,17.7106875,13.2437601,11.4892496],"rd":[58.1823813,128.8259308,105.7873196]}};
+const observed=[13.32,16.81,12.65,10.56];
+const measured=[40.2,70.4,42.3];
+const byId=id=>document.getElementById(id);
+const fmt=(x,n=2)=>x.toFixed(n).replace('.',',').replace('-','−');
+const signed=x=>(x>0?'+':'')+fmt(x,3);
+function renderMeals(){
+  const k=byId('mealChoice').value;
+  const [total,...values]=meals[k];
+  const text=['Lavere værdi ved start','Lavere bundværdi','Større fald under cardio','Større merfald end i hvile'];
+  byId('mealChart').innerHTML=values.map((n,i)=>'<div class="bar"><span>'+text[i]+'</span><span class="track" aria-hidden="true"><span class="fill" style="width:'+100*n/total+'%"></span></span><b>'+n+' af '+total+'</b></div>').join('');
+  byId('mealNote').textContent='I alle '+total+' par var bundværdien lavere med mere insulin. '+(values[2]?'I '+values[2]+' par blev faldet under selve træningen også større.':'I ingen af parrene blev faldet under selve træningen større.')+' I alle par ville den ekstra insulin have givet et større merfald i hvile.';
+}
+function renderTiming(){
+  const level=byId('work').value, bg=Number(byId('initial').value);
+  const rows=timing.filter(v=>v[1]===bg&&v[2]===level);
+  byId('timingRows').innerHTML=rows.map(([t,g,k,a,r,d])=>'<tr><th scope="row">'+t+' min</th><td>'+signed(a)+'</td><td>'+signed(r)+'</td><td class="'+(d>0?'blue':'red')+'"><b>'+signed(d)+'</b></td></tr>').join('');
+  const n=rows.filter(v=>v[5]>0).length;
+  byId('timingText').textContent='I '+n+' af de '+rows.length+' beregninger virkede ekstra insulin stærkere under cardio end i hvile. Det gjaldt ved '+rows.filter(v=>v[5]>0).map(v=>v[0]).join(' og ')+' minutter mellem insulin og motion.';
+}
+function renderComparison(){
+  const key=byId('variant').value, v=variants[key];
+  const labels=['Cykling<br>0–15 min','Cykling<br>15–30 min','Efter stop<br>0–15 min','Efter stop<br>15–30 min'];
+  // Fælles lineær skala. Fri plads til værdier ved bjælkernes højre ende.
+  const strip=(x,c,name)=>'<div class="strip '+c+'"><i style="width:'+x*4+'%" aria-hidden="true"></i><span aria-label="'+name+' '+fmt(x)+'">'+fmt(x)+'</span></div>';
+  byId('clampChart').innerHTML=observed.map((x,i)=>'<span class="rowlabel">'+labels[i]+'</span><div class="pair">'+strip(x,'blue','Forsøg')+strip(v.time[i],'red','Model')+'</div>').join('');
+  byId('variantNote').textContent={
+    reference:'I gennemsnit krævede modellen 9,94 mod forsøgets 15,06 mg/kg/min under cyklingen. Efter stop fortsatte modellens glukosebehov med at stige, mens det faldt i forsøget.',
+    faster:'Med hurtigere virkning i musklerne kom modellen op på 13,11 mod 15,06 mg/kg/min. Efter cyklingen lå den for højt. Det samme gjaldt i de tre prøver nedenfor.',
+    combinedFit:'Her blev en ekstra virkning under muskelarbejde valgt, så gennemsnittet ramte 15,06 mg/kg/min. Modellen ramte stadig de to kvarterer forskelligt. Forsøget kan ikke afgøre, om adenosin er årsagen.'
+  }[key];
+  const names=['Lavere insulin, 5,5 mmol/L','Højere insulin, 5,5 mmol/L','Lavere insulin, 10 mmol/L'];
+  byId('transferRows').innerHTML=measured.map((n,i)=>'<tr><th scope="row">'+names[i]+'</th><td>'+fmt(n,1)+(i===1?'*':'')+'</td><td><b>'+fmt(v.rd[i],1)+'</b></td></tr>').join('');
+  byId('transferNote').textContent=key==='reference'?'Ved 5,5 mmol/L ligger modellen tættere på de målte gennemsnit. Ved 10 mmol/L er optaget allerede for stort. Noget af stigningen ved højt insulin ses også i modellens hvileforløb.':'Den valgte ændring giver for stort glukoseoptag i alle tre sammenligninger. En forbedring i ét forsøg kan altså gøre modellen mindre præcis i andre situationer.';
+}
+byId('mealChoice').addEventListener('change',renderMeals);
+for(const name of ['work','initial'])byId(name).addEventListener('change',renderTiming);
+byId('variant').addEventListener('change',renderComparison);
+renderMeals();renderTiming();renderComparison();
+// Papirudgaven skal vise alle hypoteser. Gendan læserens valg bagefter.
+let closed=[];
+window.addEventListener('beforeprint',()=>{closed=[...document.querySelectorAll('details:not([open])')];closed.forEach(el=>el.open=true)});
+window.addEventListener('afterprint',()=>{closed.forEach(el=>el.open=false);closed=[]});
+</script>
+</body>
+</html>

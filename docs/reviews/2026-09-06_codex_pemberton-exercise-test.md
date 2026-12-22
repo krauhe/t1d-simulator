@@ -90,6 +90,11 @@ Run `tests/.bin/node.exe tests/exercise-pemberton-review.cjs --json` for all per
 
 1. **[OK] Additional activity effect is present.** ✅ FIKSET (test coverage, 2026-09-06). A future change must not assume that the engine only shifts bolus timing; the earlier mechanism ablations also establish a non-PK contribution.
 2. **[ADVARSEL] Low/moderate activity is weaker than the aggregate reference in these constructed histories.** ❌ ÅBEN. Moderate 23-minute cardio gives about 1.2–1.4 extra sensor mmol/L versus the reported 1.9 group effect. This is a reason for further investigation, not a defensible universal multiplier or individual pass/fail threshold. Prior meal history, actual workload, population composition and sensor processing are not fully matched.
+
+   **⚠️ DELVIST (2026-12-18).** These magnitudes apply to the September code. After the October change to contraction uptake, the same medium scenarios gave −2.352 and −2.647 mmol/L at minute 43. The [December comparison](2026-12-18_insulin-meal-cardio-review.md#cardio) separates overall lowering from the interaction with additional insulin. The historical direction of the medium discrepancy has reversed. Low intensity, the workload mix and individual prediction remain unresolved.
+
 3. **[NOTE] Full cohort replication remains unavailable.** ⚠️ DELVIST. No participant-level joint distribution or histories were reconstructed; no artificial cohort mean was created by averaging this convenience grid. Technical test success is not physiological validation.
 
 Overall: 0 critical findings, 1 warning, 1 note, 1 confirmed property. Study-informed comparison completed; exact cohort validation and any calibration remain open. Production model unchanged. No commit or push.
+
+**Status, 2026-12-18.** The above counts describe September. The medium result is superseded for the current model. A matching cohort and separate validation of the insulin interaction are still missing.

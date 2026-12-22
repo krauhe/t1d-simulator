@@ -1,4 +1,4 @@
-<!-- doc-version: 2026-10-25-v1 -->
+<!-- doc-version: 2026-12-18-v1 -->
 # Physiology engine API
 
 This document describes the API surface of `js/physiology-engine.js`.
@@ -90,7 +90,7 @@ person.
 |------------------|------------------------------------------------------------------|---------|
 | `seed`           | Deterministic RNG sequence. Without a seed a random one is used. | random  |
 | `noiseEnabled`   | Whether CGM sensor noise is applied (`!== false` ⇒ on).          | `true`  |
-| `steadyState`    | `true` ⇒ `createEngine` calls `initSteadyState()` immediately, so the engine is at equilibrium with its own basal depot and does not drift. | `false` |
+| `steadyState`    | `true` ⇒ `createEngine` initializes the core at equilibrium with a finite basal depot. Later circadian changes and depot depletion can shift BG. | `false` |
 | `clinicalEvents` | `true` ⇒ `step()` emits edge-triggered clinical events (see Events). | `false` |
 | `modules`        | Object of module toggles to dial/isolate physiology modules (see below). Unknown keys, out-of-range numbers or wrong types throw. | all full |
 
@@ -156,7 +156,10 @@ const { state, events } = engine.step(simMinutes, {
    `onSample(sample)` is called ~1/min with graph data (the engine does not own the graph
    history).
 5. **`_recomputePostStepIOB()`** — `iob`/`displayIOB` from the post-ODE state.
-6. **`_sampleCgm()`** — 5-minute CGM sampling gate: sensor status + `_computeCgmBG()`
+6. **`_sampleCgm()`** — sample on the first step, then on a five-minute schedule
+   anchored to that step. Fractional steps may delay an individual sample until
+   the next step. Subsequent deadlines retain the original cadence. Each sample
+   checks sensor status and, when active, calls `_computeCgmBG()`
    (interstitial + noise + drift + jumps + compression), emits `cgm-sample`.
 7. **`_emitClinicalEvents()`** — only if `clinicalEvents` is enabled: edge-triggered
    clinical events (glucose/ketones/acidosis/brain energy). Draws no RNG.
@@ -171,11 +174,12 @@ engine.initSteadyState({ targetBG, establishDepot, preInjectAgeHours }); // → 
 engine.reset({ seed, steadyState });                                     // → this
 ```
 
-`initSteadyState()` brings the engine to physiological equilibrium: it finds the basal
-rate that yields `targetBG` (default 5.5), and — if `establishDepot !== false` (default
-true) — establishes a basal insulin depot sized so the engine *holds* its level when
-stepped instead of drifting. Without this a bare engine would start with an empty depot
-→ basal rate 0 → BG climbs. The game facade calls it with `establishDepot:false` and
+`initSteadyState()` is a one-time setup on a fresh engine. Set the desired starting
+clock first. Repeating initialization throws before adding another depot.
+Use `reset({ steadyState: true })` for another run. The solver finds the basal
+rate that yields `targetBG` (default 5.5 mmol/L). By default the initial depot
+delivers that rate during its plateau at the initial circadian sensitivity.
+Without a depot the residual insulin action declines. The game facade calls it with `establishDepot:false` and
 makes its own game-specific basal pre-injection. A basal depot always decays eventually;
 very long standalone runs must receive another basal input because the modeled depot is finite.
 
@@ -341,6 +345,7 @@ Format:
         splanchnicAbsorbMod: 1,
         A_G: 1,
         lastUG: 0,
+        stressMultiplier: 1,
         heartRate: 60
     }
 }
@@ -361,8 +366,10 @@ The following instance fields are excluded from the generic `state` copy:
   separate top-level `hovorka` object shown above.
 - `scenarioRunner`: optional runner bridge for `runScenario` (not physiological state).
 
-`importState(snapshot)` restores engine state from format 3. Older formats are
-rejected rather than migrated:
+`importState(snapshot)` restores format 3 into an engine with the same weight,
+ISF and ICR. Omitted profile values resolve to the constructor defaults. A mismatch
+throws before any change, since the core's volumes and action constants belong to
+the receiving character. Use the same code revision for export and replay.
 
 ```js
 engine.importState(snapshot);
@@ -556,7 +563,9 @@ no runner is registered — `attachScenarioRunner`/`attachDefaultRunner` are bot
 
 ## Test commands
 
-Full physiology regression:
+The full physiology regression includes activity replay, sensor timing, meals,
+residual insulin and the fixed-glucose calculation. Passing the numerical
+checks does not resolve discrepancies with study participants.
 
 ```powershell
 tests/.bin/node.exe tests/run-physiology-regression.js

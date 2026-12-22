@@ -1599,7 +1599,7 @@ test('Resalat beta-flux skalerer med vægt omkring 70-kg-referencepersonen', () 
         '100-kg beta skal følge vægtforholdet 100/70');
 });
 
-test('Young 2023: 45 min medium styrke balancerer EGP og ikke-insulinmedieret optagelse', () => {
+test('45 min medium styrke: leverproduktion, kontraktionsoptag og nettovirkning på BG', () => {
     const engine = createExerciseCalibrationEngine();
     const startBG = engine.trueBG;
     const baselineEGP = engine.hovorka._lastEGP || engine.hovorka.EGP_0;
@@ -1616,8 +1616,9 @@ test('Young 2023: 45 min medium styrke balancerer EGP og ikke-insulinmedieret op
             engine.hovorka.V_G;
     }
 
-    // Young et al.: EGP AUC +1,04 (95% CI 0,65-1,43) mmol/L og
-    // NIMGU AUC +1,26 (0,41-2,10) mmol/L; middel-BG var uændret.
+    // Young et al. (2023) fandt +1,04 mmol/L for leverproduktion (95 % KI
+    // 0,65-1,43) og +1,26 (0,41-2,10) for det samlede glukoseoptag.
+    // Grænserne for kontraktionsoptag alene er interne modelkrav.
     assertInRange(egpAucMmolPerL, 0.65, 1.43,
         '45-minutters styrke: ekstra EGP-AUC');
     assertInRange(contractionAucMmolPerL, 0.80, 1.70,
