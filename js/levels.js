@@ -657,6 +657,16 @@ const CAMPAIGN_LEVELS = [
 
         tips: [
             {
+                // Samme basalufløbstip som Bane 1–3 og 5 (kun i vågne timer).
+                id: 'tip_level4m_basal_low',
+                triggerType: 'basalLow',
+                triggerValue: 0.7,
+                timeWindow: { startHour: 7, endHour: 22 },
+                textKey: 'campaign.tip.basalLow',
+                cooldownMinutes: 240,
+                priority: 1,
+            },
+            {
                 // 10:00 day 1 — bolus timing reminder (after breakfast/dawn window)
                 id: 'tip_level4m_bolus_first',
                 triggerType: 'time',
@@ -875,7 +885,7 @@ const CAMPAIGN_LEVELS = [
             kit: true,
         },
 
-        enabledFoodRows: ['meals', 'lowCarb', 'adjustments'],
+        enabledFoodRows: ['meals', 'lowCarb', 'adjustments', 'custom'],
 
         scheduledEvents: [],
         markers: [],
@@ -947,7 +957,7 @@ const CAMPAIGN_LEVELS = [
             kit: true,
         },
 
-        enabledFoodRows: ['meals', 'lowCarb', 'adjustments'],
+        enabledFoodRows: ['meals', 'lowCarb', 'adjustments', 'custom'],
 
         // Lock intensity to "Lav" — Medium and High are not available
         lockedIntensity: 'Lav',
@@ -1072,7 +1082,7 @@ const CAMPAIGN_LEVELS = [
             kit: true,
         },
 
-        enabledFoodRows: ['meals', 'lowCarb', 'adjustments'],
+        enabledFoodRows: ['meals', 'lowCarb', 'adjustments', 'custom'],
 
         // Lock intensity to "Høj" — the objective therefore specifically means hard exercise.
         lockedIntensity: 'Høj',
@@ -1174,7 +1184,7 @@ const CAMPAIGN_LEVELS = [
             kit: true,
         },
 
-        enabledFoodRows: ['meals', 'lowCarb', 'adjustments'],
+        enabledFoodRows: ['meals', 'lowCarb', 'adjustments', 'custom'],
 
         scheduledEvents: [
             {
@@ -1317,7 +1327,7 @@ const CAMPAIGN_LEVELS = [
             kit: true,
         },
 
-        enabledFoodRows: ['meals', 'lowCarb', 'adjustments'],
+        enabledFoodRows: ['meals', 'lowCarb', 'adjustments', 'custom'],
 
         scheduledEvents: [],
         markers: [],
@@ -1350,6 +1360,7 @@ const CAMPAIGN_LEVELS = [
                     event: {
                         type: 'acuteStress',
                         amount: 0.32,
+                        lockInInsights: true,
                         messageKey: 'campaign.level10.event.presentation',
                         popupTitleKey: 'campaign.level10.popup.presentationTitle',
                         popupMessageKey: 'campaign.level10.popup.presentation',
@@ -1380,6 +1391,7 @@ const CAMPAIGN_LEVELS = [
                     event: {
                         type: 'acuteStress',
                         amount: 0.25,
+                        lockInInsights: true,
                         messageKey: 'campaign.level10.event.conflict',
                         popupTitleKey: 'campaign.level10.popup.conflictTitle',
                         popupMessageKey: 'campaign.level10.popup.conflict',
@@ -1399,6 +1411,11 @@ const CAMPAIGN_LEVELS = [
                         labelPosition: 'top',
                     }],
                 },
+                // KENDT BEGRÆNSNING / TODO #55 (P-03, 2026-12-23):
+                // Natlig CGM-kompressionsalarm vækker karakteren i live-spil og giver søvntab/morgenresistens,
+                // men eksporteres IKKE endnu til Hvad Nu Hvis (getInsightsLockedEvents i js/campaign-core.js).
+                // Selve implementeringen af denne hændelse skal revideres samlet, når nye scenarier med
+                // uforudsete hændelser bygges.
                 {
                     id: 'poor_sleep',
                     category: 'sleep',
@@ -1424,7 +1441,7 @@ const CAMPAIGN_LEVELS = [
                         icon: 'assets/icons/app/event-cgm-alarm.png',
                         labelKey: 'campaign.level10.marker.cgmAlarm',
                         startOffsetMinutes: 8,
-                        durationMinutes: 80,
+                        durationMinutes: 50,
                         reveal: 'after',
                         revealDelayMinutes: 8,
                         bandColor: 'rgba(129, 140, 248, 0.09)',
@@ -1447,6 +1464,7 @@ const CAMPAIGN_LEVELS = [
                     event: {
                         type: 'chronicStress',
                         amount: 0.45,
+                        lockInInsights: true,
                         illnessSymptoms: true,
                         symptomDurationMinutes: 900,
                         soundType: 'illnessSymptom',
@@ -1491,7 +1509,7 @@ const CAMPAIGN_LEVELS = [
                         type: 'interval',
                         icon: 'assets/icons/app/event-sensor-loss.png',
                         labelKey: 'campaign.level10.marker.sensorLoss',
-                        durationMinutes: 105,
+                        durationMinutes: 180,
                         reveal: 'event',
                         bandColor: 'rgba(59, 130, 246, 0.08)',
                         lineColor: 'rgba(96, 165, 250, 0.38)',
@@ -1541,12 +1559,16 @@ const CAMPAIGN_LEVELS = [
                     priority: 2,
                     event: {
                         type: 'autoFood',
-                        carbs: 45,
-                        protein: 4,
-                        fat: 18,
+                        lockInInsights: true,
+                        foodKey: 'lagkage',
+                        // Fallback-værdier skal matche FOODS.lagkage (js/levels.js indlæses før js/foods.js på desktop).
+                        carbs: 60,
+                        protein: 5,
+                        fat: 25,
                         icon: 'assets/icons/food/cake.png',
-                        weight: 110,
-                        carbType: 'sukker_fast',
+                        weight: 150,
+                        carbType: 'hvidt_mel',
+                        eatTimeMin: 4,
                         messageKey: 'campaign.level10.event.cake',
                         popupTitleKey: 'campaign.level10.popup.foodTitle',
                         popupMessageKey: 'campaign.level10.popup.cake',
@@ -1574,12 +1596,16 @@ const CAMPAIGN_LEVELS = [
                     priority: 2,
                     event: {
                         type: 'autoFood',
+                        lockInInsights: true,
+                        foodKey: 'pizza',
+                        // Fallback-værdier skal matche FOODS.pizza (js/levels.js indlæses før js/foods.js på desktop).
                         carbs: 55,
                         protein: 20,
                         fat: 25,
                         icon: 'assets/icons/food/pizza.png',
                         weight: 150,
                         carbType: 'hvidt_mel',
+                        eatTimeMin: 5,
                         messageKey: 'campaign.level10.event.pizza',
                         popupTitleKey: 'campaign.level10.popup.foodTitle',
                         popupMessageKey: 'campaign.level10.popup.pizza',
@@ -1607,6 +1633,7 @@ const CAMPAIGN_LEVELS = [
                     priority: 2,
                     event: {
                         type: 'autoMotion',
+                        lockInInsights: true,
                         activityType: 'cardio',
                         intensity: 'Høj',
                         durationMinutes: 15,
@@ -1638,6 +1665,7 @@ const CAMPAIGN_LEVELS = [
                     priority: 2,
                     event: {
                         type: 'autoMotion',
+                        lockInInsights: true,
                         activityType: 'styrke',
                         intensity: 'Medium',
                         durationMinutes: 20,

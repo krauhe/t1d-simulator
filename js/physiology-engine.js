@@ -537,6 +537,7 @@ class PhysiologyEngine {
         this.iob = 0;                          // physiological rapid-IOB [units]
         this.displayIOB = 0;                   // UI-IOB scaled to injected dose
         this.lastInsulinTime = -Infinity;      // last insulin injection [sim-min]
+        this.lastBasalInjectionTime = -Infinity; // bevares efter udløbet basaldepot (til basalLow-tip)
         this.basalIOBbaseline = undefined;     // set after Hovorka steady state
         this.basalInsulinRate = undefined;     // updated in update() [mU/min]
         this.bioavScale = undefined;           // displayIOB scaling for UI/IAN band
@@ -680,6 +681,11 @@ class PhysiologyEngine {
         this.exerciseHepaticDrive = 0.0;
         this.chronicStressLevel = 0.0;
         this._pendingChronicStress = 0.0;
+        // Spejl-telemetri for søvntabs-andelen af kronisk stress (samme fysik,
+        // τ = 30 min og t½ = 12 t). Ændrer ikke simuleringen, men gør søvn synlig
+        // separat i getPhysiologySnapshot().
+        this._sleepChronicStressLevel = 0.0;
+        this._pendingSleepChronicStress = 0.0;
         this.hypoArea = 0.0;
         this.counterRegFactor = 1.0;
 
@@ -707,6 +713,7 @@ class PhysiologyEngine {
         this.sleepDebtAppliedForDay = -1;
         this._sleepStartedForDay = -1;     // guards the 22:00 night-start crossing (once/day)
         this._morningProcessedForDay = -1; // guards the 07:00 morning crossing (once/day)
+        this._hasStepped = false;          // skelner start kl. 07:00-07:59 fra krydsning fra kl. 06:59
 
         // --- Dawn state ---
         // Physiological circadian variation (morning cortisol peak). The engine
@@ -719,6 +726,8 @@ class PhysiologyEngine {
         // (see physiology-engine-LOG.md, S9.6) — gated on clinical equivalence,
         // not bit-identity.
         // _campaignDisableDawn is now an alias over modules.dawn (S9.10) — see getter below.
+        this._dawnBaseAmplitude = 0.15;
+        this._dawnSleepHoursForDay = 0;
         this.regenerateDawn();              // seed day-1 _dawnAmplitude/_dawnPeakMinutes + _dawnDay (2 gaussRand draws)
 
         // --- Derived physiology/debug values ---
@@ -851,8 +860,9 @@ class PhysiologyEngine {
         this.basalInjectionRequirement = this.effectiveBasalRequirement / this.sessionBioavBasal;
         this.basalDose = Math.max(1, Math.round(this.basalInjectionRequirement));
 
-        // 2. Establish basal depot (standalone only). Dose is calibrated so the trapezoid
-        //    profile's plateau rate matches the steady-state rate at current circadian ISF.
+        // 2. Establish basal depot (standalone only). Dimensionér den samlede
+        //    25-28 timers basaldosis mod neutral døgn-ISF (1,0), fordi depotet
+        //    leverer insulin hen over hele døgnet — ikke kun i oprettelsesminuttet.
         if (establishDepot) {
             const injectionTime = this.totalSimMinutes - preInjectAgeHours * 60;
             this.addBasalInsulin({ units: this.basalDose, injectionTime, silent: true });
@@ -860,8 +870,9 @@ class PhysiologyEngine {
             const ba = depot.bioavailability || 1.0;
             const rampUp = 2 * 60, tailOff = 6 * 60;  // same as trapezoid profile in _prepInsulinRates
             const effectiveArea = depot.totalDuration - rampUp / 2 - tailOff / 2;
-            depot.dose = this.hovorkaSteadyStateBasalRate * effectiveArea / (1000 * ba * this.circadianISF);
+            depot.dose = this.hovorkaSteadyStateBasalRate * effectiveArea / (1000 * ba);
             this.lastInsulinTime = injectionTime;
+            this.lastBasalInjectionTime = injectionTime;
         }
 
         // 3. Store basal steady-state IOB baseline (S1+S2+I×V_I at equilibrium) and sync BG.
@@ -1066,13 +1077,33 @@ class PhysiologyEngine {
         // 60-minute bout contain 60 physiological exercise minutes, while stopActivity()
         // still records the exact end time and only removes the future stimulus.
         if (autoStopAfterStep) this.stopActivity();
+        // Ved allerførste trin, hvis scenariet starter kl. 07:00-07:59, skal
+        // første tick ikke afspille morgenalarm/god-søvn uden en forudgående nat.
+        if (!this._hasStepped) {
+            this._hasStepped = true;
+            const startMinOfDay = stepStartMinutes % 1440;
+            if (Math.floor(startMinOfDay / 60) === 7 && this._morningProcessedForDay === -1) {
+                this._morningProcessedForDay = this.day;
+            }
+        }
         // Registrér kun det faktiske overlap mellem vågenperioden og 22:00-07:00.
-        // Dette sker før 07:00-krydsningen omsætter nattens akkumulerede tab til stress.
-        this._accrueAwakeSleepLoss(stepStartMinutes, this.totalSimMinutes);
-        this._recomputePostStepIOB();
-        this._updateWeightChange();
-        this._sampleCgm();
-        this._processSleepCrossings();
+        // Hvis et skridt krydser kl. 22:00 (1320), optjenes delen efter 22:00
+        // efter at _processSleepCrossings() har nulstillet nattens tæller.
+        const cross22Min = Math.floor(stepStartMinutes / 1440) * 1440 + 22 * 60;
+        if (stepStartMinutes < cross22Min && this.totalSimMinutes > cross22Min) {
+            this._accrueAwakeSleepLoss(stepStartMinutes, cross22Min);
+            this._recomputePostStepIOB();
+            this._updateWeightChange();
+            this._sampleCgm();
+            this._processSleepCrossings();
+            this._accrueAwakeSleepLoss(cross22Min, this.totalSimMinutes);
+        } else {
+            this._accrueAwakeSleepLoss(stepStartMinutes, this.totalSimMinutes);
+            this._recomputePostStepIOB();
+            this._updateWeightChange();
+            this._sampleCgm();
+            this._processSleepCrossings();
+        }
         this._emitClinicalEvents();
         this._assertFiniteCoreState();
     }
@@ -1258,6 +1289,8 @@ class PhysiologyEngine {
     // _accrueAwakeSleepLoss — optjen søvntab fra faktisk vågen tid. Historikken
     // er allerede sammenlagt, så overlap mellem motion og andre handlinger tælles én gang.
     _accrueAwakeSleepLoss(stepStartMin, stepEndMin) {
+        const sleepScale = this.moduleScale('sleepDisruption');
+        if (sleepScale <= 0) return;
         let awakeNightMinutes = 0;
         for (const interval of this.sleepAwakeIntervals) {
             const intervalEnd = interval.endMin == null ? stepEndMin : interval.endMin;
@@ -1267,7 +1300,7 @@ class PhysiologyEngine {
                 awakeNightMinutes += this._nightMinutesInInterval(overlapStart, overlapEnd);
             }
         }
-        this.lostSleepHoursTonight += awakeNightMinutes / 60;
+        this.lostSleepHoursTonight += (awakeNightMinutes / 60) * sleepScale;
     }
 
     // registerNightIntervention — record that the character acted during the night.
@@ -1331,6 +1364,10 @@ class PhysiologyEngine {
             const MAX_SLEEP_STRESS = 0.30;
             const stressBoost = Math.min(MAX_SLEEP_STRESS, this.lostSleepHoursTonight * 0.06);
             this._pendingChronicStress += stressBoost;
+            this._pendingSleepChronicStress = (this._pendingSleepChronicStress || 0) + stressBoost;
+            // Fasthold nattens samlede søvntab til resten af formiddagens dawn-bue (07:00-12:00),
+            // så dawn-amplituden ikke dykker brat, når lostSleepHoursTonight nulstilles kl. 07:00.
+            this._dawnSleepHoursForDay = this.lostSleepHoursTonight;
             this.emitEvent('sleep-debt', { hours: this.lostSleepHoursTonight });
             this.sleepDebtAppliedForDay = this.day;
             this.lostSleepHoursTonight = 0;
@@ -1431,6 +1468,10 @@ class PhysiologyEngine {
                         this.acuteStressLevel - exerciseStressRedRate * stepDt);
                     this.chronicStressLevel = Math.max(0,
                         this.chronicStressLevel - exerciseStressRedRate * 0.3 * stepDt);
+                    this._sleepChronicStressLevel = Math.min(
+                        this.chronicStressLevel,
+                        Math.max(0, (this._sleepChronicStressLevel || 0) - exerciseStressRedRate * 0.3 * stepDt)
+                    );
                 }
             } else {
                 // A disabled stress-response module freezes stress/HAAF evolution,
@@ -2014,7 +2055,7 @@ class PhysiologyEngine {
         this._muscleGlycogenConsumptionRate = consumption_gPerMin;
     }
 
-    // _substepKetones — FFA-driven, IOB-based ketone model (S7.5d). Called per
+    // _substepKetones — FFA-driven, plasma-insulin-based ketone model (S7.5d). Called per
     // substep AFTER hovorka.step() (requires fresh plasmaInsulin). Lipolysis (Hill,
     // insulin-suppressed) → FFA → CPT-1 gating → BHB production; clearance via
     // Michaelis-Menten oxidation + renal excretion. Reads only engine state +
@@ -2273,6 +2314,8 @@ class PhysiologyEngine {
         // Much slower decay — illness effects linger for most of the day.
         const kroniskHenfaldskonstant = Math.log(2) / (12 * 60);
         this.chronicStressLevel *= Math.exp(-kroniskHenfaldskonstant * simulatedMinutesPassed);
+        this._sleepChronicStressLevel = (this._sleepChronicStressLevel || 0) *
+            Math.exp(-kroniskHenfaldskonstant * simulatedMinutesPassed);
 
         // --- Gradual drain of pending chronic stress ---
         // Stress from sleep debt (and future discrete sources) is NOT added
@@ -2289,6 +2332,16 @@ class PhysiologyEngine {
             // Remainder below cutoff — transfer it all
             this.chronicStressLevel = Math.min(1.0, this.chronicStressLevel + this._pendingChronicStress);
             this._pendingChronicStress = 0;
+        }
+        // Samme dræn og t½ for søvn-andelen (ren read-only telemetri).
+        if ((this._pendingSleepChronicStress || 0) > 0.0005) {
+            const drainFraction = 1 - Math.exp(-simulatedMinutesPassed / 30);
+            const drainedSleep = this._pendingSleepChronicStress * drainFraction;
+            this._sleepChronicStressLevel = Math.min(this.chronicStressLevel, this._sleepChronicStressLevel + drainedSleep);
+            this._pendingSleepChronicStress -= drainedSleep;
+        } else if ((this._pendingSleepChronicStress || 0) > 0) {
+            this._sleepChronicStressLevel = Math.min(this.chronicStressLevel, this._sleepChronicStressLevel + this._pendingSleepChronicStress);
+            this._pendingSleepChronicStress = 0;
         }
 
         // --- Counter-regulation (glucagon/adrenaline response at low BG) ---
@@ -2569,15 +2622,23 @@ class PhysiologyEngine {
         // S9.12: lerp the random sample toward the fixed mean by the variability scalar.
         // At scale 1 the sample is used directly (sample·1 + mean·0 → bit-identical); at
         // scale 0 the gaussRand is skipped so the rng stream matches the old "off" path.
-        let amplitude = varScale > 0
+        let baseAmplitude = varScale > 0
             ? Math.max(0.05, Math.min(0.35, this.gaussRand(0.15, 0.03))) * varScale + 0.15 * (1 - varScale)
             : 0.15;
-        // Poor sleep amplifies dawn (+12% per lost hour of sleep)
-        amplitude *= 1 + this.lostSleepHoursTonight * 0.12;
         // Chronic stress from the previous day amplifies dawn (+30% at chronicStress=1.0)
-        amplitude *= 1 + this.chronicStressLevel * 0.30;
-        // Clamp to physiological range
-        this._dawnAmplitude = Math.min(0.35, amplitude);
+        baseAmplitude *= 1 + this.chronicStressLevel * 0.30;
+        // Gem døgnets grundamplitude (uden søvntab) så søvntab gennem hele natten
+        // (22:00-07:00) løbende kan forstærke dawn fra første minut dawn-kurven starter.
+        this._dawnBaseAmplitude = baseAmplitude;
+        if (this.sleepDebtAppliedForDay !== this.day) {
+            this._dawnSleepHoursForDay = 0;
+        }
+        const effectiveSleepHours = (this.sleepDebtAppliedForDay === this.day)
+            ? (this._dawnSleepHoursForDay || 0)
+            : (this.lostSleepHoursTonight || 0);
+        // Clamp to physiological range (+12% per lost hour of sleep)
+        this._dawnAmplitude = Math.min(0.35, baseAmplitude * (1 + effectiveSleepHours * 0.12));
+        this._dawnLastAppliedAmplitude = this._dawnAmplitude;
         // Peak time varies: mean 08:00, std 30 min → typically 07:00-09:00
         this._dawnPeakMinutes = varScale > 0
             ? Math.max(6.5 * 60, Math.min(9.5 * 60, this.gaussRand(8 * 60, 30))) * varScale + 8 * 60 * (1 - varScale)
@@ -2593,6 +2654,22 @@ class PhysiologyEngine {
         if (this.day !== this._dawnDay) {
             this.regenerateDawn();
         }
+        // Opdatér søvntabs-bidraget løbende gennem hele natten (22:00-07:00) og
+        // fasthold nattens samlede værdi efter kl. 07:00 (_dawnSleepHoursForDay),
+        // så opvågninger kl. 00:00-05:00 virker fra dawn-kurvens start uden spring kl. 07:00.
+        // Hvis en test eller ekstern kode har overskrevet _dawnAmplitude direkte,
+        // bruges den som ny grundamplitude i stedet for at blive overskrevet.
+        if (this._dawnLastAppliedAmplitude != null && this._dawnAmplitude !== this._dawnLastAppliedAmplitude) {
+            this._dawnBaseAmplitude = this._dawnAmplitude;
+        }
+        const effectiveSleepHours = (this.sleepDebtAppliedForDay === this.day)
+            ? (this._dawnSleepHoursForDay || 0)
+            : (this.lostSleepHoursTonight || 0);
+        const baseAmplitude = (this._dawnBaseAmplitude != null)
+            ? this._dawnBaseAmplitude
+            : this._dawnAmplitude;
+        this._dawnAmplitude = Math.min(0.35, baseAmplitude * (1 + effectiveSleepHours * 0.12));
+        this._dawnLastAppliedAmplitude = this._dawnAmplitude;
         const amplitude = this._dawnAmplitude * this.moduleScale('dawn'); // S9.12: scale HGP dawn cortisol
         const peakTime = this._dawnPeakMinutes;
         const t = this.timeInMinutes;
@@ -2759,9 +2836,11 @@ class PhysiologyEngine {
         // ffaResistanceFactor > 1.0 after a fatty meal → divided → lower ISF ("second wave")
         // glucotoxicResistanceFactor > 1.0 under sustained hyperglycaemia → divided → lower ISF
         // sensitivityIncreaseFactor > 1.0 after exercise → multiplied → higher ISF → insulin more effective
-        // Combined resistance cap: prevents unrealistic combination of simultaneous extremes.
-        // Individual max: stress 1.50, FFA 1.42, glucotox 1.40 → product up to ~3.0.
-        // Cap 2.5 ensures effective ISF never falls below ~40% of nominal.
+        // Samlet resistensloft (modelheuristik — ikke målt direkte i et klinisk T1D-clamp-studie,
+        // hvor alle fire belastninger optræder samtidigt): forhindrer urealistisk multiplikation mod nul.
+        // Individuelle lofter: stress 1,50, FFA 1,42, glukotoks 1,40 → produkt op til 2,98, loftet til 2,5
+        // (~40 % ISF midt på dagen). Da circadianISF (0,70 kl. 08:00) ganges uden for loftet, kan
+        // ekstrem kombineret morgen-ISF nå ned til 0,70 / 2,5 = 28 % af basis (3,57× samlet resistens).
         // modules.ffaResistance (S9.11): off -> FFA still accumulates but applies no
         // insulin resistance (factor forced neutral). FFA-driven gastric slowing still
         // belongs to the fatProtein module, not here.
@@ -2908,13 +2987,13 @@ class PhysiologyEngine {
         // When the sensor is offline/warming up/self-testing: no new CGM reading (trueBG
         // continues; fingerstick can still be used).
         if (this.cgmSensorStatus !== 'active') {
-            this.emitEvent('cgm-sample', { active: false, trueBG: this.trueBG });
+            this.emitEvent('cgm-sample', { active: false, time: this.totalSimMinutes, trueBG: this.trueBG });
             return { active: false };
         }
 
         const { previousCgmBG, interstitialBG, discontinuity } = this._computeCgmBG();
         this.emitEvent('cgm-sample', {
-            active: true, cgmBG: this.cgmBG, trueBG: this.trueBG,
+            active: true, time: this.totalSimMinutes, cgmBG: this.cgmBG, trueBG: this.trueBG,
             previousCgmBG, interstitialBG, discontinuity
         });
 
@@ -2992,6 +3071,10 @@ class PhysiologyEngine {
     // by category (insulin, food, stress, liver, ketones, exercise, brain,
     // sensitivity, BG, time). Used by the physiology dashboard and effect panel.
     getPhysiologySnapshot() {
+        // Beregn currentISF én gang, så _lastPeisFactor og PEIS-komponenterne altid er friske
+        const currentISF = this.currentISF;
+        const peisComponents = this._lastExerciseSensitivityComponents || { fast: 0, early: 0, late: 0 };
+
         return {
             // BG forces sorted by magnitude (for the effect panel)
             forces: this._computeBGForces(),
@@ -3001,6 +3084,7 @@ class PhysiologyEngine {
                 bolusIOB: this.iob,
                 basalRate: this.basalInsulinRate,
                 plasmaInsulin: this.hovorka.state[ENGINE_HOVORKA_STATE_IDX.I] * this.hovorka.V_I,   // I × V_I [mU]
+                plasmaInsulinConcentration: this.hovorka.state[ENGINE_HOVORKA_STATE_IDX.I],         // I [mU/L]
                 basalPlasmaBaseline: this.basalPlasmaInsulinBaseline || 0, // basal steady-state [mU]
                 x1: this.hovorka.state[ENGINE_HOVORKA_STATE_IDX.x1],   // insulin effect: transport
                 x2: this.hovorka.state[ENGINE_HOVORKA_STATE_IDX.x2],   // insulin effect: disposal
@@ -3024,6 +3108,7 @@ class PhysiologyEngine {
                 acute: this.acuteStressLevel,
                 exerciseHepaticDrive: this.exerciseHepaticDrive,
                 chronic: this.chronicStressLevel,
+                sleepChronic: this._sleepChronicStressLevel || 0,
                 circadian: this.circadianKortisolNiveau,
                 counterReg: this.counterRegFactor,
             },
@@ -3041,11 +3126,15 @@ class PhysiologyEngine {
                 ffaLipolysis: this.ffaLipolysis,
             },
 
-            // Exercise and heart rate
+            // Motion og puls (aktiv GLUT4-kontraktion E1 + 3-komponent PEIS + muskelglykogen)
             exercise: {
                 heartRate: this.smoothHeartRate,
-                e1: this.hovorka.state[ENGINE_HOVORKA_STATE_IDX.E1],   // short-term exercise effect
-                e2: this.hovorka.state[ENGINE_HOVORKA_STATE_IDX.E2],   // long-term exercise effect
+                e1: this.hovorka.state[ENGINE_HOVORKA_STATE_IDX.E1],
+                peisFast: peisComponents.fast,
+                peisEarly: peisComponents.early,
+                peisLate: peisComponents.late,
+                peisTotal: this._lastPeisFactor || 1,
+                muscleGlycogenReserve: this.muscleGlycogenReserve,
             },
 
             // Brain energy
@@ -3056,14 +3145,15 @@ class PhysiologyEngine {
 
             // Insulin sensitivity and modifiers
             sensitivity: {
-                currentISF: this.currentISF,
+                currentISF: currentISF,
                 baseISF: this.ISF,
                 circadianISF: this.circadianISF,
                 ffaResistanceFactor: this.ffaResistanceFactor,
                 glucotoxicResistanceFactor: this.glucotoxicResistanceFactor,
                 glucotoxicLoad: this.glucotoxicLoad,
                 insulinResistanceFactor: this.insulinResistanceFactor,
-                exerciseFactor: this.hovorka._lastExerciseFactor || 1,
+                sleepResistanceFactor: 1.0 + (this._sleepChronicStressLevel || 0) * 0.5,
+                exerciseFactor: this._lastPeisFactor || 1,
             },
 
             // Blood glucose
@@ -3102,11 +3192,12 @@ class PhysiologyEngine {
         // 1.0 (base) + stress + dawn + protein. Cause = largest non-base component.
         const actualEGP = flux.egp;
         if (actualEGP > 0) {
-            const acuteStress = this.acuteStressLevel;
+            const stressScale = this.moduleScale('stressResponse');
+            const acuteStress = this.acuteStressLevel * stressScale;
             const exerciseDrive = this.exerciseHepaticDrive;
-            const chronicStress = this.chronicStressLevel;
-            const dawn = this.circadianKortisolNiveau;
-            const protein = this.proteinGlucagonLevel;
+            const chronicStress = this.chronicStressLevel * stressScale;
+            const dawn = this.circadianKortisolNiveau * this.moduleScale('dawn');
+            const protein = this.proteinGlucagonLevel * this.moduleScale('fatProtein');
 
             // Find the dominant extra cause (the one with the largest contribution to stressMultiplier)
             const causes = [
@@ -3124,7 +3215,7 @@ class PhysiologyEngine {
                 if (dominant.key === 'dawn')    cause = 'dawn';
                 if (dominant.key === 'exercise') cause = 'stress';
                 if (dominant.key === 'acute')   cause = 'stress';
-                if (dominant.key === 'chronic') cause = 'sleep';
+                if (dominant.key === 'chronic') cause = (this.sleepDebtAppliedForDay === this.day) ? 'sleep' : 'stress';
                 if (dominant.key === 'protein') cause = 'protein';
             }
 
@@ -3133,13 +3224,13 @@ class PhysiologyEngine {
 
         // FFA resistance — fat reduces insulin effectiveness → BG rises (modifier).
         if (this.moduleScale('ffaResistance') > 0 && this.ffaResistanceFactor > 1.01) {
-            const ffaFlux = (this.ffaResistanceFactor - 1.0) * this.hovorka.EGP_0 * 0.3;
+            const ffaFlux = (this.ffaResistanceFactor - 1.0) * this.moduleScale('ffaResistance') * this.hovorka.EGP_0 * 0.3;
             forces.push({ name: 'ffaResistance', direction: 'up', magnitude: ffaFlux, kind: 'modifier' });
         }
 
         // Glucotoxicity — sustained high BG → insulin acts less effectively (modifier).
-        if (this.glucotoxicResistanceFactor > 1.01) {
-            const gtoxFlux = (this.glucotoxicResistanceFactor - 1.0) * this.hovorka.EGP_0 * 0.5;
+        if (this.moduleScale('glucotoxicity') > 0 && this.glucotoxicResistanceFactor > 1.01) {
+            const gtoxFlux = (this.glucotoxicResistanceFactor - 1.0) * this.moduleScale('glucotoxicity') * this.hovorka.EGP_0 * 0.5;
             forces.push({ name: 'glucotoxicity', direction: 'up', magnitude: gtoxFlux, kind: 'modifier' });
         }
 
@@ -3267,6 +3358,8 @@ class PhysiologyEngine {
         const protein = this.modules.fatProtein ? (spec.protein || 0) : 0;
         const fat = this.modules.fatProtein ? (spec.fat || 0) : 0;
         const foodWeight = (this.modules.fatProtein && spec.weight > 0) ? spec.weight : (carbs + protein + fat);
+        // Nul-indtag giver ingen fysiologisk effekt og må ikke vække karakteren eller bruge RNG.
+        if (carbs <= 0 && protein <= 0 && fat <= 0 && foodWeight <= 0) return false;
         // eatTime: the facade sends the resolved eating time (estimateEatTimeMin); otherwise
         // weight heuristic as standalone fallback. Clamp >= 0.1 as before.
         let eatTime = (spec.eatTimeMin != null && spec.eatTimeMin > 0)
@@ -3323,6 +3416,8 @@ class PhysiologyEngine {
     addRapidInsulin(spec = {}, onAccept) {
         requireNumber(spec.units, 'rapidInsulin.units', { min: 0, max: 100 }); // validate before any side effect/RNG (S9.9)
         const units = spec.units;
+        // Nul-dosis skal ikke vække karakteren om natten, bruge RNG eller nulstille acidose-advarsel.
+        if (units <= 0) return false;
         if (onAccept) onAccept();
         this.registerNightIntervention(); // night-time bolus costs sleep (S9.8)
         this.emitEvent('fast-insulin-added', { dose: units });
@@ -3354,6 +3449,8 @@ class PhysiologyEngine {
         requireNumber(spec.units, 'basalInsulin.units', { min: 0, max: 200 }); // validate before any side effect/RNG (S9.9)
         if (spec.injectionTime != null) requireNumber(spec.injectionTime, 'basalInsulin.injectionTime'); // sim-min; may be negative (pre-injection)
         const units = spec.units;
+        // Nul-dosis skal ikke vække karakteren om natten, bruge RNG eller nulstille acidose-advarsel.
+        if (units <= 0) return false;
         const injectionTime = (spec.injectionTime != null) ? spec.injectionTime : this.totalSimMinutes;
         const silent = spec.silent === true;
         if (!silent) this.registerNightIntervention(); // night-time basal costs sleep; silent pre-injection does not (S9.8)
@@ -3372,6 +3469,7 @@ class PhysiologyEngine {
             bioavailability
         });
         this.lastInsulinTime = injectionTime;
+        this.lastBasalInjectionTime = Math.max(this.lastBasalInjectionTime, injectionTime);
         this.acidosisWarningGiven = false; // insulin administered → reset DKA warning
         return true;
     }
@@ -3448,7 +3546,7 @@ class PhysiologyEngine {
         if (onAccept) onAccept();
 
         const isPhysicalActivity = spec.type !== 'afslapning';
-        if (isPhysicalActivity) {
+        if (isPhysicalActivity && this.moduleScale('sleepDisruption') > 0) {
             // Fysisk aktivitet holder karakteren vågen, indtil passet stopper.
             // Den åbne periode afsluttes i stopActivity() med 30 min restitution.
             this.sleepAwakeOpen = true;
@@ -3461,7 +3559,7 @@ class PhysiologyEngine {
                 this.lastNightAwakeningTime = this.totalSimMinutes;
                 this.emitEvent('sleep-pop');
             }
-        } else {
+        } else if (!isPhysicalActivity) {
             // Afslapning/yoga er ikke et fysisk pas i søvnkontrakten. Hvis den
             // startes om natten, behandles den som en almindelig kort handling.
             this.registerNightIntervention();
@@ -3633,6 +3731,7 @@ class PhysiologyEngine {
         this.hovorka.state[ENGINE_HOVORKA_STATE_IDX.C] = mmolL;          // C: CGM sensor
         this.trueBG = mmolL;
         this.cgmBG = mmolL;
+        this.cgmLowAlarmArmed = mmolL >= 4.0;
 
         return this;
     }
@@ -3802,6 +3901,23 @@ class PhysiologyEngine {
             // Ved motion bruger leveren det foregående trins værdi, før
             // motoren beregner den næste i _runSubstepLoop().
             stressMultiplier: this.hovorka.stressMultiplier,
+            // Bevar steady-state-reference, aktive modifikatorer og seneste
+            // flux-telemetri så getPhysiologySnapshot() stemmer straks efter import.
+            steadyStateBasalRate: this.hovorka.steadyStateBasalRate,
+            steadyStateTargetBG: this.hovorka.steadyStateTargetBG,
+            steadyStateResidualBG: this.hovorka.steadyStateResidualBG,
+            _amplitudeMod: this.hovorka._amplitudeMod,
+            _peisMuscleFactor: this.hovorka._peisMuscleFactor,
+            basalInsRate: this.hovorka.basalInsRate,
+            rapidU_I: this.hovorka.rapidU_I,
+            exerciseInput: this.hovorka.exerciseInput,
+            _lastEGP: this.hovorka._lastEGP,
+            _lastF01c: this.hovorka._lastF01c,
+            _lastFR: this.hovorka._lastFR,
+            _lastTransport: this.hovorka._lastTransport,
+            _lastReturn: this.hovorka._lastReturn,
+            _lastDisposal: this.hovorka._lastDisposal,
+            _lastContraction: this.hovorka._lastContraction,
         };
 
         return {
@@ -3868,6 +3984,17 @@ class PhysiologyEngine {
         this.hovorka.syncCarbohydrateViews();
         this.hovorka.heartRate = snapshot.hovorka.heartRate;
         this.hovorka.stressMultiplier = snapshot.hovorka.stressMultiplier;
+        const optionalHovorkaFields = [
+            'steadyStateBasalRate', 'steadyStateTargetBG', 'steadyStateResidualBG',
+            '_amplitudeMod', '_peisMuscleFactor', 'basalInsRate', 'rapidU_I', 'exerciseInput',
+            '_lastEGP', '_lastF01c', '_lastFR', '_lastTransport', '_lastReturn',
+            '_lastDisposal', '_lastContraction'
+        ];
+        for (const field of optionalHovorkaFields) {
+            if (snapshot.hovorka[field] !== undefined) {
+                this.hovorka[field] = snapshot.hovorka[field];
+            }
+        }
 
         this._seed = snapshot.seed >>> 0;
         this.rng._setState(snapshot.rngState);

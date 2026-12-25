@@ -1331,17 +1331,30 @@ Because ISF is divided by this multiplier, its maximum reduction is
 of 1.40 represents a 28.6% reduction. At 24 h and constant BG 20 mmol/L, the
 current glucotoxicity equations give approximately 18.1%, not 26%.
 
-The `ffaResistanceFactor` is integrated into the dynamic ISF calculation, where
-it divides the effective ISF:
+The `ffaResistanceFactor` is integrated into the dynamic ISF calculation together
+with chronic stress resistance (`insulinResistanceFactor`) and sustained-hyperglycaemia
+resistance (`glucotoxicResistanceFactor`), capped at `combinedResistance <= 2.5`:
 
 ```
+combinedResistance = min(2.5, stressResist × ffaResist × glucotoxResist)
 currentISF = (baseISF × circadianISF × vasodilatation × postExerciseBoost)
-           / (insulinResistanceFactor × ffaResistanceFactor)
+           / combinedResistance
 ```
 
-Since the ISF modifier feeds back into the Hovorka ODE's kb1/kb2/kb3 scaling
-each tick, the FFA resistance genuinely reduces insulin's effect on all three
-action channels (transport, disposal, and liver suppression).
+- **Extreme-case floor (pragmatic model heuristic):** Individual resistance ceilings
+  are `1.50` (stress/illness/sleep), `1.42` (dietary FFA) and `1.40` (glucotoxicity;
+  unbounded product `2.98`). Capping `combinedResistance` at `2.5` yields a midday
+  minimum of `40%` of `baseISF`. Because morning `circadianISF` (`0.70` at 08:00)
+  multiplies *outside* the cap, the extreme triple-stack morning minimum is
+  `0.70 / 2.5 = 28%` of `baseISF` (`3.57×` total resistance; pure stress alone at
+  08:00 stays at `47%`). No human T1D clamp study has stacked all four stressors
+  simultaneously; the `2.5` cap and external `circadianISF` combination are an
+  explicit model heuristic intended to prevent unbounded resistance while staying
+  broadly within severe sick-day/hyperglycaemia insulin-need ranges (`~2–3.5×`).
+
+Since the resulting ISF modifier feeds back into the Hovorka Hill insulin-action
+targets via `setInsulinModifiers()` each tick, combined resistance reduces insulin's
+effect on all three action channels (transport, disposal, and liver suppression).
 
 **Important:** This dietary FFA pool (`ffaBlood`) is *separate* from the
 lipolysis-FFA pool (`ffaLipolysis`) used in the ketone model (see
@@ -2390,24 +2403,28 @@ given glucose response can be inferred from this ratio alone.
 
 ### What amplifies the dawn effect?
 
-The HGP amplitude is affected by two factors calculated at the day change (midnight):
+The daily baseline HGP amplitude and peak time are drawn at midnight (`regenerateDawn()`),
+and two modifiers amplify the resulting dawn curve:
 
-1. **Sleep loss recorded by midnight.** Each lost hour increases the base
-   amplitude by 12% in relative terms. The 22:00 start of the sleep window
-   leaves at most two hours before this calculation. With no chronic stress
-   and a base amplitude of 0.15, the corresponding upper bound is 0.186.
-   The coefficient is a model assumption. Leproult et al. (1997) reported
-   elevated evening cortisol in healthy men after sleep loss. Their result
-   cannot quantify a morning hepatic response in T1D.
+1. **Continuous nighttime sleep loss (`22:00–07:00`).** Each lost hour of sleep
+   increases the dawn amplitude by 12% in relative terms, updated continuously
+   from live `lostSleepHoursTonight` before 07:00 and locked to that night's
+   accrued total (`_dawnSleepHoursForDay`) at 07:00 when `applySleepDebt()` resets
+   the nocturnal counter. Consequently, wake-ups after midnight (e.g. 01:00–04:00)
+   act on the dawn rise from its very onset (~02:30–05:30) with no discontinuity
+   at 07:00. The +12%/h coefficient is a model heuristic; Leproult et al. (1997)
+   reported elevated evening cortisol in healthy men after sleep restriction,
+   which does not directly quantify a morning hepatic response in T1D.
 
-2. **Chronic stress from the previous day:** +30% amplitude at chronicStress = 1.0.
-   Chronic stress (t½ = 12 hours) has partially decayed by the next morning,
-   but there is still enough to noticeably amplify the dawn effect — especially
-   after sick days or several nights of poor sleep in a row.
+2. **Chronic stress from the previous day:** +30% amplitude at `chronicStress = 1.0`,
+   sampled into `_dawnBaseAmplitude` at the midnight rollover. Chronic stress
+   (`t½ = 12 hours`) decays overnight, leaving a residual amplification after sick
+   days or consecutive nights of poor sleep.
 
-The combined formula at day change:
+The combined continuous formula:
 ```
-hgpDawnAmplitude = min(0.35, baseAmplitude × (1 + lostSleepAtMidnight × 0.12) × (1 + chronicStress × 0.30))
+dawnBaseAmplitude = rawMidnightDraw × (1 + chronicStressAtMidnight × 0.30)
+hgpDawnAmplitude  = min(0.35, dawnBaseAmplitude × (1 + currentNightLostSleepHours × 0.12))
 ```
 
 *Code: `regenerateDawn()`, `circadianKortisolNiveau` and `circadianISF` in

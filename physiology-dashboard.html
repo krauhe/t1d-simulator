@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>T1D Simulator — Fysiologi-dashboard</title>
+    <title>T1D Simulator — Physiology</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
         /* =============================================================
@@ -211,7 +211,7 @@
             <div class="graph-label">
                 <span class="fold-chevron">&#9662;</span>
                 <span data-key="bg">Blood glucose (mmol/L)</span>
-                <span class="legend-item" data-series="0" data-section="#3-glucose--the-bodys-fuel" title="True blood glucose — the actual physiological value."><span class="legend-dot" style="background:#ef4444"></span>True BG</span>
+                <span class="legend-item" data-series="0" data-section="#3-glucose--the-bodys-fuel" title="True blood glucose — the actual physiological value."><span class="legend-dot" style="background:#ef4444"></span><span data-key="trueBg">True BG</span></span>
                 <span class="legend-item" data-series="1" data-section="#12-cgm-simulation--the-sensors-limitations" title="CGM reading — delayed ~10 min, with sensor noise and drift."><span class="legend-dot" style="background:#3b82f6"></span>CGM</span>
             </div>
             <canvas id="graph-bg"></canvas>
@@ -276,8 +276,9 @@
                 <span data-key="stress">Stress hormones</span>
                 <span class="legend-item" data-series="0" data-section="#two-layer-stress-system" title="Acute stress (adrenaline/glucagon). t½ ~60 min. Drives rapid hepatic glucose release."><span class="legend-dot" style="background:#ef4444"></span><span data-key="acute">Acute</span></span>
                 <span class="legend-item" data-series="1" data-section="#two-layer-stress-system" title="Chronic stress (cortisol). t½ ~12h. Causes insulin resistance."><span class="legend-dot" style="background:#f97316"></span><span data-key="chronic">Chronic</span></span>
-                <span class="legend-item" data-series="2" data-section="#8-the-dawn-phenomenon-and-circadian-insulin-sensitivity" title="Circadian cortisol rhythm. Peaks 04-08 (dawn phenomenon)."><span class="legend-dot" style="background:#a855f7"></span>Circadian</span>
+                <span class="legend-item" data-series="2" data-section="#8-the-dawn-phenomenon-and-circadian-insulin-sensitivity" title="Circadian cortisol rhythm. Peaks 04-08 (dawn phenomenon)."><span class="legend-dot" style="background:#a855f7"></span><span data-key="circadianCortisol">Circadian</span></span>
                 <span class="legend-item" data-series="3" data-section="#counterregulation-in-t1d--why-is-it-so-weak" title="Counter-regulatory factor (0-1). Low = blunted hypo defense (HAAF)."><span class="legend-dot" style="background:#22c55e"></span><span data-key="counterreg">Counter-reg</span></span>
+                <span class="legend-item" data-series="4" data-section="#exercise-hepatic-drive" title="Exercise hepatic drive (catecholamine/glucagon EGP rise during intense exercise)."><span class="legend-dot" style="background:#38bdf8"></span><span data-key="exHepatic">Ex. hepatic</span></span>
             </div>
             <canvas id="graph-stress"></canvas>
         </div>
@@ -311,7 +312,9 @@
                 <span class="fold-chevron">&#9662;</span>
                 <span data-key="heartrate">Heart rate & exercise</span>
                 <span class="legend-item" data-series="0" data-section="#the-exercise-model-e1-and-e2" title="E1: GLUT4-mediated glucose uptake. Active during exercise."><span class="legend-dot" style="background:#22c55e"></span>E1 (GLUT4)</span>
-                <span class="legend-item" data-series="1" data-section="#post-exercise-insulin-sensitivity" title="E2: Post-exercise insulin sensitivity. Persists hours after exercise."><span class="legend-dot" style="background:#3b82f6"></span>E2 (post-ex)</span>
+                <span class="legend-item" data-series="1" data-section="#post-exercise-insulin-sensitivity" title="PEIS fast: acute exercise-insulin synergy (t½ = 15 min)."><span class="legend-dot" style="background:#38bdf8"></span><span data-key="peisFast">PEIS fast</span></span>
+                <span class="legend-item" data-series="2" data-section="#post-exercise-insulin-sensitivity" title="PEIS early: glycogen-coupled insulin sensitivity (t½ = 4 h)."><span class="legend-dot" style="background:#3b82f6"></span><span data-key="peisEarly">PEIS early</span></span>
+                <span class="legend-item" data-series="3" data-section="#post-exercise-insulin-sensitivity" title="PEIS late: prolonged AS160 insulin sensitivity (t½ = 18 h)."><span class="legend-dot" style="background:#a855f7"></span><span data-key="peisLate">PEIS late</span></span>
                 <span style="flex:1"></span>
                 <span class="legend-item" data-series="r0" data-section="#heart-rate-model" title="Simulated heart rate. Affects subcutaneous insulin absorption speed." style="color:#ef4444cc"><span class="legend-dot" style="background:#ef4444"></span><span data-key="hr">HR (bpm) &rarr;</span></span>
             </div>
@@ -342,17 +345,21 @@
         noConnection: 'Ingen forbindelse til simulatoren',
         connected: 'Forbundet',
         bg: 'Blodsukker (mmol/L)',
+        bgMg: 'Blodsukker (mg/dL)',
+        trueBg: 'Sandt BG',
         iob: 'Insulin on board',
-        bolusIOB: 'Bolus IOB (U)',
+        bolusIOB: 'Bolus IOB (E)',
         rapidIAN: 'Rapid IAN',
         basalIAN: 'Basal IAN',
         insulinRates: 'Insulinrater & plasma',
-        basalRate: 'Basal (U/t)',
+        basalRate: 'Basal (E/t)',
         plasmaI: 'Plasma (mU/L)',
         insulin: 'Insulin',
         food: 'Mad-absorption', carbs: 'Kulhydrater',
         stress: 'Stresshormoner', acute: 'Akut', chronic: 'Kronisk',
+        circadianCortisol: 'Cirkadisk',
         counterreg: 'Kontra-reg',
+        exHepatic: 'Motion-lever',
         liver: 'Lever & glykogen', glycogen: 'Glykogen (g)',
         ketones: 'Ketoner', acidosis: 'Acidose', ffalipolysis: 'FFA lipolyse',
         sensitivity: 'Insulinfølsomhed',
@@ -361,6 +368,7 @@
         ffaResist: 'FFA', glucotoxResist: 'Glukotoks', stressResist: 'Stress',
         exerciseFactor: 'Motion',
         heartrate: 'Puls & motion', hr: 'Puls (bpm)',
+        peisFast: 'PEIS hurtig', peisEarly: 'PEIS tidlig', peisLate: 'PEIS sen',
     };
     const enTexts = {
         title: 'T1D Simulator — Physiology',
@@ -368,6 +376,8 @@
         noConnection: 'No connection to simulator',
         connected: 'Connected',
         bg: 'Blood glucose (mmol/L)',
+        bgMg: 'Blood glucose (mg/dL)',
+        trueBg: 'True BG',
         iob: 'Insulin on board',
         bolusIOB: 'Bolus IOB (U)',
         rapidIAN: 'Rapid IAN',
@@ -378,7 +388,9 @@
         insulin: 'Insulin',
         food: 'Food absorption', carbs: 'Carbs',
         stress: 'Stress hormones', acute: 'Acute', chronic: 'Chronic',
+        circadianCortisol: 'Circadian',
         counterreg: 'Counter-reg',
+        exHepatic: 'Ex. hepatic',
         liver: 'Liver & glycogen', glycogen: 'Glycogen (g)',
         ketones: 'Ketones', acidosis: 'Acidosis', ffalipolysis: 'FFA lipolysis',
         sensitivity: 'Insulin sensitivity',
@@ -387,20 +399,38 @@
         ffaResist: 'FFA', glucotoxResist: 'Glucotox', stressResist: 'Stress',
         exerciseFactor: 'Exercise',
         heartrate: 'Heart rate & exercise', hr: 'HR (bpm)',
+        peisFast: 'PEIS fast', peisEarly: 'PEIS early', peisLate: 'PEIS late',
     };
 
+    const BG_MG_FACTOR = 18.0182;
     let lang = 'en';
+    let bgUnit = 'mmol';
     let txt = enTexts;
+
+    // Opdatér BG-overskriften så enheden altid følger både sprog og valgt BG-enhed.
+    function updateBgUnitLabel() {
+        const bgEl = document.querySelector('[data-key="bg"]');
+        if (bgEl) bgEl.textContent = bgUnit === 'mg' ? txt.bgMg : txt.bg;
+    }
+
+    function applyBgUnit(newUnit) {
+        const normalized = newUnit === 'mg' ? 'mg' : 'mmol';
+        if (normalized === bgUnit) return;
+        bgUnit = normalized;
+        updateBgUnitLabel();
+    }
 
     function applyLanguage(newLang) {
         if (newLang === lang) return;
         lang = newLang;
         txt = lang === 'da' ? daTexts : enTexts;
+        document.title = txt.title;
         document.getElementById('dashTitle').textContent = txt.title;
         document.querySelectorAll('[data-key]').forEach(el => {
             const key = el.getAttribute('data-key');
             if (txt[key]) el.textContent = txt[key];
         });
+        updateBgUnitLabel();
     }
 
     // --- Tidsskala: styrer hvor mange minutters data der vises ---
@@ -497,6 +527,7 @@
         if (!snap || !snap.time) return;
 
         if (event.data.lang) applyLanguage(event.data.lang);
+        if (event.data.bgUnit) applyBgUnit(event.data.bgUnit);
 
         lastMessageTime = performance.now();
         connected = true;
@@ -567,11 +598,12 @@
         const visData = getVisibleData();
         if (visData.length < 2) return;
 
-        // 1. BG — fast y-akse 0-20, grøn zone 4-10
+        // 1. BG — fast y-akse 0-20 mmol/L (eller 0-360 mg/dL), grøn zone 4-10 mmol/L (72-180 mg/dL)
+        const bgScale = bgUnit === 'mg' ? BG_MG_FACTOR : 1;
         drawGraph('bg', visData, [
-            { key: d => d.bg.trueBG, color: '#ef4444', width: 1.5 },
-            { key: d => d.bg.cgmBG, color: '#3b82f6', width: 1, dash: [3,3] },
-        ], { yMin: 0, yMax: 20, fixed: true });
+            { key: d => d.bg.trueBG * bgScale, color: '#ef4444', width: 1.5 },
+            { key: d => d.bg.cgmBG * bgScale, color: '#3b82f6', width: 1, dash: [3,3] },
+        ], { yMin: 0, yMax: bgUnit === 'mg' ? 360 : 20, fixed: true });
 
         // 2. IOB (venstre) + IAN plasma insulin (højre)
         // Rapid IAN = total plasma minus basal baseline. Basal IAN = baseline.
@@ -588,7 +620,7 @@
         drawGraph('insulin-rates', visData, [
             { key: d => d.insulin.basalRate * 60 / 1000, color: '#2563eb', width: 1.5 },
         ], { yMin: 0, fixed: false,
-             rightSeries: [{ key: d => d.insulin.plasmaInsulin / 1000, color: '#8b5cf6', width: 1.5 }],
+             rightSeries: [{ key: d => d.insulin.plasmaInsulinConcentration != null ? d.insulin.plasmaInsulinConcentration : (d.insulin.plasmaInsulin / 1000), color: '#8b5cf6', width: 1.5 }],
              rightYMin: 0 });
 
         // 4. Insulinfølsomhed — effective ISF + alle modifikatorer
@@ -613,13 +645,14 @@
             { key: d => d.food.ffaBlood, color: '#eab308', width: 1 },
         ], { yMin: 0, fixed: false });
 
-        // 6. Stresshormoner — fast y-akse 0-0.5
+        // 6. Stresshormoner — inkl. exerciseHepaticDrive og skalerbar y-akse (0-1.3)
         drawGraph('stress', visData, [
             { key: d => d.stress.acute, color: '#ef4444', width: 1.5 },
-            { key: d => d.stress.chronic, color: '#f97316', width: 1 },
+            { key: d => d.stress.chronic, color: '#f97316', width: 1.5 },
             { key: d => d.stress.circadian, color: '#a855f7', width: 1.5 },
-            { key: d => d.stress.counterReg, color: '#22c55e', width: 1 },
-        ], { yMin: 0, yMax: 0.5, fixed: true });
+            { key: d => d.stress.counterReg, color: '#22c55e', width: 1.2 },
+            { key: d => d.stress.exerciseHepaticDrive || 0, color: '#38bdf8', width: 1.5 },
+        ], { yMin: 0, yMax: 1.3, fixed: false });
 
         // 7. Lever & glykogen — semi-fast y-akse (0-120g standard, auto-skalerer op)
         drawGraph('liver', visData, [
@@ -634,10 +667,12 @@
             { key: d => d.ketones.ffaLipolysis, color: '#f97316', width: 1 },
         ], { yMin: 0, yMax: 5, fixed: false });
 
-        // 9. Puls & motion — E1/E2 venstre (0-1.5), HR højre (40-180 bpm)
+        // 9. Puls & motion — aktiv E1 + 3-komponent PEIS venstre, HR højre (40-180 bpm)
         drawGraph('heartrate', visData, [
-            { key: d => d.exercise.e1, color: '#22c55e', width: 1 },
-            { key: d => d.exercise.e2, color: '#3b82f6', width: 1 },
+            { key: d => d.exercise.e1, color: '#22c55e', width: 1.2 },
+            { key: d => d.exercise.peisFast || 0, color: '#38bdf8', width: 1.2 },
+            { key: d => d.exercise.peisEarly || 0, color: '#3b82f6', width: 1.2 },
+            { key: d => d.exercise.peisLate || 0, color: '#a855f7', width: 1.2 },
         ], { yMin: 0, yMax: 1.5, fixed: false,
              rightSeries: [
                  { key: d => d.exercise.heartRate, color: '#ef4444', width: 1.5 }
@@ -722,15 +757,18 @@
         const tMin = tMax - viewWindowMinutes;
         const tRange = viewWindowMinutes;
 
-        // --- BG-graf: grøn zone (4-10 mmol/L) ---
+        // --- BG-graf: grøn zone (4-10 mmol/L eller 72-180 mg/dL) ---
         if (graphKey === 'bg') {
-            const y4  = pad.top + gh - ((4  - yMin) / yRange) * gh;
-            const y10 = pad.top + gh - ((10 - yMin) / yRange) * gh;
+            const bgScale = bgUnit === 'mg' ? BG_MG_FACTOR : 1;
+            const lowTarget = 4 * bgScale;
+            const highTarget = 10 * bgScale;
+            const y4  = pad.top + gh - ((lowTarget  - yMin) / yRange) * gh;
+            const y10 = pad.top + gh - ((highTarget - yMin) / yRange) * gh;
             ctx.fillStyle = 'rgba(34, 197, 94, 0.06)';
             ctx.fillRect(pad.left, y10, gw, y4 - y10);
             ctx.strokeStyle = 'rgba(34, 197, 94, 0.15)';
             ctx.lineWidth = 0.5;
-            [4, 10].forEach(bg => {
+            [lowTarget, highTarget].forEach(bg => {
                 const y = pad.top + gh - ((bg - yMin) / yRange) * gh;
                 ctx.beginPath();
                 ctx.moveTo(pad.left, y);

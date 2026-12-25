@@ -951,6 +951,8 @@ function updateActivityOverlay() {
 // =============================================================================
 function triggerGlucagonSOS() {
     if (!game || game.isGameOver) return;
+    if (typeof campaignEngine !== 'undefined' && campaignEngine && campaignEngine.levelActive
+        && !campaignEngine.isActionAllowed('kit')) return;
     const cooldownMinutes = 24 * 60;
     const timeSinceUsed = game.totalSimMinutes - game.glucagonUsedTime;
     if (timeSinceUsed >= cooldownMinutes) {
@@ -1134,9 +1136,36 @@ function toggleSideDrawer(drawerId) {
 }
 
 /**
+ * isDeveloperToolsEnabled — Styrer om udviklerværktøjer (Debug, Fysiologivindue
+ * og "Lås alle baner op") er tilgængelige i denne session.
+ *
+ * I den offentlige brugerflade er de skjult som standard (jf. docs/INTENDED-PURPOSE.md).
+ * De slås til med ?dev=1 (eller ?dev=true) og fra igen med ?dev=0 (eller ?dev=false),
+ * og huskes kun i sessionStorage for den aktuelle browserfane.
+ */
+function isDeveloperToolsEnabled() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const flag = params.get('dev');
+        if (flag === '1' || flag === 'true') {
+            sessionStorage.setItem('t1d_dev_tools', '1');
+            return true;
+        }
+        if (flag === '0' || flag === 'false') {
+            sessionStorage.removeItem('t1d_dev_tools');
+            return false;
+        }
+        return sessionStorage.getItem('t1d_dev_tools') === '1';
+    } catch (e) {
+        return false;
+    }
+}
+
+/**
  * toggleDebugSidebar — Backwards-compatible wrapper (used by the settings menu).
  */
 function toggleDebugSidebar() {
+    if (!isDeveloperToolsEnabled()) return;
     toggleSideDrawer('debug-sidebar');
 }
 
@@ -1595,7 +1624,6 @@ function initializeApp() {
 
     // --- Speed stepper (◀ 4x/min ▶) with integrated pause ---
     const speeds = [60, 240, 720, 1440];
-    const speedLabels = { 60: '1t/min', 240: '4t/min', 720: '12t/min', 1440: '24t/min' };
     const speedLabel = document.getElementById('speedLabel');
     const speedStateIcon = document.getElementById('speedStateIcon');
     const speedDownBtn = document.getElementById('speedDown');
@@ -1610,8 +1638,10 @@ function initializeApp() {
     function updateSpeedStepperUI() {
         const val = speedSelector.value;
         const idx = speeds.indexOf(parseInt(val));
-        // Label shows "Pause" when paused, otherwise speed (e.g. "4t/min")
-        speedLabel.textContent = isPaused ? 'Pause' : (speedLabels[val] || '4t/min');
+        // Label shows "Pause" when paused, otherwise speed translated via i18n
+        speedLabel.textContent = isPaused
+            ? t('m.speed.pause')
+            : (speeds.includes(parseInt(val, 10)) ? t(`m.speed.${val}`) : t('m.speed.240'));
         // Disable ▶ at the highest speed
         speedUpBtn.disabled = (idx >= speeds.length - 1);
         speedDownBtn.disabled = false;
@@ -1634,7 +1664,7 @@ function initializeApp() {
 
     // Change speed up/down — leftmost step pauses the simulation
     function changeSpeed(delta) {
-        if (!game || game.isGameOver) return;
+        if (!game || game.isGameOver || isStaticMode()) return;
         // Tracker for speed/idle tips: record that the player has used the speed buttons
         game.lastSpeedChangeTime = game.totalSimMinutes;
         game._speedEverChanged = true;
@@ -1680,50 +1710,49 @@ function initializeApp() {
     });
 
     // --- Insulin buttons: preset buttons + custom slider ---
+    // Fælles kampagnevagt så tastaturfokus/enter ikke kan omgå låste knapper eller maxBolusDose.
+    function canGiveFastInsulin(dose) {
+        if (!game) return false;
+        if (typeof campaignEngine !== 'undefined' && campaignEngine && campaignEngine.levelActive) {
+            if (!campaignEngine.isActionAllowed('fastInsulin')) return false;
+            const maxDose = campaignEngine.getMaxBolusDose ? campaignEngine.getMaxBolusDose() : Infinity;
+            if (dose > maxDose) return false;
+        }
+        return true;
+    }
+    function canGiveBasalInsulin() {
+        if (!game) return false;
+        if (typeof campaignEngine !== 'undefined' && campaignEngine && campaignEngine.levelActive) {
+            return campaignEngine.isActionAllowed('basalInsulin');
+        }
+        return true;
+    }
+    function giveRapidIfAllowed(dose) {
+        if (!canGiveFastInsulin(dose)) return;
+        game.addFastInsulin(dose);
+        flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'fast');
+    }
+    function giveBasalIfAllowed(dose) {
+        if (!canGiveBasalInsulin()) return;
+        game.addLongInsulin(dose);
+        flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'basal');
+    }
     // Rapid insulin presets (½, 1, 2, 4, 8 units)
-    document.getElementById('fastPreset05').addEventListener('click', () => {
-        if(game) { game.addFastInsulin(0.5); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'fast'); }
-    });
-    document.getElementById('fastPreset1').addEventListener('click', () => {
-        if(game) { game.addFastInsulin(1); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'fast'); }
-    });
-    document.getElementById('fastPreset2').addEventListener('click', () => {
-        if(game) { game.addFastInsulin(2); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'fast'); }
-    });
-    document.getElementById('fastPreset4').addEventListener('click', () => {
-        if(game) { game.addFastInsulin(4); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'fast'); }
-    });
-    document.getElementById('fastPreset8').addEventListener('click', () => {
-        if(game) { game.addFastInsulin(8); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'fast'); }
-    });
+    document.getElementById('fastPreset05').addEventListener('click', () => giveRapidIfAllowed(0.5));
+    document.getElementById('fastPreset1').addEventListener('click', () => giveRapidIfAllowed(1));
+    document.getElementById('fastPreset2').addEventListener('click', () => giveRapidIfAllowed(2));
+    document.getElementById('fastPreset4').addEventListener('click', () => giveRapidIfAllowed(4));
+    document.getElementById('fastPreset8').addEventListener('click', () => giveRapidIfAllowed(8));
     // Rapid insulin custom slider (N)
-    giveFastInsulinButton.addEventListener('click', () => {
-        if(game) { game.addFastInsulin(parseFloat(fastInsulinSlider.value)); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'fast'); }
-    });
-    // Basal insulin presets — a coarse, character-scaled dose ladder (A5b). The
-    // doses come from getBasalPresetDoses() (ui.js), the SAME source the displayed
-    // chip numbers and the keyboard shortcuts use, so the chip always gives exactly
-    // what it shows. They are derived from the coarse basal cap, not the precise
-    // steady-state need, so no chip equals a recommended dose.
-    document.getElementById('basalPreset1').addEventListener('click', () => {
-        if(game) { game.addLongInsulin(getBasalPresetDoses()[0]); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'basal'); }
-    });
-    document.getElementById('basalPreset2').addEventListener('click', () => {
-        if(game) { game.addLongInsulin(getBasalPresetDoses()[1]); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'basal'); }
-    });
-    document.getElementById('basalPreset3').addEventListener('click', () => {
-        if(game) { game.addLongInsulin(getBasalPresetDoses()[2]); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'basal'); }
-    });
-    document.getElementById('basalPreset4').addEventListener('click', () => {
-        if(game) { game.addLongInsulin(getBasalPresetDoses()[3]); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'basal'); }
-    });
-    document.getElementById('basalPreset5').addEventListener('click', () => {
-        if(game) { game.addLongInsulin(getBasalPresetDoses()[4]); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'basal'); }
-    });
+    giveFastInsulinButton.addEventListener('click', () => giveRapidIfAllowed(parseFloat(fastInsulinSlider.value)));
+    // Basal insulin presets — a coarse, character-scaled dose ladder (A5b).
+    document.getElementById('basalPreset1').addEventListener('click', () => giveBasalIfAllowed(getBasalPresetDoses()[0]));
+    document.getElementById('basalPreset2').addEventListener('click', () => giveBasalIfAllowed(getBasalPresetDoses()[1]));
+    document.getElementById('basalPreset3').addEventListener('click', () => giveBasalIfAllowed(getBasalPresetDoses()[2]));
+    document.getElementById('basalPreset4').addEventListener('click', () => giveBasalIfAllowed(getBasalPresetDoses()[3]));
+    document.getElementById('basalPreset5').addEventListener('click', () => giveBasalIfAllowed(getBasalPresetDoses()[4]));
     // Basal insulin custom slider (H)
-    giveLongInsulinButton.addEventListener('click', () => {
-        if(game) { game.addLongInsulin(parseInt(longInsulinSlider.value)); flyIconToGraph('\u{1F489}', 'dock-panel-insulin', 'basal'); }
-    });
+    giveLongInsulinButton.addEventListener('click', () => giveBasalIfAllowed(parseInt(longInsulinSlider.value)));
 
     // --- Activity controls ---
     // Selected activity type and duration (state for the activity panel)
@@ -1785,7 +1814,11 @@ function initializeApp() {
     // Duration chips = START buttons: click starts the activity immediately
     function startActivityWithDuration(duration) {
         if (!game || game.activeAktivitet) return;
-        const intensitet = motionIntensitySelect.value;
+        if (typeof campaignEngine !== 'undefined' && campaignEngine && campaignEngine.levelActive
+            && !campaignEngine.isActionAllowed('motion')) return;
+        const lockedIntensity = (typeof campaignEngine !== 'undefined' && campaignEngine && campaignEngine.levelActive
+            && campaignEngine.getLockedIntensity) ? campaignEngine.getLockedIntensity() : null;
+        const intensitet = lockedIntensity || motionIntensitySelect.value;
         const success = game.startAktivitet(selectedActivityType, intensitet, duration);
         if (success) {
             const typeDef = AKTIVITETSTYPER[selectedActivityType];
@@ -1830,14 +1863,21 @@ function initializeApp() {
     });
 
     // --- Diabetes kit: dextrose tablets, tests and glucagon ---
-    fingerprickButton.addEventListener('click', () => { if(game) { game.performFingerprick(); flyIconToGraph('assets/icons/app/blood-drop.png', 'dock-panel-kit'); } });
-    ketoneTestButton.addEventListener('click', () => { if(game) { game.performKetoneTest(); flyIconToGraph('assets/icons/app/ketone-reagent.png', 'dock-panel-kit'); } });
+    function canUseKit() {
+        if (!game) return false;
+        if (typeof campaignEngine !== 'undefined' && campaignEngine && campaignEngine.levelActive) {
+            return campaignEngine.isActionAllowed('kit');
+        }
+        return true;
+    }
+    fingerprickButton.addEventListener('click', () => { if (canUseKit()) { game.performFingerprick(); flyIconToGraph('assets/icons/app/blood-drop.png', 'dock-panel-kit'); } });
+    ketoneTestButton.addEventListener('click', () => { if (canUseKit()) { game.performKetoneTest(); flyIconToGraph('assets/icons/app/ketone-reagent.png', 'dock-panel-kit'); } });
 
     // Druesukker i kittet bruger samme glukoseprofil og portion som madmenuen.
     const kitDextroButton = document.getElementById('kitDextroButton');
     if (kitDextroButton) {
         kitDextroButton.addEventListener('click', () => {
-            if (!game || typeof FOODS === 'undefined') return;
+            if (!canUseKit() || typeof FOODS === 'undefined') return;
             const f = FOODS.druesukker;
             if (game.addFood(f.carbs, f.protein, f.fat, f.icon, f.weight, f.carbType, f.eatTimeMin)) {
                 flyIconToGraph(f.icon, 'dock-panel-kit');
@@ -1868,6 +1908,7 @@ function initializeApp() {
     const unlockAllRow = document.getElementById('debugUnlockAllLevelsToggle');
     if (unlockAllRow) {
         unlockAllRow.closest('.sd-row').addEventListener('click', () => {
+            if (!isDeveloperToolsEnabled()) return;
             appSettings.debugUnlockAllLevels = !appSettings.debugUnlockAllLevels;
             saveSettings(appSettings);
             unlockAllRow.classList.toggle('active', !!appSettings.debugUnlockAllLevels);
@@ -2092,9 +2133,11 @@ function initializeApp() {
             translateDOM();
             updateFoodChips();
             updateLangCards();
+            updateSpeedStepperUI();
             _lastEffectsData = [];  // Force BG forces to re-render in Danish
-            const iobUnit = document.getElementById('iobUnitLabel');
+            const iobUnit = document.getElementById('iobUnit');
             if (iobUnit) iobUnit.textContent = 'E';
+            if (game) drawGraph();
         });
     }
     if (langEN) {
@@ -2105,11 +2148,15 @@ function initializeApp() {
             translateDOM();
             updateFoodChips();
             updateLangCards();
+            updateSpeedStepperUI();
             _lastEffectsData = [];  // Force BG forces to re-render in English
-            const iobUnit = document.getElementById('iobUnitLabel');
+            const iobUnit = document.getElementById('iobUnit');
             if (iobUnit) iobUnit.textContent = 'U';
+            if (game) drawGraph();
         });
     }
+    const initIobUnit = document.getElementById('iobUnit');
+    if (initIobUnit) initIobUnit.textContent = appSettings.language === 'en' ? 'U' : 'E';
     updateLangCards();
 
     // BG unit selection: mmol/L or mg/dL via cards in settings dropdown
@@ -2201,6 +2248,7 @@ function initializeApp() {
     const dashboardRow = dashboardToggle ? dashboardToggle.closest('.sd-row') : null;
     if (dashboardRow) {
         dashboardRow.addEventListener('click', () => {
+            if (!isDeveloperToolsEnabled()) return;
             if (!physiologyWindow || physiologyWindow.closed) {
                 const openDashboard = () => {
                     openPhysiologyDashboard();
@@ -2284,6 +2332,7 @@ function initializeApp() {
     const debugRow = debugToggleBtn ? debugToggleBtn.closest('.sd-row') : null;
     if (debugRow) {
         debugRow.addEventListener('click', () => {
+            if (!isDeveloperToolsEnabled()) return;
             const debugSB = document.getElementById('debug-sidebar');
             const isEnabled = appSettings.debugEnabled;
             appSettings.debugEnabled = !isEnabled;
@@ -2482,9 +2531,17 @@ function initializeApp() {
             return;
         }
         if (key === 'escape') {
-            // Close popup overlay if one is open (profile, help, highscore, etc.)
-            const popup = document.querySelector('.popup-overlay');
-            if (popup) { popup.remove(); }
+            // Luk kun det øverste SYNLIGE overlay med sin egen oprydnings-callback,
+            // og tillad aldrig Escape på obligatoriske slut-/livstabsskærme.
+            const visiblePopups = Array.from(document.querySelectorAll('.popup-overlay'))
+                .filter(el => getComputedStyle(el).display !== 'none');
+            const topPopup = visiblePopups.length ? visiblePopups[visiblePopups.length - 1] : null;
+            if (topPopup) {
+                if (topPopup.dataset.escapeBlocked === 'true') return;
+                if (typeof topPopup._escapeClose === 'function') topPopup._escapeClose();
+                else topPopup.remove();
+                return;
+            }
             closeDockPanels();
             chordFirstKey = null;
             return;
@@ -2590,16 +2647,34 @@ function initializeApp() {
     }
 
     // --- Restore side drawer state from localStorage ---
+    // Udviklerværktøjer er skjult som standard i offentlig visning (jf. INTENDED-PURPOSE.md)
+    // og aktiveres kun i sessioner med ?dev=1. Vi overskriver ikke localStorage, så
+    // udviklerens gemte valg bevares, når ?dev=1 bruges næste gang.
+    const devToolsEnabled = isDeveloperToolsEnabled();
+    const devSection = document.getElementById('settingsDeveloperSection');
+    if (devSection) devSection.style.display = devToolsEnabled ? '' : 'none';
 
-    // Debug sidebar: hide entirely if debugEnabled is false (default).
-    // If enabled AND was open: reopen. Otherwise show the tab but keep the drawer closed.
     const debugSidebar = document.getElementById('debug-sidebar');
-    if (debugSidebar) {
-        if (!appSettings.debugEnabled) {
+    if (!devToolsEnabled) {
+        appSettings.debugEnabled = false;
+        appSettings.debugOpen = false;
+        appSettings.debugLog = false;
+        appSettings.debugUnlockAllLevels = false;
+        debugLogEnabled = false;
+        if (debugSidebar) {
+            debugSidebar.classList.remove('open');
             debugSidebar.classList.add('debug-hidden');
-        } else {
-            debugSidebar.classList.remove('debug-hidden');
-            if (appSettings.debugOpen) debugSidebar.classList.add('open');
+        }
+    } else {
+        // Debug sidebar: hide entirely if debugEnabled is false (default).
+        // If enabled AND was open: reopen. Otherwise show the tab but keep the drawer closed.
+        if (debugSidebar) {
+            if (!appSettings.debugEnabled) {
+                debugSidebar.classList.add('debug-hidden');
+            } else {
+                debugSidebar.classList.remove('debug-hidden');
+                if (appSettings.debugOpen) debugSidebar.classList.add('open');
+            }
         }
     }
     // (Stats drawer removed — only debug drawer is used now)
@@ -2607,11 +2682,11 @@ function initializeApp() {
     // True BG line
     if (debugTrueBgCheckbox) debugTrueBgCheckbox.checked = appSettings.debugTrueBG;
     const unlockAllToggleEl = document.getElementById('debugUnlockAllLevelsToggle');
-    if (unlockAllToggleEl) unlockAllToggleEl.classList.toggle('active', !!appSettings.debugUnlockAllLevels);
+    if (unlockAllToggleEl) unlockAllToggleEl.classList.toggle('active', devToolsEnabled && !!appSettings.debugUnlockAllLevels);
 
     // CSV logging
     const debugLogCheckboxEl = document.getElementById('debugLogCheckbox');
-    if (debugLogCheckboxEl && appSettings.debugLog) {
+    if (devToolsEnabled && debugLogCheckboxEl && appSettings.debugLog) {
         debugLogCheckboxEl.checked = true;
         debugLogEnabled = true;
         const ctrl = document.getElementById('debugLogControls');

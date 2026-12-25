@@ -538,7 +538,7 @@ function openPlayInInsights() {
     document.body.classList.add('insights-confirm-open');
     if (!isPaused) togglePause();
 
-    const { content, close } = createPopup({ contentClass: 'confirm-popup', maxWidth: '440px' });
+    const { overlay, content, close } = createPopup({ contentClass: 'confirm-popup', maxWidth: '440px' });
     content.innerHTML =
         `<h2>${t('insights.open.title')}</h2>` +
         `<p>${t(isBoxChallenge ? 'insights.open.body.box' : 'insights.open.body')}</p>` +
@@ -546,11 +546,13 @@ function openPlayInInsights() {
             `<button id="insightsOpenConfirm" class="popup-btn-primary">${t('insights.open.confirm')}</button>` +
             `<button id="insightsOpenCancel" class="popup-btn-link">${t(isBoxChallenge ? 'insights.open.cancel.box' : 'insights.open.cancel')}</button>` +
         `</div>`;
-    content.querySelector('#insightsOpenCancel').addEventListener('click', () => {
+    const cancelInsights = () => {
         close();
         document.body.classList.remove('insights-confirm-open');
         if (!wasPaused && game && isPaused && !game.isGameOver) togglePause();
-    });
+    };
+    overlay._escapeClose = cancelInsights;
+    content.querySelector('#insightsOpenCancel').addEventListener('click', cancelInsights);
     content.querySelector('#insightsOpenConfirm').addEventListener('click', () => {
         const lockedEvents = currentGameMode === 'campaign' && campaignEngine &&
             typeof campaignEngine.getInsightsLockedEvents === 'function'
@@ -677,8 +679,12 @@ function resetGame() {
     if (campaignEngine) campaignEngine.levelActive = false;
     const campInfoBtn = document.getElementById('campaignInfoBtn');
     if (campInfoBtn) campInfoBtn.style.display = 'none';
-    // Remove campaign-disabled classes from dock items
-    document.querySelectorAll('.campaign-disabled').forEach(el => el.classList.remove('campaign-disabled'));
+    // Remove campaign-disabled classes, disabled og inert fra dock-elementer
+    document.querySelectorAll('.campaign-disabled').forEach(el => {
+        el.classList.remove('campaign-disabled');
+        if (el.inert) el.inert = false;
+        if ('disabled' in el && el.matches('button, input, select, textarea')) el.disabled = false;
+    });
     // Remove tutorial-highlight classes
     document.querySelectorAll('.tutorial-highlight').forEach(el => el.classList.remove('tutorial-highlight'));
 
@@ -718,7 +724,7 @@ function resetGame() {
 // (if we didn't, the simulation would "catch up" all the paused time at once).
 // =============================================================================
 function togglePause() {
-    if (!game || game.isGameOver) return; // Can't pause if no game or already dead
+    if (!game || game.isGameOver || isStaticMode()) return; // Ingen pause/kørsel uden aktivt spil eller i Hvad Nu Hvis
 
     isPaused = !isPaused;
     // Pause-tip tracker: record when the player last used the pause button

@@ -291,7 +291,8 @@
                                 <span class="sound-toggle-knob"></span>
                             </button>
                         </div>
-                        <!-- ── UDVIKLER ── -->
+                        <!-- ── UDVIKLER (skjult offentligt; aktiveres med ?dev=1) ── -->
+                        <div id="settingsDeveloperSection" style="display:none;">
                         <div class="sd-divider sd-divider-developer">
                             <span class="sd-divider-text" data-i18n="settings.sect.developer">Udvikler</span>
                             <span class="sd-divider-line"></span>
@@ -325,6 +326,7 @@
                             <button class="sound-toggle" id="debugUnlockAllLevelsToggle" aria-label="Toggle unlock all levels">
                                 <span class="sound-toggle-knob"></span>
                             </button>
+                        </div>
                         </div>
                     </div>
                 </div>
@@ -936,7 +938,7 @@
                     <span class="pc-key">Z</span>
                 </div>
                 <div class="kit-chip kit-chip-medical" id="ketoneTestButton"
-                    data-i18n-title="kit.ketone.title" title="Mål blod-ketoner. Vigtigt ved højt blodsukker + mistanke om insulinmangel. Normal: < 0.6, Farligt: > 1.5 — tast X">
+                    data-i18n-title="kit.ketone.title" title="Måler karakterens blod-ketoner. Bruges ved højt blodsukker og mistanke om insulinmangel. Normal: < 0,6, Højt: > 1,5. 6t cooldown. — tast X">
                     <span class="pc-emoji"><img class="pc-emoji-img" src="assets/icons/app/ketone-reagent.png" alt=""></span>
                     <span class="pc-name" data-i18n="kit.ketone">Keton-stik</span>
                     <span class="pc-key">X</span>

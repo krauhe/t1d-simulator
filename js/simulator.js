@@ -203,6 +203,7 @@ class Simulator {
     // @param {number} profile.isf      - Insulin Sensitivity Factor in mmol/L per E (default: 3.0)
     // =========================================================================
     constructor(profile = {}, gameMode = 'sandbox', options = {}) {
+        profile = (profile && typeof profile === 'object') ? profile : {};
         // Den offentlige Insights-visning gemmer kun den faste karakters id. De
         // fysiologiske værdier slås fortsat op i archetypes.js og kan ikke ændres
         // gennem det scenarie, som sendes videre fra en spillet bane.
@@ -908,14 +909,8 @@ class Simulator {
         if (shouldPreInjectBasal) {
             this.addLongInsulin(this.basalDose, this.totalSimMinutes - preInjectedBasalAgeHours * 60, true);
 
-            // Adjust the internal dose so the trapezoid profile's plateau rate matches
-            // Hovorka's steady-state, ADJUSTED for circadian ISF at game start. Steady-state
-            // is calibrated at neutral ISF (1.0), but regular games start at 00:00
-            // where circadianISF is typically 1.20 (insulin 20% more effective). In levels
-            // where dawn/circadian variation is disabled, circadianISF returns 1.0.
-            // The rate formula uses effectiveArea (trapezoid-normalised):
-            //   plateauRate = dose * ba * 1000 / effectiveArea
-            // So the inverse is: dose = ssRate * effectiveArea / (1000 * ba)
+            // Dimensionér det 25-28 timers medbragte basaldepot mod neutral døgn-ISF (1,0),
+            // så hele døgnet ikke bliver under- eller overdoseret ud fra startklokkeslættet.
             const initialBasal = this.activeLongInsulin[0];
             if (Number.isFinite(campaignPhysics.basalPreInjectedDurationHours)) {
                 initialBasal.totalDuration = campaignPhysics.basalPreInjectedDurationHours * 60;
@@ -923,9 +918,9 @@ class Simulator {
             const ba = initialBasal.bioavailability || 1.0;
             const rampUp = 2 * 60, tailOff = 6 * 60;  // Same as in the trapezoid profile
             const effectiveArea = initialBasal.totalDuration - rampUp / 2 - tailOff / 2;
-            const midnightISF = this.circadianISF;  // 1.20 at midnight — insulin more effective
-            initialBasal.dose = this.hovorkaSteadyStateBasalRate * effectiveArea / (1000 * ba * midnightISF);
+            initialBasal.dose = this.hovorkaSteadyStateBasalRate * effectiveArea / (1000 * ba);
             this.lastInsulinTime = this.totalSimMinutes - preInjectedBasalAgeHours * 60;
+            this.lastBasalInjectionTime = this.lastInsulinTime;
         }
 
         // (trueBG/cgmBG were synchronised with the Hovorka equilibrium in
@@ -965,7 +960,7 @@ class Simulator {
         // Dermed kan også en handling på banens første minut genafspilles, flyttes
         // eller slettes uden allerede at være skjult inde i engineState.
         this._lastSnapshotDay = this.day;
-        this._captureEngineSnapshot();
+        this._captureEngineSnapshot(true);
 
         // Add an initial CGM data point so the graph starts with a value.
         // Uses totalSimMinutes (not 0) — in campaign the start time can be e.g. 420 (07:00).
@@ -1197,7 +1192,7 @@ class Simulator {
                 break;
             case 'glucagon-reduced-effect':
                 logEvent(
-                    `Glucagon: reduced effect — only ${event.data.availableGlycogen.toFixed(0)} g glycogen available (low liver reserves)`,
+                    t('log.glucagonReduced', { glycogen: event.data.availableGlycogen.toFixed(0) }),
                     'glucagon'
                 );
                 break;
@@ -1362,17 +1357,23 @@ class Simulator {
     // the RNG draw) now lives in engine._sampleCgm (S9.7) — the facade only reacts to
     // the resulting 'cgm-self-test-started' event (label/log).
     _applyCgmSample(data) {
+        const sampleTime = (data && Number.isFinite(data.time)) ? data.time : this.totalSimMinutes;
+        const sampleTrueBG = (data && Number.isFinite(data.trueBG)) ? data.trueBG : this.trueBG;
+        const sampleCgmBG = (data && Number.isFinite(data.cgmBG)) ? data.cgmBG : this.cgmBG;
         if (!data.active) {
-            // Sensor offline/warmup/checking: no CGM measurement, only a trueBG point.
-            trueBgPoints.push({ time: this.totalSimMinutes, value: this.trueBG });
+            // Sensor offline/warmup/checking: ingen ny CGM-måling, men sandt BG
+            // fortsætter i grafen og i statistikken så sensorudfald ikke skjules i TIR.
+            trueBgPoints.push({ time: sampleTime, value: sampleTrueBG });
+            this.bgHistoryForStats.push({ time: sampleTime, cgmBG: null, trueBG: sampleTrueBG });
             if (trueBgPoints.length > MAX_GRAPH_POINTS_PER_DAY * 2) trueBgPoints.shift();
+            if (this.bgHistoryForStats.length > (14 * MAX_GRAPH_POINTS_PER_DAY + 10)) this.bgHistoryForStats.shift();
             return;
         }
 
-        // Store data points for graph rendering and statistics
-        cgmDataPoints.push({ time: this.totalSimMinutes, value: this.cgmBG });
-        trueBgPoints.push({ time: this.totalSimMinutes, value: this.trueBG });
-        this.bgHistoryForStats.push({ time: this.totalSimMinutes, cgmBG: this.cgmBG, trueBG: this.trueBG });
+        // Gem med prøvens faktiske måletid og værdi (vigtigt ved høj hastighed og lav FPS).
+        cgmDataPoints.push({ time: sampleTime, value: sampleCgmBG });
+        trueBgPoints.push({ time: sampleTime, value: sampleTrueBG });
+        this.bgHistoryForStats.push({ time: sampleTime, cgmBG: sampleCgmBG, trueBG: sampleTrueBG });
 
         // Daily max points tracking — reset at day rollover
         if (this.day !== this.lastTrackedPointsDay) {
@@ -1416,7 +1417,7 @@ class Simulator {
             const remaining = data.remainingMinutes;
             const hours = Math.floor(remaining / 60);
             const mins = Math.floor(remaining % 60);
-            if (nameEl) nameEl.textContent = `${hours}t ${mins}m`;
+            if (nameEl) nameEl.textContent = `${hours}${t('unit.hourShort')} ${mins}m`;
         } else {
             btn.classList.remove('on-cooldown');
             btn.style.removeProperty('pointer-events');
@@ -1454,12 +1455,17 @@ class Simulator {
             // Update stats fragment in the capsule bar.
             // typeof guards due to test environment without these globals (see updateWeight).
             if (typeof statsTirValue !== 'undefined' && statsTirValue) {
-                statsTirValue.textContent = data.tirPct.toFixed(0) + '%';
+                statsTirValue.textContent = Math.round(data.tirPct) + '%';
                 statsTirValue.style.color = data.tirColor;
             }
             if (typeof statsAvgBgValue !== 'undefined' && statsAvgBgValue) {
-                statsAvgBgValue.textContent = displayBG(data.avgCgm);
-                statsAvgBgValue.style.color = data.avgColor;
+                if (Number.isFinite(data.avgCgm)) {
+                    statsAvgBgValue.textContent = displayBG(data.avgCgm);
+                    statsAvgBgValue.style.color = data.avgColor;
+                } else {
+                    statsAvgBgValue.textContent = '—';
+                    statsAvgBgValue.style.color = '';
+                }
             }
         } else if (data.period === '7d') {
             const dbgEl = document.getElementById('dbgEHbA1c');
@@ -1738,7 +1744,8 @@ class Simulator {
         // faster than 0.15 mmol/L per minute. This warns the player to eat
         // before they reach severe hypoglycemia.
         if (this.totalSimMinutes - this.timeOfLastBGDropCheck >= 1) {
-            const bgDropPerMinute = this.lastTrueBGForDropCheck - this.trueBG;
+            const elapsed = this.totalSimMinutes - this.timeOfLastBGDropCheck;
+            const bgDropPerMinute = (this.lastTrueBGForDropCheck - this.trueBG) / elapsed;
             if (this.trueBG < 4.0 && bgDropPerMinute > 0.15) this.showSteepDropWarning();
             this.lastTrueBGForDropCheck = this.trueBG;
             this.timeOfLastBGDropCheck = this.totalSimMinutes;
@@ -2059,7 +2066,8 @@ class Simulator {
     // recordAction + handleNightIntervention) via the onAccept hook at exactly the
     // original position (after the stomach gate, before side effects) → bit-identical
     // RNG / event order.
-    addFood(carbs, protein, fat, icon = '🍲', weight = 0, carbType = 'mixed', eatTimeMin = null) {
+    addFood(carbs, protein, fat, icon = '🍲', weight = 0, carbType = 'mixed', eatTimeMin = null, options = {}) {
+        const isSystemEvent = !!(options && options.isSystemEvent);
         // Compute total food weight (grams). If weight not supplied, estimate from macros.
         const foodWeight = weight > 0 ? weight : (carbs + protein + fat);
 
@@ -2089,13 +2097,13 @@ class Simulator {
         const accepted = this.engine.addFood(
             { carbs, protein, fat, weight: foodWeight, eatTimeMin: eatTime, carbParams, icon },
             () => {
-                // Campaign: record action for objective tracking. Night intervention
-                // is now handled by engine.addFood itself (S9.8).
-                if (typeof campaignEngine !== 'undefined' && campaignEngine && campaignEngine.levelActive) campaignEngine.recordAction('food', this.totalSimMinutes);
+                // Campaign: record action for objective tracking (kun spillerhandlinger, ikke låste systemevents).
+                // Night intervention is now handled by engine.addFood itself (S9.8).
+                if (!isSystemEvent && typeof campaignEngine !== 'undefined' && campaignEngine && campaignEngine.levelActive) campaignEngine.recordAction('food', this.totalSimMinutes);
             }
         );
         this._flushEngineEvents();
-        if (accepted) {
+        if (accepted && !isSystemEvent) {
             this._recordScenarioEvent({
                 kind: 'meal', carbs, protein, fat,
                 weight: foodWeight, carbType, eatTimeMin: eatTime, icon
@@ -2122,7 +2130,7 @@ class Simulator {
         const MAX_WINDOW_MIN = 72 * 60;
         const now = this.totalSimMinutes;
         const candidates = this.engineSnapshots.filter(snapshot =>
-            now - snapshot.atMin <= MAX_WINDOW_MIN && snapshot.timeOfDay < 30);
+            now - snapshot.atMin <= MAX_WINDOW_MIN && (snapshot.isInitial || snapshot.timeOfDay < 30));
         const startSnapshot = candidates.length ? candidates[0] : null;
         const windowStartMin = startSnapshot ? startSnapshot.atMin : Math.max(0, now - MAX_WINDOW_MIN);
         const spanMin = now - windowStartMin;
@@ -2150,16 +2158,42 @@ class Simulator {
             // holdes adskilt fra spillerens redigerbare handlinger. Tiderne og den
             // eventuelle grafmarkering omsættes til samme lokale tidslinje.
             lockedEvents: (Array.isArray(options.lockedEvents) ? options.lockedEvents : [])
-                .filter(event => event &&
-                    ['acuteStress', 'chronicStress'].includes(event.kind) &&
-                    Number.isFinite(event.t) && Number.isFinite(event.amount) &&
-                    event.t >= windowStartMin && event.t <= now)
+                .filter(event => {
+                    if (!event || !Number.isFinite(event.t) || event.t < windowStartMin || event.t > now) return false;
+                    if (event.kind === 'acuteStress' || event.kind === 'chronicStress') return Number.isFinite(event.amount);
+                    if (event.kind === 'meal') return Number.isFinite(event.carbs) && event.weight > 0;
+                    if (event.kind === 'activity') return typeof event.actType === 'string' && event.durationMin > 0;
+                    return false;
+                })
                 .map(event => {
-                    const clean = {
-                        t: event.t - windowStartMin,
-                        kind: event.kind,
-                        amount: event.amount
-                    };
+                    let clean;
+                    if (event.kind === 'meal') {
+                        clean = {
+                            t: event.t - windowStartMin,
+                            kind: 'meal',
+                            carbs: event.carbs,
+                            protein: event.protein || 0,
+                            fat: event.fat || 0,
+                            weight: event.weight,
+                            carbType: event.carbType || 'mixed',
+                            eatTimeMin: event.eatTimeMin,
+                            icon: event.icon || '🍲'
+                        };
+                    } else if (event.kind === 'activity') {
+                        clean = {
+                            t: event.t - windowStartMin,
+                            kind: 'activity',
+                            actType: event.actType,
+                            intensity: event.intensity || 'Medium',
+                            durationMin: event.durationMin
+                        };
+                    } else {
+                        clean = {
+                            t: event.t - windowStartMin,
+                            kind: event.kind,
+                            amount: event.amount
+                        };
+                    }
                     if (event.marker) {
                         const marker = Object.assign({}, event.marker);
                         if (marker.type === 'interval') {
@@ -2205,11 +2239,16 @@ class Simulator {
             sourceIncidents: this.gameMode === 'boxchallenge'
                 ? this.boxChallengeIncidents
                     .filter(incident => incident.t >= windowStartMin && incident.t <= now)
-                    .map(incident => ({
-                        t: incident.t - windowStartMin,
-                        cause: incident.cause,
-                        bg: incident.bg
-                    }))
+                    .map(incident => {
+                        const clean = {
+                            t: incident.t - windowStartMin,
+                            cause: incident.cause,
+                            bg: incident.bg
+                        };
+                        // Read-only post-respawn-tilstand så Hvad Nu Hvis kan genafspille liv 2 og 3.
+                        if (incident.respawnState) clean.respawnState = incident.respawnState;
+                        return clean;
+                    })
                 : []
         };
         if (startSnapshot) {
@@ -2236,11 +2275,12 @@ class Simulator {
         return scenario;
     }
 
-    _captureEngineSnapshot() {
+    _captureEngineSnapshot(isInitial = false) {
         if (!this.engine || typeof this.engine.exportState !== 'function') return;
         this.engineSnapshots.push({
             atMin: this.totalSimMinutes,
             timeOfDay: this.timeInMinutes,
+            isInitial: !!isInitial,
             snap: this.engine.exportState()
         });
         if (this.engineSnapshots.length > 5) {
@@ -2690,14 +2730,15 @@ class Simulator {
     // post-exercise setup, and activity events now live in engine.startActivity().
     // The facade looks up AKTIVITETSTYPER[type] and injects handleNightIntervention
     // via onAccept (after gates, before side effects) → bit-identical RNG order.
-    startAktivitet(type, intensitet, varighed) {
+    startAktivitet(type, intensitet, varighed, options = {}) {
+        const isSystemEvent = !!(options && options.isSystemEvent);
         const typeDef = (typeof AKTIVITETSTYPER !== 'undefined') ? AKTIVITETSTYPER[type] : undefined;
         // Night intervention is now handled by engine.startActivity itself (S9.8).
         const started = this.engine.startActivity(
             { type, intensity: intensitet, durationMin: varighed, typeDef }
         );
         this._flushEngineEvents();
-        if (started) {
+        if (started && !isSystemEvent) {
             this._recordScenarioEvent({
                 kind: 'activity', actType: type, intensity: intensitet,
                 durationMin: varighed || null, _openEnded: !varighed
@@ -3600,9 +3641,14 @@ class Simulator {
         this.activeMotion = [];
         this.exerciseCooldownUntil = 0;
         this.exerciseHepaticDrive = 0;
+        this.engine.activeGlucagon = null;
+        this.engine.lastMuscleContractionEndTime = null;
         this.acuteStressLevel = 0;
         this.chronicStressLevel = 0;
         this._pendingChronicStress = 0;
+        this.engine._sleepChronicStressLevel = 0;
+        this.engine._pendingSleepChronicStress = 0;
+        this.engine._dawnSleepHoursForDay = 0;
         this.insulinResistanceFactor = 1.0;
         this.ffaResistanceFactor = 1.0;
         this.glucotoxicLoad = 0;
@@ -3689,6 +3735,8 @@ class Simulator {
         // interstitial delay after respawn.
         this.hovorka.state[HOVORKA_STATE_IDX.C] = this.trueBG;
         this.cgmBG = this.trueBG;
+        // Genbevæbn lavalarmen når respawn-BG er >= 4,0 (spejler engine.setBG).
+        this.engine.cgmLowAlarmArmed = targetBG >= 4.0;
         this.cgmCompressionUntil = -Infinity;
         this.cgmCompressionStart = -Infinity;
         this.cgmCompressionDrop = 0;
@@ -3784,10 +3832,12 @@ class Simulator {
         const ba = respawnBasal.bioavailability || 1.0;
         const rampUp = 2 * 60, tailOff = 6 * 60;
         const effectiveArea = respawnBasal.totalDuration - rampUp / 2 - tailOff / 2;
-        const currentISF = this.circadianISF || 1.0;
+        // Neutral døgn-ISF (1,0), så respawn ikke skaber et klokkeslætsafhængigt
+        // 1,71x udsving mellem kl. 08:00 og kl. 19:00.
         respawnBasal.dose = this.hovorkaSteadyStateBasalRate * effectiveArea
-                          / (1000 * ba * currentISF);
+                          / (1000 * ba);
         this.lastInsulinTime = this.totalSimMinutes - 12 * 60;
+        this.lastBasalInjectionTime = this.lastInsulinTime;
 
         // -------------------------------------------------------------------
         // 9) Weight accumulators — reset to 0 for a genuine "fresh start" display
@@ -3891,11 +3941,12 @@ class Simulator {
         const incidentBG = reason === 'hypo' && preRespawnLowestBG < Infinity
             ? preRespawnLowestBG
             : preRespawnBG;
-        this.boxChallengeIncidents.push({
+        const incident = {
             t: this.totalSimMinutes,
             cause: reason || 'box',
             bg: incidentBG
-        });
+        };
+        this.boxChallengeIncidents.push(incident);
 
         if (this.lives <= 0) {
             // Final game over — all lives used.
@@ -3962,6 +4013,12 @@ class Simulator {
                 this.respawnImmunityUntil = this.totalSimMinutes + 15;
                 logEvent(t('boxchallenge.lifeUsed'), 'warning');
                 break;
+        }
+
+        // Gem et read-only snapshot af kroppen efter respawn, så Hvad Nu Hvis kan
+        // fortsætte genafspilningen ind i liv 2 og 3 uden at påvirke selve spillet.
+        if (reason !== 'box' && this.engine && typeof this.engine.exportState === 'function') {
+            incident.respawnState = this.engine.exportState();
         }
 
         // Build details object with reason, explanation, and tips (same info as sandbox game over).
@@ -4091,9 +4148,10 @@ class Simulator {
      * @returns {number|null} Average BG in mmol/L, or null if not enough data
      */
     calculateAverageBGForPeriod(periodMinutes, useTrueBG = false) {
-        const relevantData = this.bgHistoryForStats.filter(p => p.time >= (this.totalSimMinutes - periodMinutes));
-        if (relevantData.length < 50) return null; // Not enough data for meaningful average
         const key = useTrueBG ? 'trueBG' : 'cgmBG';
+        const relevantData = this.bgHistoryForStats.filter(p =>
+            p.time >= (this.totalSimMinutes - periodMinutes) && Number.isFinite(p[key]));
+        if (relevantData.length < 50) return null; // Not enough data for meaningful average
         return relevantData.reduce((sum, p) => sum + p[key], 0) / relevantData.length;
     }
 
@@ -4114,52 +4172,94 @@ class Simulator {
     //
     // Also tracks 24-hour insulin usage and calorie intake.
     // =========================================================================
+    /**
+     * getHudStats — Beregn fælles nøgletal til HUD'en på både desktop og mobil.
+     *
+     * I kampagne bruges hele banens forløbne vindue fra banestart (levelStartSimTime),
+     * så procenten undervejs gradvist vokser til hele banen og stemmer præcis med
+     * CampaignCore.calculateTIR() / calculateStars(). I Sandkasse og Box Challenge
+     * beholdes et rullende 24-timers vindue.
+     *
+     * Returnerer null ved færre end 10 målepunkter (samme minimumsgrænse som stjernerne).
+     */
+    getHudStats() {
+        const isCampaign = this.gameMode === 'campaign';
+        const windowStart = isCampaign
+            ? ((typeof campaignEngine !== 'undefined' && campaignEngine && Number.isFinite(campaignEngine.levelStartSimTime))
+                ? campaignEngine.levelStartSimTime
+                : 0)
+            : (this.totalSimMinutes - 24 * 60);
+
+        const dataPoints = (this.bgHistoryForStats || []).filter(
+            point => point.time >= windowStart
+        );
+        if (dataPoints.length < 10) return null;
+
+        let inRangeCount = 0;
+        let sumCgm = 0;
+        let cgmCount = 0;
+        dataPoints.forEach(pt => {
+            if (Number.isFinite(pt.cgmBG)) {
+                sumCgm += pt.cgmBG;
+                cgmCount++;
+            }
+            if (pt.trueBG >= 4 && pt.trueBG <= 10) inRangeCount++;
+        });
+
+        const tirPct = (inRangeCount / dataPoints.length) * 100;
+        const avgCgm = cgmCount > 0 ? (sumCgm / cgmCount) : null;
+        const tirColor = tirPct >= 70 ? '#38a169' : tirPct >= 50 ? '#d69e2e' : '#b91c1c';
+        const avgColor = avgCgm === null
+            ? ''
+            : (avgCgm >= 5 && avgCgm <= 8) ? '#38a169' : (avgCgm >= 4 && avgCgm <= 10) ? '#d69e2e' : '#b91c1c';
+
+        return {
+            windowMode: isCampaign ? 'level' : '24h',
+            windowStart,
+            sampleCount: dataPoints.length,
+            tirPct,
+            tirColor,
+            avgCgm,
+            avgColor
+        };
+    }
+
     updateStats() {
         // =====================================================================
-        // Compute 24 h statistics for the stats fragment in the capsule bar,
-        // and 7-day eHbA1c for the debug panel.
-        // (The old stats side-drawer has been removed — all display happens here now.)
+        // Compute live HUD statistics via the shared getHudStats() window
+        // (full elapsed level in campaign, rolling 24h otherwise), plus
+        // 7-day eHbA1c (GMI) for the debug panel.
         // =====================================================================
-        const periods = [
-            { key: '24h', minutes: 24 * 60 },
-            { key: '7d',  minutes: 7 * 24 * 60 }
-        ];
-
-        periods.forEach(p => {
-            const dataPoints = this.bgHistoryForStats.filter(
-                point => point.time >= (this.totalSimMinutes - p.minutes)
-            );
-            // Require at least 1 hour of data for 24h, and at least 1 day of data for 7d
-            const minRequired = p.key === '7d' ? 288 : 20;
-            if (dataPoints.length <= minRequired) return;
-
-            let inRangeCount = 0, sumCgm = 0;
-            dataPoints.forEach(pt => {
-                sumCgm += pt.cgmBG;
-                if (pt.trueBG >= 4 && pt.trueBG <= 10) inRangeCount++;
+        const hudStats = this.getHudStats();
+        if (hudStats) {
+            this.engine.emitEvent('stats-status', {
+                period: '24h',
+                windowMode: hudStats.windowMode,
+                tirPct: hudStats.tirPct,
+                tirColor: hudStats.tirColor,
+                avgCgm: hudStats.avgCgm,
+                avgColor: hudStats.avgColor
             });
-            const tirPct = (inRangeCount / dataPoints.length) * 100;
-            const avgCgm = sumCgm / dataPoints.length;
+            this._flushEngineEvents();
+        }
 
-            // Game colours based on the fixed thresholds documented above
-            const tirColor = tirPct >= 70 ? '#38a169' : tirPct >= 50 ? '#d69e2e' : '#b91c1c';
-            const avgColor = (avgCgm >= 5 && avgCgm <= 8) ? '#38a169' : (avgCgm >= 4 && avgCgm <= 10) ? '#d69e2e' : '#b91c1c';
-
-            if (p.key === '24h') {
-                this.engine.emitEvent('stats-status', {
-                    period: '24h',
-                    tirPct,
-                    tirColor,
-                    avgCgm,
-                    avgColor
-                });
-                this._flushEngineEvents();
-            }
-
-            // eHbA1c (GMI): estimated HbA1c from mean CGM — only for the weekly period
-            // Formula: GMI = 3.31 + 0.02392 × mean glucose in mg/dL
-            // Shown only in the debug panel (not meaningful for short play sessions)
-            if (p.key === '7d') {
+        // eHbA1c (GMI): estimated HbA1c from mean CGM — only for the weekly period
+        // Formula: GMI = 3.31 + 0.02392 × mean glucose in mg/dL
+        // Shown only in the debug panel (not meaningful for short play sessions)
+        const weekData = (this.bgHistoryForStats || []).filter(
+            point => point.time >= (this.totalSimMinutes - 7 * 24 * 60)
+        );
+        if (weekData.length > 288) {
+            let sumCgm = 0;
+            let cgmCount = 0;
+            weekData.forEach(pt => {
+                if (Number.isFinite(pt.cgmBG)) {
+                    sumCgm += pt.cgmBG;
+                    cgmCount++;
+                }
+            });
+            const avgCgm = cgmCount > 0 ? (sumCgm / cgmCount) : null;
+            if (Number.isFinite(avgCgm)) {
                 const avgCgmMgDl = avgCgm * 18.0182;
                 const gmi = 3.31 + 0.02392 * avgCgmMgDl;
                 this.engine.emitEvent('stats-status', {
@@ -4169,7 +4269,7 @@ class Simulator {
                 });
                 this._flushEngineEvents();
             }
-        });
+        }
     }
 
     /**
@@ -4257,7 +4357,7 @@ const SIMULATOR_ENGINE_READWRITE = [
     'cgmBG', 'lastCgmCalculationTime', 'cgmSystemicPeriod', 'cgmSystemicAmplitude', 'cgmNoiseScale', 'cgmDiscontinuityChance',
     'cgmCompressionUntil', 'cgmCompressionStart', 'cgmCompressionDrop', 'cgmSensorOfflineUntil', 'cgmSensorOfflineStart', 'cgmSensorWarmupUntil',
     'cgmSensorWarmupStart', 'cgmSelfTestUntil', 'cgmSelfTestStart', 'cgmAutoSelfTestCooldownUntil', 'cgmSensorStatus', 'activeFastInsulin',
-    'activeLongInsulin', 'iob', 'displayIOB', 'lastInsulinTime', 'basalIOBbaseline', 'basalInsulinRate',
+    'activeLongInsulin', 'iob', 'displayIOB', 'lastInsulinTime', 'lastBasalInjectionTime', 'basalIOBbaseline', 'basalInsulinRate',
     'bioavScale', 'sessionBioavFast', 'sessionBioavBasal', 'acidosisLoad', 'ketoneLevel', 'ffaLipolysis',
     'totalKcalConsumed', 'totalKcalBurnedBase', 'totalKcalBurnedMotion', 'weightChangeKg', 'activeIntake',
     'stomachContentGrams', 'stomachFull', 'stomachCarbsTotal', 'stomachCarbsSimple', 'stomachFiber', 'stomachRetentionWeight',

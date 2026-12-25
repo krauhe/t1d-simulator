@@ -91,24 +91,25 @@ check_i18n_keys() {
 
     (cd "$REPO_DIR" && "$NODE_BIN" -e "
         const fs = require('fs');
-        const src = fs.readFileSync('js/i18n.js', 'utf8');
+        const vm = require('vm');
+        const src = fs.readFileSync('js/i18n.js', 'utf8') + '\n;globalThis.__I18N = I18N;';
+        const ctx = {};
+        vm.createContext(ctx);
+        vm.runInContext(src, ctx, { filename: 'js/i18n.js' });
 
-        const daMatch = src.match(/da:\s*\{([\s\S]*?)\n    \},/);
-        const enMatch = src.match(/en:\s*\{([\s\S]*?)\n    \}/);
+        const daKeys = Object.keys(ctx.__I18N.da);
+        const enKeys = Object.keys(ctx.__I18N.en);
+        const daSet = new Set(daKeys);
+        const enSet = new Set(enKeys);
+        const missingEn = daKeys.filter(k => !enSet.has(k));
+        const missingDa = enKeys.filter(k => !daSet.has(k));
 
-        if (!daMatch || !enMatch) {
-            process.stdout.write('  FEJL: Kunne ikke parse I18N-objekt\n');
-            process.exit(1);
-        }
-
-        const countKeys = (s) => (s.match(/^\s+'[^']+'/gm) || []).length;
-        const daKeys = countKeys(daMatch[1]);
-        const enKeys = countKeys(enMatch[1]);
-
-        if (daKeys === enKeys) {
-            process.stdout.write('  OK: da (' + daKeys + ' nøgler) = en (' + enKeys + ' nøgler)\n');
+        if (missingEn.length === 0 && missingDa.length === 0) {
+            process.stdout.write('  OK: da (' + daKeys.length + ' nøgler) = en (' + enKeys.length + ' nøgler)\n');
         } else {
-            process.stdout.write('  UDE AF SYNC: da (' + daKeys + ' nøgler) != en (' + enKeys + ' nøgler)\n');
+            process.stdout.write('  UDE AF SYNC: da (' + daKeys.length + ') vs en (' + enKeys.length + ')\n');
+            if (missingEn.length) process.stdout.write('    Mangler i en: ' + missingEn.join(', ') + '\n');
+            if (missingDa.length) process.stdout.write('    Mangler i da: ' + missingDa.join(', ') + '\n');
             process.exit(1);
         }
     " 2>/dev/null)

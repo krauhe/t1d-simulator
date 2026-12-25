@@ -1,6 +1,6 @@
 # Oversigt over analyser og beslutninger
 
-Opdateret: 2026-12-18. Se [standarden](README.md). Oversigten starter med arbejdet fra 2026-10-25 og dækker udvalgte rapporter.
+Opdateret: 2026-12-22. Se [standarden](README.md). Oversigten starter med arbejdet fra 2026-10-25 og dækker udvalgte rapporter.
 
 | Emne og reference | Konklusion, der kan genbruges | Beslutning og udførelse |
 |---|---|---|
@@ -29,6 +29,8 @@ Opdateret: 2026-12-18. Se [standarden](README.md). Oversigten starter med arbejd
 | 23. [GLUT4 ved samtidig insulin og muskelarbejde](2026-12-18_codex_science-corrections.md#does-concurrent-exercise-and-insulin-stimulation-mobilise-a-third-glut4-pool) | Der er tegn på delvist overlap i rotters muskler. Et ekstra glukoseoptag hos mennesker beviser ikke, at en særskilt pulje kun aktiveres af begge signaler sammen. | Fagteksten er rettet lokalt. Ingen ny mekanisme eller ændring af kalibreringen. |
 | 24. [Kan modellen gengive forsøget fra 1981 med insulin og cykling?](2026-12-18_defronzo-cardio-review.md) | Under cykling med højt insulin krævede modellen 9,94 mod forsøgets 15,06 mg glukose/kg/min. Hurtigere insulinvirkning under motion mindskede forskellen, men gav for højt optag i tre sammenligninger ved type 1-diabetes. | Lokal undersøgelse og test. Anbefalingen er at undersøge tidsforløb og blodgennemstrømning. Ingen ny receptoreffekt, ændret kalibrering eller udgivelse. |
 | 25. [Cardio, insulin og GLUT4](2026-12-18_cardio-insulin-glut4.md) · [Dansk overblik med figurer](artifacts/2026-12-18_cardio-insulin-glut4/overblik.html) | Samlet vurdering af otte forklaringer. I 108 måltidsforløb gav mere insulin en lavere bundværdi i alle og et større fald under cardio i 46. I ingen var merfaldet større end i hvile. Andre startbetingelser gav andre resultater. | Åbne valg i TODO 51–53 om mål, musklers og levers respons samt evidens for GLUT4 og adenosin. Rapport og læseversion er lokale. Ingen ny kalibrering eller udgivelse. |
+| 26. [Samlet system-, fysiologi-, UI- og videnskabsaudit](2026-12-22_full-system-and-science-audit.md) | 65 deduplikerede fund (20 kritiske, 36 advarsler, 9 noter) på tværs af fysiologi, snapshot/Hvad Nu Hvis, UI/mobil, modeldokumentation og kilder. Døgn-ISF skalerer hele basaldepotet ved oprettelse, respawn og Hvad Nu Hvis har tilstandstab, og flere referencer/PMID'er i model- og kildedokumenter skal rettes. | Lokal review-rapport på checkpoint e30d696. Nul kodeændringer, ingen nye lydkald og ingen commit, push eller publicering. Prioriteret handlingsplan afventer brugerbeslutning. |
+| 27. [Designrapport: Eriks første uge hjemme — storyline, onboarding og gamification](2026-12-22_erik-storyline-onboarding-gamification.md) | Koncept for 20 korte hverdagsepisoder (1,5–3 min) uden ændring af fysiologiske tidskonstanter via varm start, tidsspring med spøgelseskurve og døgnkæder, suppleret af hurtig opstart, tilstandsstyret Peter-guidestemme, gradvis UI-afsløring og TBR-sikret læringsfeedback. | Lokal designrapport på checkpoint e30d696. Anbefaler 3-episoders PC-kædeprototype først efter løsning af tekniske blokkere i rapport 26. Nul kodeændringer, ingen betalte ElevenLabs-kald og ingen publicering. |
 
 Ved genbrug: læs rapportens scope, kildedækning og begrænsninger. Tabellen er en genvej til begrundelserne, ikke en erstatning for dem.
 
