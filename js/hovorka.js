@@ -142,7 +142,9 @@ class HovorkaModel {
         // x_max is calibrated so muscle-Hill = old linear (S·I) at a typical bolus
         // peak (IREF_MUSCLE) — so meal doses are ~unchanged while small corrections
         // fall in the dead zone. The S factors still carry the simulated subject's ISF.
-        this.EC50_muscle = options.EC50_muscle || 55;   // mU/L — muskel Rd, Rizza 1981
+        // Halvdelen af x1- og x2-målværdierne ved normal følsomhed.
+        // Rizza målte samlet glukoseomsætning, ikke disse to koefficienter.
+        this.EC50_muscle = options.EC50_muscle || 55;   // mU/L, valgt modelparameter
         this.hillN_muscle = options.hillN_muscle || 1.5;
         const IREF_MUSCLE = 35;                          // mU/L — typisk bolus-peak (matche-punkt)
         const hillMuscRef = Math.pow(IREF_MUSCLE, this.hillN_muscle) /

@@ -15,6 +15,7 @@ Codex skal behandle denne fil som den primære arbejdsaftale for fremtidige sess
 - Hold ændringer snævert knyttet til brugerens konkrete ønske. Undgå opportunistiske refaktoreringer.
 - Bevar brugerens og andre agenters ændringer. Revert aldrig noget, medmindre brugeren eksplicit beder om det.
 - Når en opgave er implementeret, kør den mindste relevante verifikation og sig ærligt hvis noget ikke kunne testes.
+- **Obligatorisk grafisk selvkontrol før aflevering:** Ved enhver ændring i grafik, farver, grafer, layout, popups eller UI (desktop og mobil) skal agenten selv åbne den lokale udgave i browser/Playwright, tage screenshots og inspicere dem kritisk (kanter, farveovergange, kontrast, tekst-klipning og overlap) samt rette synlige fejl, **før** ændringen afleveres til brugeren.
 
 ### Codex-specifik brug af værktøjer
 - Brug `rg` / `rg --files` til søgning, og læs flere uafhængige filer parallelt når det giver mening.
@@ -60,7 +61,6 @@ Codex skal behandle denne fil som den primære arbejdsaftale for fremtidige sess
 - Brug konkrete filstier og linjer når du forklarer kode.
 - Forklar almindelige programmeringsbegreber kort, når de er relevante, da projektets ejer ikke er professionel udvikler.
 - Vær direkte om risici, især fysiologiske modeller, medicinsk framing, børnevenlig tone og tests.
-- Når en opgave er færdig, afspil en kort, lav afslutningstone på 250 Hz i 2 sekunder.
 
 ---
 

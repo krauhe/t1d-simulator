@@ -421,7 +421,7 @@ function resolveCharacterMood(sim, previousMood = 'neutral') {
         : (Number.isFinite(sim.cgmBG) ? sim.cgmBG : null);
 
     const activity = sim.activeAktivitet;
-    const isPhysicalActivity = activity && activity.type !== 'afslapning';
+    const isPhysicalActivity = !!activity;
     const hour = Math.floor(Number(sim.timeInMinutes) || 0) / 60;
     const isNight = hour >= 22 || hour < 7;
     const awakeAtNight = isNight && typeof sim.isNightAwake === 'function'
@@ -466,8 +466,7 @@ function resolveCharacterMood(sim, previousMood = 'neutral') {
             || (previousMood === 'breathless' && heartRate > breathlessStop));
     if (isBreathless && (!activity || isPhysicalActivity)) return 'breathless';
 
-    // Aktiv motion er synlig, medmindre det er spillets rolige
-    // afslapnings-/yogaaktivitet, hvor et energisk sportsansigt ville være forkert.
+    // Aktiv motion vises med det energiske sportsansigt.
     if (isPhysicalActivity) return 'active';
 
     // Efter fysisk aktivitet vinder "forpustet" ovenfor, så længe pulsen er høj.

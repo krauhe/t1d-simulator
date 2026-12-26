@@ -209,16 +209,33 @@ const Editor = (function () {
   // exact mid-game physiology instead, then re-impose the editor's determinism (the
   // snapshot carries the game's noisy config): noise off + the three RNG modules fixed
   // + a fixed seed, so the forward replay stays deterministic and drag-stable.
+  // Indlæs et snapshot i editorens egen isolerede motor og bevar deterministisk
+  // replay (støj fra, faste RNG-moduler og fast seed). Påvirker aldrig live-spillet.
+  function importDeterministicSnapshot(snapshot) {
+    engine.importState(snapshot);
+    engine.noiseEnabled = false;
+    if (engine.modules) {
+      engine.modules.insulinVariability = EDITOR_MODULES.insulinVariability;
+      engine.modules.dawnVariability = EDITOR_MODULES.dawnVariability;
+      engine.modules.sleepDisruption = EDITOR_MODULES.sleepDisruption;
+    }
+    if (engine.rng && engine.rng._setState) engine.rng._setState(SEED);
+  }
+
+  // Find et matchende read-only Box Challenge-respawn omkring tidspunkt t, så
+  // liv 2 og 3 kan genafspilles uden at stoppe ved første livstab.
+  function findMatchingBoxRespawn(t, cause, usedRespawns) {
+    if (sourceMode !== 'boxchallenge' || !sourceIncidents.length) return null;
+    for (const inc of sourceIncidents) {
+      if (usedRespawns.has(inc) || !inc.respawnState || inc.cause !== cause) continue;
+      if (Math.abs(t - inc.t) <= 30) return inc;
+    }
+    return null;
+  }
+
   function resetEngineToStart() {
     if (startEngineState && engine && typeof engine.importState === 'function') {
-      engine.importState(startEngineState);
-      engine.noiseEnabled = false;
-      if (engine.modules) {
-        engine.modules.insulinVariability = EDITOR_MODULES.insulinVariability;
-        engine.modules.dawnVariability = EDITOR_MODULES.dawnVariability;
-        engine.modules.sleepDisruption = EDITOR_MODULES.sleepDisruption;
-      }
-      if (engine.rng && engine.rng._setState) engine.rng._setState(SEED);
+      importDeterministicSnapshot(startEngineState);
     } else {
       engine.reset({ seed: SEED, steadyState: true, preInjectAgeHours: 16 });
     }
@@ -232,10 +249,12 @@ const Editor = (function () {
     if (e.kind === "meal") {
       // A 0× portion (sweep control) has no food to add — treat as "no meal".
       if (!(e.weight > 0)) { e.rejected = false; return; }
+      const carbTypes = (typeof window !== 'undefined' && window.CARB_TYPES)
+        || (typeof CARB_TYPES !== 'undefined' ? CARB_TYPES : null);
       ok = engine.addFood({
         carbs: e.carbs, protein: e.protein || 0, fat: e.fat || 0, weight: e.weight,
         eatTimeMin: e.eatTimeMin,
-        carbParams: (window.CARB_TYPES[e.carbType] || window.CARB_TYPES.mixed),
+        carbParams: carbTypes ? (carbTypes[e.carbType] || carbTypes.mixed) : undefined,
         icon: e.icon
       });
     } else if (e.kind === "bolus") {
@@ -303,6 +322,7 @@ const Editor = (function () {
 
     deathInfo = null;
     sleepAwakenings = [];
+    const usedRespawns = new Set();
     const f = new Array(totalMin);
     let ei = 0, lastSample = null;
     for (let t = 0; t < totalMin; t++) {
@@ -314,10 +334,19 @@ const Editor = (function () {
       engine.consumeEvents();
       const fr = buildFrame(t, engine.getState(), engine.getPhysiologySnapshot(), lastSample);
       f[t] = fr;
-      // Stop the curve at the first fatal frame — the simulated person would not
-      // continue from here. The remaining window stays empty (nothing happens).
+      // Stop kurven ved første dødelige frame — medmindre Box Challenge har et
+      // gemt post-respawn-snapshot for dette livstab (read-only genafspilning af liv 2 og 3).
       const cause = deathCauseAt(fr);
-      if (cause) { deathInfo = { t, cause, bg: fr.bg, ket: fr.ket }; f.length = t + 1; break; }
+      if (cause) {
+        const respawn = findMatchingBoxRespawn(t, cause, usedRespawns);
+        if (respawn) {
+          usedRespawns.add(respawn);
+          importDeterministicSnapshot(respawn.respawnState);
+          engine.consumeEvents();
+          continue;
+        }
+        deathInfo = { t, cause, bg: fr.bg, ket: fr.ket }; f.length = t + 1; break;
+      }
     }
     frames = f;
     alternativeBoxHits = findAlternativeBoxHits();
@@ -400,17 +429,27 @@ const Editor = (function () {
     resetEngineToStart();
     evs = evs.concat(lockedEvents).sort((a, b) => a.t - b.t);
     for (const e of evs) e.rejected = false;
+    const usedRespawns = new Set();
     const bg = new Array(totalMin);
     let ei = 0, deathT = null, cause = null, lastSample = null;
     for (let tt = 0; tt < totalMin; tt++) {
       while (ei < evs.length && evs[ei].t <= tt) { applyEvent(evs[ei]); ei++; }
       engine.step(1, { onSample: s => { lastSample = s; } });
       bg[tt] = engine.getState().trueBG;
-      // Per-variant death (same thresholds as deathCauseAt) — this variant's curve
-      // stops here, independent of the others (a 2x bolus may hypo where 0x does not).
+      // Per-variant death (same thresholds as deathCauseAt) — følger gemt
+      // Box Challenge-respawn, hvis denne variant rammer et tidligere livstab.
       const fr = { deficit: engine.brainEnergyDeficit, acidosis: engine.acidosisLoad, weightKg: engine.weightChangeKg };
       const c = deathCauseAt(fr);
-      if (c) { deathT = tt; cause = c; bg.length = tt + 1; break; }
+      if (c) {
+        const respawn = findMatchingBoxRespawn(tt, c, usedRespawns);
+        if (respawn) {
+          usedRespawns.add(respawn);
+          importDeterministicSnapshot(respawn.respawnState);
+          engine.consumeEvents();
+          continue;
+        }
+        deathT = tt; cause = c; bg.length = tt + 1; break;
+      }
     }
     return { bg, deathT, cause };
   }
@@ -435,7 +474,7 @@ const Editor = (function () {
     }
     if (ev.kind === 'meal') {
       ensureMealBase(ev);   // capture the per-portion-1 macros so applyPortion scales cleanly
-      return { base: ev.weight, set: v => applyPortion(ev, v), label: v => Math.round(v) + ' g' };
+      return { base: ev.weight, set: v => applyPortion(ev, v), label: v => Math.round(v) + ' ' + mealWeightUnit(ev) };
     }
     if (ev.kind === 'activity') {
       return { base: ev.durationMin, set: v => { ev.durationMin = Math.round(v); }, label: v => Math.round(v) + ' min' };
@@ -455,6 +494,38 @@ const Editor = (function () {
   function intensityLabel(lvl) {
     const key = lvl === 'Lav' ? 'low' : lvl === 'Høj' ? 'high' : 'medium';
     return t('activity.intensity.' + key);
+  }
+
+  // Oversæt aktivitetstype til valgt sprog (undgår faste danske navne i engelsk visning).
+  function activityTypeLabel(actType) {
+    const keyMap = {
+      cardio: 'activity.cardio',
+      styrke: 'activity.strength',
+      blandet: 'activity.mixed',
+    };
+    if (keyMap[actType] && typeof t === 'function') return t(keyMap[actType]);
+    const td = (typeof AKTIVITETSTYPER !== 'undefined') ? AKTIVITETSTYPER[actType] : null;
+    return (td && td.navn) || t('editor.event.activity');
+  }
+
+  // Brug madvarens egen portionsenhed (fx g på juice og caffè latte), ellers ml/g efter form.
+  function mealWeightUnit(ev) {
+    if (ev && ev.portionUnit) return ev.portionUnit;
+    if (typeof FOODS !== 'undefined' && ev && ev.icon) {
+      const match = Object.values(FOODS).find(f => f && f.icon === ev.icon && f.portionUnit);
+      if (match) return match.portionUnit;
+    }
+    return (typeof CARB_TYPES !== 'undefined' && ev && CARB_TYPES[ev.carbType]?.physicalForm === 'liquid') ? 'ml' : 'g';
+  }
+
+  // Bevar én decimal for små makromængder under 10 g (fx snacks), uden ".0".
+  function fmtMacro(v) {
+    const num = Number(v) || 0;
+    if (num < 10) {
+      const r = Math.round(num * 10) / 10;
+      return Number.isInteger(r) ? String(r) : r.toFixed(1);
+    }
+    return String(Math.round(num));
   }
 
   // buildSweepPoints — turn a swept event + dimension into the concrete list of axis
@@ -1392,24 +1463,35 @@ const Editor = (function () {
       const boxWidth = Math.abs(x2 - x1);
       const boxHeight = Math.abs(((yBottomL + yBottomR) - (yTopL + yTopR)) / 2);
       if (boxWidth >= 22 && boxHeight >= 20) {
-        octx.strokeStyle = 'rgba(226, 232, 240, 0.82)';
-        octx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-        octx.lineWidth = 1.5;
-        octx.beginPath();
-        octx.arc(centerX, centerY - 4, 4, Math.PI, 0);
-        octx.stroke();
-        octx.beginPath();
-        octx.roundRect(centerX - 6, centerY - 4, 12, 10, 2);
-        octx.fill();
-        octx.stroke();
+        drawPadlockBadge(octx, centerX, centerY, 1);
       }
     });
     octx.restore();
   }
 
-  // Tegn faste stress-/sygdomshændelser under kurverne. Markørerne kommer fra
-  // den spillede bane og har med vilje ingen interaktion i Hvad Nu Hvis.
+  // Fælles vektor-hængelås genbrugt af både låste kasser og låste banehændelser,
+  // så spilleren let kan skelne fast scenarieindhold fra egne redigerbare valg.
+  function drawPadlockBadge(octx, centerX, centerY, scale = 1) {
+    octx.save();
+    octx.translate(centerX, centerY);
+    if (scale !== 1) octx.scale(scale, scale);
+    octx.strokeStyle = 'rgba(226, 232, 240, 0.90)';
+    octx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    octx.lineWidth = 1.5;
+    octx.beginPath();
+    octx.arc(0, -4, 4, Math.PI, 0);
+    octx.stroke();
+    octx.beginPath();
+    octx.roundRect(-6, -4, 12, 10, 2);
+    octx.fill();
+    octx.stroke();
+    octx.restore();
+  }
+
+  // Tegn faste banehændelser (stress, sygdom, låst mad og motion) med hængelås.
+  // Klik viser en skrivebeskyttet forklaring på, hvorfor hændelsen ikke kan ændres.
   function drawLockedEvents(octx, m) {
+    for (const event of lockedEvents) { event._mx = null; event._my = null; }
     if (!lockedEvents.length) return;
     const viewEnd = viewStart + viewSpanMin;
 
@@ -1422,6 +1504,8 @@ const Editor = (function () {
           octx.drawImage(image, centerX - iconSize / 2, m.padding.top + 7, iconSize, iconSize);
         }
       }
+      // Vis den samme hængelås som på låste kasser i Box Challenge.
+      drawPadlockBadge(octx, centerX + iconSize / 2 + 2, m.padding.top + 11, 0.7);
 
       if (marker.labelKey && typeof t === 'function') {
         octx.textAlign = 'center';
@@ -1461,7 +1545,10 @@ const Editor = (function () {
         octx.moveTo(x2, bandTop); octx.lineTo(x2, bandBottom);
         octx.stroke();
         octx.setLineDash([]);
-        drawMarkerIdentity(marker, (x1 + x2) / 2);
+        const centerX = (x1 + x2) / 2;
+        drawMarkerIdentity(marker, centerX);
+        event._mx = centerX;
+        event._my = m.padding.top + 22;
       } else if (Number.isFinite(marker.timeMin) && marker.timeMin >= viewStart && marker.timeMin <= viewEnd) {
         const x = m.timeToX(marker.timeMin);
         octx.setLineDash([4, 4]);
@@ -1473,6 +1560,8 @@ const Editor = (function () {
         octx.stroke();
         octx.setLineDash([]);
         drawMarkerIdentity(marker, x);
+        event._mx = x;
+        event._my = m.padding.top + 22;
       }
     }
     octx.restore();
@@ -1800,8 +1889,8 @@ const Editor = (function () {
       // No "Basal" word — the basal-syringe icon already says what it is.
       case "basal": return ev.units + " " + u;
       // Show the PORTION weight (the whole food), not just the carb grams.
-      case "meal": return Math.round(ev.weight) + " g";
-      case "activity": return (ev.durationMin || 0) + " min" + (ev.intensity ? " · " + ev.intensity : "");
+      case "meal": return Math.round(ev.weight) + " " + mealWeightUnit(ev);
+      case "activity": return (ev.durationMin || 0) + " min" + (ev.intensity ? " · " + intensityLabel(ev.intensity) : "");
       case "glucagon": return t('editor.event.glucagon');
       default: return "";
     }
@@ -2114,6 +2203,13 @@ const Editor = (function () {
     }
     return null;
   }
+  function lockedEventAt(px, py) {
+    for (const ev of lockedEvents) {
+      if (ev._mx == null) continue;
+      if (Math.abs(px - ev._mx) < 24 && Math.abs(py - ev._my) < 24) return ev;
+    }
+    return null;
+  }
   function coords(e) {
     const r = canvas.getBoundingClientRect();
     return { px: e.clientX - r.left, py: e.clientY - r.top };
@@ -2144,8 +2240,9 @@ const Editor = (function () {
     // No drag: update the hover cursor style + the neighbour-gap preview. The
     // inspection cursor is NOT moved here — placement must be a deliberate tap.
     const over = eventAt(px, py);
+    const overLocked = !over && lockedEventAt(px, py);
     if (canvas.style.cursor !== 'grabbing')
-      canvas.style.cursor = over ? "grab" : (inChart(px, py) ? "crosshair" : "");
+      canvas.style.cursor = over ? "grab" : (overLocked ? "help" : (inChart(px, py) ? "crosshair" : ""));
     // Hover (mouse only) over a marker shows its time-to-neighbour guides, so you
     // can read the spacing without dragging. Redraw only when the target changes.
     const newHover = (e.pointerType === 'mouse') ? (over || null) : null;
@@ -2161,6 +2258,15 @@ const Editor = (function () {
       else openEventPop(ev, e);   // a tap on a marker edits it
       downEv = null;
       return;
+    }
+    // A tap on a locked level event opens a read-only explanation popup.
+    if (!downEv && !dragMoved) {
+      const lockedHit = lockedEventAt(px, py);
+      if (lockedHit) {
+        openLockedEventPop(lockedHit, e);
+        downEv = null;
+        return;
+      }
     }
     // A tap on empty chart (no marker, no drag) places the locked cursor here.
     if (!downEv && !dragMoved && inChart(px, py)) {
@@ -2313,6 +2419,54 @@ const Editor = (function () {
     pop._outside = onOutside;
     setTimeout(() => { if (eventPopEl && eventPopEl._outside === onOutside) document.addEventListener('pointerdown', onOutside, true); }, 0);
   }
+  // Skrivebeskyttet info-popup til låste banehændelser, så spilleren kan se, at
+  // hændelsen er en fast del af banen og ikke en fejl i Hvad Nu Hvis.
+  function openLockedEventPop(ev, mouseEvt) {
+    const pop = ensureEventPop();
+    if (pop._outside) { document.removeEventListener('pointerdown', pop._outside, true); pop._outside = null; }
+    const title = (ev.marker && ev.marker.labelKey && typeof t === 'function')
+      ? t(ev.marker.labelKey)
+      : (typeof t === 'function' ? t('editor.event.' + ev.kind) : ev.kind);
+    let detail = '';
+    if (ev.kind === 'meal') {
+      const cLbl = typeof t === 'function' ? t('editor.macro.carbsShort') : 'C';
+      const pLbl = typeof t === 'function' ? t('editor.macro.proteinShort') : 'P';
+      const fLbl = typeof t === 'function' ? t('editor.macro.fatShort') : 'F';
+      const unit = mealWeightUnit(ev);
+      detail = fmtMacro(ev.carbs || 0) + ' g ' + cLbl + ' · ' + fmtMacro(ev.protein || 0) + ' g ' + pLbl + ' · '
+        + fmtMacro(ev.fat || 0) + ' g ' + fLbl + ' (' + Math.round(ev.weight || 0) + ' ' + unit + ')';
+    } else if (ev.kind === 'activity') {
+      detail = intensityLabel(ev.intensity || 'Medium') + ' · ' + Math.round(ev.durationMin || 0) + ' min';
+    } else if (Number.isFinite(ev.amount) && ev.amount > 0) {
+      detail = '+' + Math.round(ev.amount * 100) + '%';
+    }
+    const badge = typeof t === 'function' ? t('editor.locked.badge') : 'Locked level event';
+    const note = typeof t === 'function' ? t('editor.locked.note') : 'Fixed part of this level.';
+    pop.innerHTML =
+      '<div class="eep-head"><span class="eep-title">🔒 ' + title + '</span>' +
+      '<span class="eep-time">' + fmtTime(ev.t) + '</span></div>' +
+      (detail ? '<div class="eep-row" style="font-size:12px;opacity:0.95">' + detail + '</div>' : '') +
+      '<div class="eep-note" style="font-size:12px;opacity:0.88;margin-top:6px;line-height:1.35"><strong>' +
+      badge + '</strong><br>' + note + '</div>';
+    pop.style.display = 'block';
+    const host = canvas.parentElement || document.body;
+    const hostRect = host.getBoundingClientRect();
+    const pw = 240, ph = pop.offsetHeight || 110;
+    let left = (mouseEvt.clientX - hostRect.left) - pw / 2;
+    let top = (mouseEvt.clientY - hostRect.top) + 20;
+    if (top + ph + 8 > hostRect.height) top = (mouseEvt.clientY - hostRect.top) - ph - 20;
+    left = Math.max(8, Math.min(hostRect.width - pw - 8, left));
+    top = Math.max(8, Math.min(hostRect.height - ph - 8, top));
+    pop.style.left = left + 'px'; pop.style.top = top + 'px';
+
+    const onOutside = (e) => {
+      if (eventPopEl && eventPopEl.contains(e.target)) return;
+      if (e.target && e.target.closest && e.target.closest('.editor-confirm-overlay')) return;
+      closeEventPop();
+    };
+    pop._outside = onOutside;
+    setTimeout(() => { if (eventPopEl && eventPopEl._outside === onOutside) document.addEventListener('pointerdown', onOutside, true); }, 0);
+  }
   // Slider row: label + slider, optionally with a live value readout to the right.
   // Insulin omits it (the dose stepper above shows the value); activity shows it so the
   // duration is visible while dragging — not only after the popup closes.
@@ -2361,13 +2515,13 @@ const Editor = (function () {
     const c = ev.carbs || 0, p = ev.protein || 0, f = ev.fat || 0;
     const kcal = Math.round(c * 4 + p * 4 + f * 9);
     const w = Math.round(ev.weight || 0);
-    const unit = ev.carbType === 'sukker_flydende' ? 'ml' : 'g';
+    const unit = mealWeightUnit(ev);
     const iconHtml = (ev.icon && /\.(png|webp|svg)$/i.test(ev.icon))
       ? '<span class="pc-emoji"><img class="pc-emoji-img" src="' + ev.icon + '" alt=""></span>'
       : '<span class="pc-emoji">🍲</span>';
     const name = ev.name || t('editor.event.meal');
     const seg = (cls, v) => '<span class="' + cls + '" style="flex:' + Math.max(0.001, v) + '"></span>';
-    const lbl = (cls, v) => v > 0 ? '<span class="' + cls + '" style="flex:' + v + '">' + Math.round(v) + '</span>' : '';
+    const lbl = (cls, v) => v > 0 ? '<span class="' + cls + '" style="flex:' + v + '">' + fmtMacro(v) + '</span>' : '';
     // The SAME orange chip as the food menu — identical structure + classes
     // (.preset-chip + pc-emoji/pc-name/pc-macro-wrapper), so a placed meal reads
     // exactly like its picker chip (icon, name, weight/kcal, macro bar, grams).
@@ -2412,7 +2566,7 @@ const Editor = (function () {
   //      updates live as the duration slider moves, like the meal's macros. ----
   function activityInfoHtml(ev) {
     const td = (typeof AKTIVITETSTYPER !== 'undefined') ? AKTIVITETSTYPER[ev.actType] : null;
-    const navn = (td && td.navn) || t('editor.event.activity');
+    const navn = activityTypeLabel(ev.actType);
     const farve = (td && td.farve) || '#7dd3fc';
     const kcalPerMin = (td && td.kcalPerMin && td.kcalPerMin[ev.intensity]) || 0;
     const kcal = Math.round(kcalPerMin * (ev.durationMin || 0));
@@ -2424,7 +2578,7 @@ const Editor = (function () {
       iconHtml +
       '<span class="pc-name">' + navn + '</span>' +
       '<div class="eep-act-meta">' +
-        '<span class="eep-act-int" style="color:' + farve + ';">' + (ev.intensity || '') + '</span>' +
+        '<span class="eep-act-int" style="color:' + farve + ';">' + (ev.intensity ? intensityLabel(ev.intensity) : '') + '</span>' +
         '<span class="eep-act-kcal">' + kcal + ' kcal</span>' +
       '</div>' +
     '</div>';
@@ -2726,18 +2880,50 @@ const Editor = (function () {
     viewSpanMin = Math.min(MAX_VIEW_MIN, Math.max(1, timelineEnd));
     viewStart = Math.max(0, timelineEnd - viewSpanMin);
     sourceMode = data.sourceMode === 'boxchallenge' ? 'boxchallenge' : 'campaign';
-    const allowedLockedKinds = new Set(['acuteStress', 'chronicStress']);
+    const allowedLockedKinds = new Set(['acuteStress', 'chronicStress', 'meal', 'activity']);
     lockedEvents = Array.isArray(data.lockedEvents)
       ? data.lockedEvents
-          .filter(event => event && allowedLockedKinds.has(event.kind) &&
-            Number.isFinite(event.t) && Number.isFinite(event.amount) &&
-            event.t >= 0 && event.t <= playedUntilMin)
-          .map(event => ({
-            t: event.t,
-            kind: event.kind,
-            amount: event.amount,
-            marker: event.marker ? Object.assign({}, event.marker) : null
-          }))
+          .filter(event => {
+            if (!event || !allowedLockedKinds.has(event.kind) ||
+                !Number.isFinite(event.t) || event.t < 0 || event.t > playedUntilMin) return false;
+            if (event.kind === 'acuteStress' || event.kind === 'chronicStress') return Number.isFinite(event.amount);
+            if (event.kind === 'meal') return Number.isFinite(event.carbs) && event.weight > 0;
+            if (event.kind === 'activity') return typeof event.actType === 'string' && event.durationMin > 0;
+            return false;
+          })
+          .map(event => {
+            const marker = event.marker ? Object.assign({}, event.marker) : null;
+            if (event.kind === 'meal') {
+              return {
+                t: event.t,
+                kind: 'meal',
+                carbs: event.carbs,
+                protein: event.protein || 0,
+                fat: event.fat || 0,
+                weight: event.weight,
+                carbType: event.carbType || 'mixed',
+                eatTimeMin: event.eatTimeMin,
+                icon: event.icon || '🍲',
+                marker
+              };
+            }
+            if (event.kind === 'activity') {
+              return {
+                t: event.t,
+                kind: 'activity',
+                actType: event.actType,
+                intensity: event.intensity || 'Medium',
+                durationMin: event.durationMin,
+                marker
+              };
+            }
+            return {
+              t: event.t,
+              kind: event.kind,
+              amount: event.amount,
+              marker
+            };
+          })
       : [];
     lockedBoxes = (sourceMode === 'boxchallenge' && Array.isArray(data.lockedBoxes))
       ? data.lockedBoxes
@@ -2763,7 +2949,8 @@ const Editor = (function () {
           .map(incident => ({
             t: incident.t,
             cause: incident.cause,
-            bg: incident.bg
+            bg: incident.bg,
+            respawnState: incident.respawnState || null
           }))
       : [];
 

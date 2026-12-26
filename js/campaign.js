@@ -114,6 +114,18 @@ function desktopApplyDockGating(gating) {
         }
     });
 
+    // Hjælper så kampagne-gating også blokerer tastaturfokus (Tab + Enter/Space)
+    // og ikke kun CSS pointer-events.
+    const setCampaignDisabled = (el, disabled) => {
+        if (!el) return;
+        const on = !!disabled;
+        el.classList.toggle('campaign-disabled', on);
+        if (el.matches && el.matches('button, input, select, textarea')) {
+            el.disabled = on;
+        }
+        el.inert = on;
+    };
+
     // Within the insulin panel: disable fast/basal sections individually.
     // Sections use the classes .dp-insulin-fast and .dp-insulin-basal.
     const insulinPanel = document.getElementById('dock-panel-insulin');
@@ -124,17 +136,19 @@ function desktopApplyDockGating(gating) {
         const basalLabel = insulinPanel.querySelectorAll('.dp-section-label')[0]; // Basal label (first)
         const fastLabel = insulinPanel.querySelectorAll('.dp-section-label')[1];  // Fast label (second)
         const divider = insulinPanel.querySelector('.dp-divider');
-        if (fastSection) fastSection.classList.toggle('campaign-disabled', !fastAllowed);
-        if (basalSection) basalSection.classList.toggle('campaign-disabled', !basalAllowed);
-        if (fastHint) fastHint.classList.toggle('campaign-disabled', !fastAllowed);
-        if (fastLabel) fastLabel.classList.toggle('campaign-disabled', !fastAllowed);
-        if (basalLabel) basalLabel.classList.toggle('campaign-disabled', !fastAllowed);
-        if (divider) divider.classList.toggle('campaign-disabled', !fastAllowed);
+        setCampaignDisabled(fastSection, !fastAllowed);
+        setCampaignDisabled(basalSection, !basalAllowed);
+        setCampaignDisabled(fastHint, !fastAllowed);
+        setCampaignDisabled(fastLabel, !fastAllowed);
+        setCampaignDisabled(basalLabel, !basalAllowed);
+        setCampaignDisabled(divider, !fastAllowed && !basalAllowed);
 
         // Bolus dose limit: hide preset chips above maxBolusDose
         // and constrain the slider maximum. Reset to defaults when no limit is set.
         const maxDose = gating.maxBolusDose;
-        const DEFAULT_SLIDER_MAX = 10; // Default slider max (no campaign restriction)
+        const archMax = (typeof nearestArchetype === 'function' && game)
+            ? (nearestArchetype({ weight: game.weight, isf: game.ISF, icr: game.ICR })?.bolusMax || 10)
+            : 10;
         if (fastAllowed) {
             // Preset chip IDs and their doses
             const presetDoses = [
@@ -146,12 +160,12 @@ function desktopApplyDockGating(gating) {
             ];
             for (const p of presetDoses) {
                 const chip = document.getElementById(p.id);
-                if (chip) chip.classList.toggle('campaign-disabled', p.dose > maxDose);
+                setCampaignDisabled(chip, p.dose > maxDose);
             }
             // Constrain or reset the custom slider
             const slider = document.getElementById('fastInsulinSlider');
             if (slider) {
-                const effectiveMax = maxDose < Infinity ? maxDose : DEFAULT_SLIDER_MAX;
+                const effectiveMax = maxDose < Infinity ? Math.min(archMax, maxDose) : archMax;
                 slider.max = effectiveMax;
                 if (parseFloat(slider.value) > effectiveMax) {
                     slider.value = effectiveMax;
@@ -171,7 +185,7 @@ function desktopApplyDockGating(gating) {
         foodPanel.querySelectorAll('[data-row-id]').forEach(el => {
             const rowId = el.dataset.rowId;
             const disabled = allowedRows ? !allowedRows.includes(rowId) : false;
-            el.classList.toggle('campaign-disabled', disabled);
+            setCampaignDisabled(el, disabled);
         });
     }
 
@@ -181,7 +195,7 @@ function desktopApplyDockGating(gating) {
     if (motionPanel) {
         motionPanel.querySelectorAll('.intensity-chip').forEach(chip => {
             const isLocked = !!lockedIntensity && chip.dataset.intensity !== lockedIntensity;
-            chip.classList.toggle('campaign-disabled', isLocked);
+            setCampaignDisabled(chip, isLocked);
             // If this chip is the locked one — mark it selected
             if (lockedIntensity && chip.dataset.intensity === lockedIntensity) {
                 motionPanel.querySelectorAll('.intensity-chip').forEach(c => c.classList.remove('selected'));
@@ -211,8 +225,11 @@ function desktopShowEventPopup(descriptor) {
     const fc = descriptor.foodCard;
     if (fc) {
         const name = fc.nameKey ? t(fc.nameKey) : '';
+        const iconHtml = (fc.icon && /\.(png|svg|webp|jpe?g)$/i.test(fc.icon))
+            ? `<img src="${fc.icon}" alt="" style="width:44px;height:44px;object-fit:contain;">`
+            : (fc.icon || '');
         message += `<div class="popup-food-card">`
-            + `<span class="popup-food-icon">${fc.icon}</span>`
+            + `<span class="popup-food-icon">${iconHtml}</span>`
             + (name ? `<span class="popup-food-name">${name}</span>` : '')
             + `<div class="popup-food-info">`
             + `<span class="popup-food-detail">${fc.weight}g</span>`
@@ -263,6 +280,7 @@ function desktopShowLevelIntroPopup(descriptor) {
     isPaused = true;
 
     const { overlay, content } = createPopup({ contentClass: 'campaign-intro-popup' });
+    if (!isReopen) overlay.dataset.escapeBlocked = 'true';
 
     const characterHtml = getCampaignCharacterFigureHtml(descriptor.character, 'intro', '', true);
 
@@ -382,6 +400,7 @@ function desktopShowLevelCompletePopup(descriptor) {
     isPaused = true;
 
     const { overlay, content } = createPopup({ contentClass: 'campaign-complete-popup' });
+    overlay.dataset.escapeBlocked = 'true';
     const stars = descriptor.stars;
     const points = descriptor.points;
     const starBonus = descriptor.starBonus;
@@ -501,6 +520,7 @@ function desktopShowLevelFailedPopup(descriptor) {
     isPaused = true;
 
     const { overlay, content } = createPopup({ contentClass: 'campaign-failed-popup campaign-poor-pass' });
+    overlay.dataset.escapeBlocked = 'true';
 
     const characterHtml = getCampaignCharacterFigureHtml(descriptor.character, 'concern', '', true);
 
@@ -554,6 +574,7 @@ function desktopShowLevelFailedPopup(descriptor) {
 function desktopShowGameOverPopup(descriptor) {
     // Build an encouraging game-over popup around the fictional character.
     const { overlay, content } = createPopup({ contentClass: 'campaign-gameover-popup' });
+    overlay.dataset.escapeBlocked = 'true';
 
     const characterHtml = getCampaignCharacterFigureHtml(descriptor.character, 'concern', '', true);
 
@@ -733,6 +754,7 @@ const desktopHost = {
     // Physiology viewing this run = practice mode: the core then skips recording the
     // level's stars/best score (same rule as the sandbox highscore block, ui.js).
     isScoreBlocked: () => typeof trainingModeUsedThisSession !== 'undefined' && trainingModeUsedThisSession,
+    isPhysiologyOn: () => typeof showISFLine !== 'undefined' && !!showISFLine,
     // Boot a campaign run: reset, then load the (already-selected) level and
     // start the game. Mirrors the old startLevel(): resetGame, then on a short
     // delay loadLevel(currentLevelIndex) + startGame('campaign').

@@ -50,6 +50,7 @@
 //                                        // mode) was used this run — the level's stars/best
 //                                        // score are then NOT recorded (mirrors the sandbox
 //                                        // highscore block). Completion + unlock still happen.
+//     isPhysiologyOn()?,                 // valgfri: true hvis fysiologi-visning er slået til
 //   }
 // All host members except getGame are optional; missing side-effect callbacks
 // are treated as no-ops (guarded with typeof / optional-chaining) so a minimal
@@ -618,6 +619,7 @@ class CampaignCore {
 
         // --- Event tracking ---
         this.scheduledEventsFired = new Set();  // Which auto-events have been fired
+        this.lockedEventOutcomes = new Map();   // Godkendte låste auto-hændelser (til Hvad Nu Hvis)
         this.eventDirector = new CampaignEventDirector();
         this.resolvedScheduledEvents = [];
         this.resolvedTimelineMarkers = [];
@@ -703,10 +705,12 @@ class CampaignCore {
         this._dailyObjectiveDaysChecked = 0;
         this.failedObjectiveId = null;
         this.scheduledEventsFired = new Set();
+        this.lockedEventOutcomes = new Map();
         const resolvedEvents = this.eventDirector.resolve(level);
         this.resolvedScheduledEvents = resolvedEvents.scheduledEvents;
         this.resolvedTimelineMarkers = resolvedEvents.markers;
         this.pendingEventAlerts = [];
+        this.pendingDelayedTips = [];
         this.tipsShown = {};
         this.tutorialTipsPending = [];
         this.tutorialTipActive = null;
@@ -1006,9 +1010,85 @@ class CampaignCore {
         });
     }
 
+    // Beregn den faktiske portion for en autoFood-hændelse ud fra FOODS-kataloget
+    // (hvis foodKey er angivet) og karakterens kropsvægt. Børn under 45 kg får
+    // nedskaleret portionen efter samme regel som madmenuen i js/main.js.
+    resolveAutoFoodPortion(evt, sim) {
+        const catalogFood = (evt && evt.foodKey && typeof FOODS !== 'undefined' && FOODS[evt.foodKey])
+            ? FOODS[evt.foodKey]
+            : null;
+        const base = catalogFood
+            ? {
+                carbs: catalogFood.carbs,
+                protein: catalogFood.protein || 0,
+                fat: catalogFood.fat || 0,
+                weight: catalogFood.weight || 0,
+                carbType: catalogFood.carbType || 'mixed',
+                eatTimeMin: catalogFood.eatTimeMin,
+                icon: evt.icon || catalogFood.icon || '🍲',
+                childScale: catalogFood.childScale,
+                portionDecimals: catalogFood.portionDecimals || 0,
+            }
+            : {
+                carbs: evt?.carbs || 0,
+                protein: evt?.protein || 0,
+                fat: evt?.fat || 0,
+                weight: evt?.weight || 0,
+                carbType: evt?.carbType || 'mixed',
+                eatTimeMin: evt?.eatTimeMin,
+                icon: evt?.icon || '🍲',
+                childScale: evt?.childScale,
+                portionDecimals: evt?.portionDecimals || 0,
+            };
+
+        const game = sim || this._game();
+        const charWeight = Number.isFinite(game?.weight) ? game.weight : 70;
+        const shouldScaleForChild = evt?.scaleForChild !== false && charWeight < 45;
+        const scale = shouldScaleForChild
+            ? (base.childScale !== undefined
+                ? base.childScale
+                : (typeof CHILD_PORTION_SCALE === 'number' ? CHILD_PORTION_SCALE : 0.55))
+            : 1.0;
+
+        const roundMacro = (nutrient) => (typeof foodMacroAmount === 'function'
+            ? foodMacroAmount(base, nutrient, scale)
+            : Math.round((base[nutrient] || 0) * scale));
+        const carbs = roundMacro('carbs');
+        const protein = roundMacro('protein');
+        const fat = roundMacro('fat');
+
+        const scaledWeight = base.weight > 0 ? Math.round(base.weight * scale) : 0;
+        const weight = scaledWeight > 0 ? scaledWeight : (carbs + protein + fat);
+
+        let eatTimeMin = base.eatTimeMin;
+        if (!(eatTimeMin > 0)) {
+            eatTimeMin = (typeof estimateEatTimeMin === 'function')
+                ? estimateEatTimeMin({
+                    weight,
+                    carbs,
+                    protein,
+                    fat,
+                    carbType: base.carbType,
+                })
+                : Math.max(0.5, Math.min(10, weight / 50));
+        }
+        eatTimeMin = Math.max(0.1, eatTimeMin);
+
+        return {
+            carbs,
+            protein,
+            fat,
+            weight,
+            carbType: base.carbType,
+            eatTimeMin,
+            icon: base.icon,
+            scale,
+        };
+    }
+
     // Build a plain-data descriptor for an event popup and emit it to the host.
     // Returns true if the host showed a popup. The shell builds all HTML.
-    _showScheduledEventPopup(evt) {
+    _showScheduledEventPopup(evt, resolvedFood = null) {
         if (!evt.popupTitleKey || !evt.popupMessageKey) return false;
         if (typeof t !== 'function') return false;
         // Re-entrancy guard: don't stack on top of an open popup.
@@ -1031,18 +1111,16 @@ class CampaignCore {
 
         // autoFood events: provide food-card data (icon, name, weight, kcal, macros).
         // The shell builds the actual card HTML.
-        if (evt.type === 'autoFood' && evt.carbs != null) {
-            const carbs = evt.carbs || 0;
-            const protein = evt.protein || 0;
-            const fat = evt.fat || 0;
+        if (evt.type === 'autoFood' && (evt.foodKey || evt.carbs != null)) {
+            const food = resolvedFood || this.resolveAutoFoodPortion(evt);
             descriptor.foodCard = {
-                icon: evt.icon || '🍲',
+                icon: food.icon,
                 nameKey: evt.popupFoodNameKey || null,
-                weight: evt.weight || 0,
-                carbs,
-                protein,
-                fat,
-                kcal: carbs * 4 + protein * 4 + fat * 9,
+                weight: food.weight,
+                carbs: food.carbs,
+                protein: food.protein,
+                fat: food.fat,
+                kcal: Math.round(food.carbs * 4 + food.protein * 4 + food.fat * 9),
             };
         }
 
@@ -1092,14 +1170,29 @@ class CampaignCore {
 
         switch (evt.type) {
             case 'autoFood': {
-                const ate = sim.addFood(evt.carbs, evt.protein || 0, evt.fat || 0, evt.icon || '🍲',
-                    evt.weight || 0, evt.carbType || 'mixed', evt.eatTimeMin);
-                // Flying icon animation (same as when the player eats)
+                const isLockedSystemEvent = evt.lockInInsights === true;
+                const portion = this.resolveAutoFoodPortion(evt, sim);
+                const ate = sim.addFood(portion.carbs, portion.protein, portion.fat, portion.icon,
+                    portion.weight, portion.carbType, portion.eatTimeMin,
+                    { isSystemEvent: isLockedSystemEvent });
+                // Vis kun ikon, popup og tip hvis måltidet faktisk blev spist (ikke afvist ved fuld mave).
                 if (ate) {
-                    this._flyIconToGraph(evt.icon || '🍲', 'dock-panel-food');
-                }
-                if (!showEventPopup()) {
-                    showEventTip();
+                    if (isLockedSystemEvent && evt.id) {
+                        this.lockedEventOutcomes.set(evt.id, {
+                            accepted: true,
+                            carbs: portion.carbs,
+                            protein: portion.protein,
+                            fat: portion.fat,
+                            weight: portion.weight,
+                            carbType: portion.carbType,
+                            eatTimeMin: portion.eatTimeMin,
+                            icon: portion.icon,
+                        });
+                    }
+                    this._flyIconToGraph(portion.icon, 'dock-panel-food');
+                    if (!this._showScheduledEventPopup(evt, portion)) {
+                        showEventTip();
+                    }
                 }
                 break;
             }
@@ -1113,11 +1206,16 @@ class CampaignCore {
                 break;
 
             case 'autoMotion': {
+                const isLockedSystemEvent = evt.lockInInsights === true;
                 const activityType = evt.activityType || 'cardio';
                 const intensity = evt.intensity || 'Medium';
                 const durationMinutes = evt.durationMinutes || 30;
-                const ok = sim.startAktivitet(activityType, intensity, durationMinutes);
+                const ok = sim.startAktivitet(activityType, intensity, durationMinutes,
+                    { isSystemEvent: isLockedSystemEvent });
                 if (ok) {
+                    if (isLockedSystemEvent && evt.id) {
+                        this.lockedEventOutcomes.set(evt.id, { accepted: true });
+                    }
                     const typeDef = typeof AKTIVITETSTYPER !== 'undefined'
                         ? AKTIVITETSTYPER[activityType]
                         : null;
@@ -1151,6 +1249,9 @@ class CampaignCore {
                 break;
 
             case 'cgmCompressionAlarm': {
+                // KENDT BEGRÆNSNING / TODO #55 (P-03): Natlig kompressionsalarm vækker karakteren
+                // via queueCgmCompressionAlarm -> handleNightIntervention(), men eksporteres ikke
+                // endnu til Hvad Nu Hvis. Revidér hele hændelsesimplementeringen ved nye uforudsete scenarier.
                 if (typeof sim.startCgmCompression === 'function') {
                     sim.startCgmCompression(evt.dropMmol || 2.7, evt.durationMinutes || 45);
                 }
@@ -1739,13 +1840,26 @@ class CampaignCore {
         const game = sim || this._game();
         if (!game || !this.levelConfig) return [];
 
-        const supportedTypes = new Set(['acuteStress', 'chronicStress']);
+        // Bemærk (TODO #55 / P-03): 'cgmCompressionAlarm' eksporteres bevidst ikke endnu —
+        // natlig kompressionsalarm revideres samlet ved nye scenarier med uforudsete hændelser.
+        const supportedTypes = new Set(['acuteStress', 'chronicStress', 'autoFood', 'autoMotion']);
         const scheduledEvents = this.resolvedScheduledEvents || this.levelConfig.scheduledEvents || [];
         const markers = this.resolvedTimelineMarkers || this.levelConfig.markers || [];
 
         return scheduledEvents
-            .filter(event => event && event.lockInInsights === true &&
-                supportedTypes.has(event.type) && this.scheduledEventsFired.has(event.id))
+            .filter(event => {
+                if (!event || event.lockInInsights !== true ||
+                    !supportedTypes.has(event.type) ||
+                    !this.scheduledEventsFired.has(event.id)) {
+                    return false;
+                }
+                // En autoFood/autoMotion, som blev afvist i live-spillet (fx fuld mave),
+                // må ikke genafspilles i Hvad Nu Hvis.
+                if (event.type === 'autoFood' || event.type === 'autoMotion') {
+                    return !!(this.lockedEventOutcomes && this.lockedEventOutcomes.get(event.id)?.accepted);
+                }
+                return true;
+            })
             .map(event => {
                 const absoluteEventTime = this.levelStartSimTime + event.timeMinutes;
                 const linkedMarker = markers.find(marker => marker.sourceEventId === event.id);
@@ -1762,6 +1876,32 @@ class CampaignCore {
                         marker.timeMin = this.levelStartSimTime + marker.timeMinutes;
                         delete marker.timeMinutes;
                     }
+                }
+
+                if (event.type === 'autoFood') {
+                    const outcome = this.lockedEventOutcomes.get(event.id);
+                    return {
+                        t: absoluteEventTime,
+                        kind: 'meal',
+                        carbs: outcome.carbs ?? event.carbs,
+                        protein: outcome.protein ?? (event.protein || 0),
+                        fat: outcome.fat ?? (event.fat || 0),
+                        weight: outcome.weight,
+                        carbType: outcome.carbType || event.carbType || 'mixed',
+                        eatTimeMin: outcome.eatTimeMin,
+                        icon: outcome.icon || event.icon || '🍲',
+                        marker
+                    };
+                }
+                if (event.type === 'autoMotion') {
+                    return {
+                        t: absoluteEventTime,
+                        kind: 'activity',
+                        actType: event.activityType || 'cardio',
+                        intensity: event.intensity || 'Medium',
+                        durationMin: event.durationMinutes || 30,
+                        marker
+                    };
                 }
 
                 return {
@@ -2004,6 +2144,15 @@ function _tipHasActionFromLog(sim, key) {
     return !!(sim && sim.logHistory && sim.logHistory.some(e => e.type === logType));
 }
 
+// Aflæs fysiologi-visning via host-adapteren, med fallback til global showISFLine.
+function _isPhysiologyOn(ctx) {
+    const core = _activeCampaignCore(ctx);
+    if (core && core.host && typeof core.host.isPhysiologyOn === 'function') {
+        return !!core.host.isPhysiologyOn();
+    }
+    return !!(typeof showISFLine !== 'undefined' && showISFLine);
+}
+
 function _tipShouldShow(tip, sim, ctx) {
     const core = _activeCampaignCore(ctx);
 
@@ -2128,7 +2277,16 @@ function _tipShouldShow(tip, sim, ctx) {
             const riseRate = elapsed > 0 && Number.isFinite(currentBG) && Number.isFinite(earlierBG)
                 ? (currentBG - earlierBG) / elapsed
                 : 0;
-            triggered = actual < (tip.triggerValue * required) && riseRate > 0.02;
+            // Undlad at udløse basalLow hvis ingen basaldosis nogensinde er givet
+            // (ellers ville tippet skrive "for ? timer siden" på fx Bane 2).
+            const basalDoses = sim.activeLongInsulin || [];
+            const latestActiveInjection = basalDoses.reduce((latest, dose) =>
+                Number.isFinite(dose.injectionTime) ? Math.max(latest, dose.injectionTime) : latest,
+            -Infinity);
+            const latestKnownInjection = Number.isFinite(latestActiveInjection)
+                ? latestActiveInjection
+                : (Number.isFinite(sim.lastBasalInjectionTime) ? sim.lastBasalInjectionTime : -Infinity);
+            triggered = Number.isFinite(latestKnownInjection) && actual < (tip.triggerValue * required) && riseRate > 0.02;
             break;
         }
         case 'noSpeedUsed':
@@ -2177,7 +2335,18 @@ function _tipShouldShow(tip, sim, ctx) {
             triggered = _tipCountActiveSymptomGroups(sim) >= tip.triggerValue;
             break;
         case 'physiologyOn':
-            triggered = !!(typeof showISFLine !== 'undefined' && showISFLine);
+            triggered = _isPhysiologyOn(ctx);
+            break;
+        case 'cgmCompressionActive':
+            triggered = !!(sim && sim.cgmCompressionUntil && sim.totalSimMinutes < sim.cgmCompressionUntil);
+            break;
+        case 'cgmSensorLossActive':
+            triggered = !!(sim && typeof sim.getCgmSensorStatus === 'function'
+                && (sim.getCgmSensorStatus() === 'offline' || sim.getCgmSensorStatus() === 'warmup'));
+            break;
+        case 'cgmSelfTestActive':
+            triggered = !!(sim && typeof sim.getCgmSensorStatus === 'function'
+                && sim.getCgmSensorStatus() === 'checking');
             break;
     }
 
@@ -2276,10 +2445,26 @@ function _tipEvaluateCondition(condition, sim, ctx) {
             // or kit). Used by gameplay hints (e.g. the pause tip) that only make
             // sense once the player has started interacting.
             return !!(sim && sim.logHistory && sim.logHistory.length > 0);
+        case 'basalActive': {
+            const required = (sim && sim.hovorkaSteadyStateBasalRate) || 0;
+            const actual = (sim && sim.basalInsulinRate) || 0;
+            return required > 0 && actual >= 0.7 * required;
+        }
+        case 'noRecentFood': {
+            if (!sim) return true;
+            if ((sim.cob || 0) >= 5) return false;
+            if (Array.isArray(sim.logHistory)) {
+                const hasRecentFood = sim.logHistory.some(
+                    e => e.type === 'food' && (sim.totalSimMinutes - e.time) < 120
+                );
+                if (hasRecentFood) return false;
+            }
+            return true;
+        }
         case 'physiologyOff':
-            return !(typeof showISFLine !== 'undefined' && showISFLine);
+            return !_isPhysiologyOn(ctx);
         case 'physiologyOn':
-            return !!(typeof showISFLine !== 'undefined' && showISFLine);
+            return _isPhysiologyOn(ctx);
         default:
             return true;
     }
@@ -2338,9 +2523,12 @@ function _tipCommitShown(tip, sim, ctx) {
         runtimeVars.characterName = activeCharacter.name;
         if (tip.triggerType === 'basalLow') {
             const basalDoses = sim.activeLongInsulin || [];
-            const latestInjection = basalDoses.reduce((latest, dose) =>
+            const latestActiveInjection = basalDoses.reduce((latest, dose) =>
                 Number.isFinite(dose.injectionTime) ? Math.max(latest, dose.injectionTime) : latest,
             -Infinity);
+            const latestInjection = Number.isFinite(latestActiveInjection)
+                ? latestActiveInjection
+                : (Number.isFinite(sim.lastBasalInjectionTime) ? sim.lastBasalInjectionTime : -Infinity);
             runtimeVars.hoursSinceBasal = Number.isFinite(latestInjection)
                 ? Math.max(0, Math.round((sim.totalSimMinutes - latestInjection) / 60))
                 : '?';

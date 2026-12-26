@@ -5286,7 +5286,7 @@ body {
     margin-bottom: 10px;
 }
 
-/* --- Activity type chips (cardio, strength, mixed, relaxation) --- */
+/* --- Activity type chips (cardio, strength, mixed) --- */
 /* Activity type chips: same layout as preset-chip (emoji 24px, name, key) */
 .activity-type-chip {
     flex: 1;

@@ -1319,20 +1319,18 @@ test('HAAF recovery: hypoArea decreases when BG > 4.0', () => {
 // TEST 10: ACTIVITY SYSTEM — Four activity types with correct physiology
 // =============================================================================
 //
-// Tests the activity system with 4 types:
+// Tests the activity system with 3 types:
 //   - Cardio: BG drops (GLUT4 + insulin sensitivity)
 //   - Strength training: response depends on intensity and insulin context
 //   - Mixed sport: BG relatively stable (weighted cardio+anaerobic)
-//   - Relaxation: reduces stress, lowers BG slightly
 //
 // Scientific basis:
 //   - Riddell et al. 2017 (Lancet): aerobic -> BG down, mixed -> often more stable
 //   - Young et al. 2023: EGP and non-insulin-mediated uptake both rise during resistance work
 //   - Yardley et al. 2013: resistance exercise produced a smaller fall than aerobic exercise
-//   - PMC10534311: mindfulness reduces stress -> better glycaemic control
 // =============================================================================
 
-console.log('\n--- Test 10: Activity system (4 types) ---');
+console.log('\n--- Test 10: Activity system (3 types) ---');
 
 test('60 min styrke: dateret karakterisering af standardprofil, ikke klinisk target', () => {
     const intensities = [
@@ -1425,39 +1423,12 @@ test('Mixed sport causes less BG change than pure cardio', () => {
         `Mixed BG drop (${blandetDrop.toFixed(2)}) must be less than cardio (${cardioDrop.toFixed(2)})`);
 });
 
-test('Relaxation reduces stress level', () => {
+test('Afslapning/yoga er fjernet fra aktivitetstyperne', () => {
     const sim = createCleanSimulator();
-    // Add some stress first
-    sim.acuteStressLevel = 0.2;
-    sim.chronicStressLevel = 0.1;
-
-    sim.startAktivitet('afslapning', 'Medium', 30);
-    simulateMinutes(sim, 30);
-
-    assert(sim.acuteStressLevel < 0.15,
-        `Acute stress after relaxation (${sim.acuteStressLevel.toFixed(3)}) must be reduced (<0.15)`);
-});
-
-test('Relaxation gives only a small active GLUT4 effect during yoga/stretching', () => {
-    const simRelax = createCleanSimulator();
-    simRelax.startAktivitet('afslapning', 'Medium', 30);
-    simulateMinutes(simRelax, 20);
-    const e1Relax = simRelax.hovorka.state[11]; // E1: active muscle glucose uptake
-
-    const simQuiet = createCleanSimulator();
-    simQuiet.startAktivitet('afslapning', 'Lav', 30);
-    simulateMinutes(simQuiet, 20);
-    const e1Quiet = simQuiet.hovorka.state[11];
-
-    const simCardio = createCleanSimulator();
-    simCardio.startAktivitet('cardio', 'Medium', 30);
-    simulateMinutes(simCardio, 20);
-    const e1Cardio = simCardio.hovorka.state[11];
-
-    assert(e1Relax > e1Quiet + 0.0001,
-        `Medium relaxation E1 (${e1Relax.toFixed(4)}) must be slightly above quiet relaxation (${e1Quiet.toFixed(4)})`);
-    assert(e1Relax < e1Cardio * 0.05,
-        `Medium relaxation E1 (${e1Relax.toFixed(4)}) must stay <5% of cardio E1 (${e1Cardio.toFixed(4)})`);
+    assert(sim.startAktivitet('afslapning', 'Lav', 30) === false,
+        'startAktivitet skal afvise den fjernede type afslapning');
+    assert(sim.engine.startActivity({ type: 'afslapning', intensity: 'Lav', durationMin: 30 }) === false,
+        'startActivity skal afvise den fjernede type afslapning');
 });
 
 test('Stop function works — post-exercise effects begin', () => {
@@ -1599,7 +1570,7 @@ test('Resalat beta-flux skalerer med vægt omkring 70-kg-referencepersonen', () 
         '100-kg beta skal følge vægtforholdet 100/70');
 });
 
-test('Young 2023: 45 min medium styrke balancerer EGP og ikke-insulinmedieret optagelse', () => {
+test('45 min medium styrke: leverproduktion, kontraktionsoptag og nettovirkning på BG', () => {
     const engine = createExerciseCalibrationEngine();
     const startBG = engine.trueBG;
     const baselineEGP = engine.hovorka._lastEGP || engine.hovorka.EGP_0;
@@ -1616,8 +1587,9 @@ test('Young 2023: 45 min medium styrke balancerer EGP og ikke-insulinmedieret op
             engine.hovorka.V_G;
     }
 
-    // Young et al.: EGP AUC +1,04 (95% CI 0,65-1,43) mmol/L og
-    // NIMGU AUC +1,26 (0,41-2,10) mmol/L; middel-BG var uændret.
+    // Young et al. (2023) fandt +1,04 mmol/L for leverproduktion (95 % KI
+    // 0,65-1,43) og +1,26 (0,41-2,10) for det samlede glukoseoptag.
+    // Grænserne for kontraktionsoptag alene er interne modelkrav.
     assertInRange(egpAucMmolPerL, 0.65, 1.43,
         '45-minutters styrke: ekstra EGP-AUC');
     assertInRange(contractionAucMmolPerL, 0.80, 1.70,
@@ -1774,9 +1746,7 @@ test('Ablation: optagelse, leverrespons, følsomhed og glykogen kan slås fra hv
         glycogenUseScaling: 0,
         hepaticDriveRate: { Medium: 0 },
         hepaticDriveCeiling: { Medium: 0 },
-        kcalPerMin: { Medium: 7 },
-        stressReduction: 0,
-        vasodilatation: 0
+        kcalPerMin: { Medium: 7 }
     };
     const variants = {
         uptake: { ...baseType, contractionUptakeScaling: 1 },
@@ -2011,13 +1981,15 @@ test('Estimated liver reserve recovers via gluconeogenesis + high-BG food proxy'
     sim.stopAktivitet();
     const depletedGrams = sim.liverGlycogenGrams;
 
-    // Normalise BG (simulate a meal) and let glycogen recover
+    // Normalise BG and simulate active portal meal absorption (~0.5 g/min) so glycogen recovers
     sim.hovorka.state[4] = 8.0 * sim.hovorka.V_G;
     sim.trueBG = 8.0;
     sim.acuteStressLevel = 0;
-    for (let i = 0; i < 180; i++) { // 3 hours at BG=8.0
+    sim.hovorka._lastUG = 0.5 / 0.180;
+    for (let i = 0; i < 180; i++) { // 3 hours at BG=8.0 with portal meal absorption
         sim.updateStressHormones(1.0);
     }
+    sim.hovorka._lastUG = 0;
 
     assert(sim.liverGlycogenGrams > depletedGrams + 10,
         `Hepatic glycogen must rise significantly at BG=8.0 (was ${sim.liverGlycogenGrams.toFixed(1)}g, depleted: ${depletedGrams.toFixed(1)}g)`);
@@ -3432,23 +3404,6 @@ test('Styrke: 24-timers PEIS svarer til cirka 12% større muskel-disposal', () =
         'Styrke-PEIS ved 24 timer skal give cirka 12% større muskel-disposal');
 });
 
-test('Afslapning: PEIS-skalaer 0 giver intet efterfølgende ISF-boost', () => {
-    const sim = createCleanSimulator();
-    setSimulatorBG(sim, 7.0);
-    const baseISF = sim.ISF;
-    const isfBefore = sim.currentISF;
-    sim.startAktivitet('afslapning', 'Medium', 30);
-    simulateMinutes(sim, 30);
-    // Afslapning may give vasodilatation during, but no post-exercise ISF
-    simulateMinutes(sim, 10); // 10 min after
-    const isfAfter = sim.currentISF;
-
-    // Bør være nær baseline, fordi alle tre PEIS-skalaer er 0.
-    const ratio = isfAfter / isfBefore;
-    assert(ratio < 1.05,
-        `Relaxation: post-exercise ISF ratio (${ratio.toFixed(3)}) should be near 1.0 (<1.05, no e2 boost)`);
-});
-
 test('Daily exercise accumulation: two sessions 24h apart give overlapping boost', () => {
     // To simulatorer: én med 2 sessioner, én med kun 1 (den anden)
     const simTwo = createCleanSimulator();
@@ -3525,16 +3480,6 @@ test('Motion tømmer pool (høj cardio hurtigere end lav)', () => {
         `Høj intensitet skal tømme >3× mere end lav (høj=${depletedHoj.toFixed(1)}g, lav=${depletedLav.toFixed(1)}g)`);
     assert(depletedHoj > 50 && depletedHoj < 140,
         `60 min høj cardio skal tømme 50-140g (fik ${depletedHoj.toFixed(1)}g)`);
-});
-
-test('Afslapning tømmer IKKE pool (glycogenUseScaling=0)', () => {
-    const sim = createCleanSimulator();
-    const capBefore = sim.muscleGlycogenGrams;
-    sim.startAktivitet('afslapning', 'Medium', 30);
-    simulateMinutes(sim, 30);
-    const capAfter = sim.muscleGlycogenGrams;
-    assert(Math.abs(capBefore - capAfter) < 0.5,
-        `Afslapning må ikke tømme pool (før=${capBefore.toFixed(1)}, efter=${capAfter.toFixed(1)})`);
 });
 
 test('Pool genopfyldes post-exercise (fast phase + slow phase)', () => {
@@ -4000,14 +3945,9 @@ test('GLUCAGON 8 — Lever-glykogen recovery efter injektion: med mad fyldes poo
         `Lever skal være re-fyldt efter mad: gik fra ${liverAfterGlucagon.toFixed(2)} til ${sim.liverGlycogenGrams.toFixed(2)}`);
 });
 
-test('GLUCAGON 9 — Lever-recovery efter injektion: pool genopfyldes når insulin og BG tillader storage', () => {
-    // Verificerer at lever-poolen RECOVERS efter glucagon-injektionens drain.
-    // Hastigheden afhænger af:
-    //   - GNG-baseline: ~6 g/t (Roden 2001) — altid aktiv ved insulin
-    //   - postprandialStorage: ~22 g/t ved BG=8 — aktiv når BG > 5 og insulin
-    //   - Drain: basal glycogenolysis ~6 g/t + stress
-    // Uden insulin er insulinSynthGate=0 → ingen storage → ingen recovery.
-    // I dette test simulerer vi post-hypo med basal insulin tilbage on board.
+test('GLUCAGON 9 — Uden mad genopfyldes lever-glykogen IKKE kunstigt under faste', () => {
+    // Fysiologisk (Rothman 1991, P-10): euglykæmisk faste uden kulhydratindtag
+    // fylder ikke leverens glykogenlager op igen efter glukagon.
     const sim = createCleanSimulator();
     sim.liverGlycogenGrams = 90;
     setSimulatorBG(sim, 2.5);
@@ -4016,19 +3956,15 @@ test('GLUCAGON 9 — Lever-recovery efter injektion: pool genopfyldes når insul
     for (let i = 0; i < 50; i++) simulateMinutes(sim, 1);
     const liverAfterGlucagon = sim.liverGlycogenGrams;
 
-    // Tilføj basal insulin og lad BG normalisere
+    // Tilføj basal insulin og lad BG ligge i normal fastezone (5.5 mmol/L) uden mad
     sim.addLongInsulin(10);
     setSimulatorBG(sim, 5.5);
-    // Vent 6 t uden mad
     for (let i = 0; i < 6 * 60; i++) simulateMinutes(sim, 1);
 
-    const recovered = sim.liverGlycogenGrams - liverAfterGlucagon;
-    // Verificér at recovery faktisk skete (netto positiv)
-    assert(recovered > 0,
-        `Lever-pool skal genoprette efter injektion, fik kun ${recovered.toFixed(2)} g`);
-    // Cap ved fysiologisk max
-    assert(sim.liverGlycogenGrams <= 120,
-        `Pool må ikke overstige LIVER_GLYCOGEN_MAX=120 g, fik ${sim.liverGlycogenGrams.toFixed(2)}`);
+    assert(sim.liverGlycogenGrams <= liverAfterGlucagon,
+        `Faste uden mad må ikke genopfylde lever-glykogen (efter glukagon=${liverAfterGlucagon.toFixed(2)} g, efter 6 t faste=${sim.liverGlycogenGrams.toFixed(2)} g)`);
+    assert(sim.liverGlycogenGrams >= 0 && sim.liverGlycogenGrams <= sim.engine.LIVER_GLYCOGEN_MAX,
+        `Pool skal blive inden for [0, ${sim.engine.LIVER_GLYCOGEN_MAX.toFixed(1)}] g, fik ${sim.liverGlycogenGrams.toFixed(2)}`);
 });
 
 test('GLUCAGON 7 — Klinisk scenarie med IOB (insulin-induceret hypo): BG-stigning matcher Carstensen 1994 (+3-8 mmol/L)', () => {

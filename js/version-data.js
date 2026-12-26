@@ -17,9 +17,39 @@
 // =============================================================================
 
 const APP_VERSION_INFO = {
-    version: '0.9.130-beta',
-    date: '2026-10-25',
+    version: '0.9.131-beta',
+    date: '2026-12-26',
     history: [
+        {
+            version: '0.9.131-beta',
+            date: '2026-12-26',
+            features: {
+                da: [
+                    'Mobiludgaven viser nu advarsel ved hurtigt faldende blodsukker samt hændelses-popups med madkort.'
+                ],
+                en: [
+                    'The mobile shell now shows rapid-drop warnings and event popups with food cards.'
+                ]
+            },
+            fixes: {
+                da: [
+                    'Basal-insulin fortsætter nu stabilt hen over midnat i stedet for at falde ud ved døgnets skift.',
+                    'Hvad Nu Hvis følger nu hele dit forløb mere præcist — også ved banestart midt på dagen og på tværs af mistede liv i Box Challenge — og viser låste banehændelser med forklaring.',
+                    'Tid i målområdet undervejs i en kampagnebane opgøres nu over hele banen ligesom slutstjernerne, og kage og pizza i Bane 10 følger madmenuen med børneportioner til mindre karakterer.',
+                    'Pointvisning, zonelyde og tips følger nu kun synlige CGM-målinger og aktiv fysiologi, og intro-touren kan åbnes fra Hjælp midt i et spil uden at forstyrre kurven eller lyden.',
+                    'Leverens glykogenlager skalerer nu med kropsvægt og fyldes ikke længere op uden mad under faste, og den udgåede afslapningsaktivitet er fjernet helt.',
+                    'Dansk og engelsk er nu mere ensartet på grafer, hastigheder og i Hvad Nu Hvis.'
+                ],
+                en: [
+                    'Basal insulin now stays steady across midnight instead of dropping at day change.',
+                    'What If now follows your session more accurately — including midday level starts and across lost lives in Box Challenge — and marks fixed scenario events with a lock and explanation.',
+                    'Time in range during a Campaign level now covers the whole level just like the final stars, and cake and pizza in Level 10 match the food menu with child portions for smaller characters.',
+                    'Live points, zone sounds and tips now follow only visible CGM readings and active physiology, and the intro tour can be opened from Help mid-game without disrupting the live curve or audio.',
+                    'Liver glycogen now scales with body weight and no longer refills without food during fasting, and the retired relaxation activity has been fully removed.',
+                    'Danish and English labels are now more consistent across graphs, speed controls and What If.'
+                ]
+            }
+        },
         {
             version: '0.9.130-beta',
             date: '2026-10-25',
@@ -30,14 +60,6 @@ const APP_VERSION_INFO = {
             fixes: {
                 da: ['Tydelige dagsangivelser gør det lettere at orientere sig, når du ruller gennem Hvad Nu Hvis.', 'Portionsangivelser og kampagnens highscorekort er lettere at læse.'],
                 en: ['Clear day labels make it easier to navigate while scrolling through What If.', 'Portion labels and Campaign highscore cards are easier to read.']
-            }
-        },
-        {
-            version: '0.9.126-beta',
-            date: '2026-09-22',
-            features: {
-                da: ['Græsk yoghurt med nødder er kommet i madpanelet som et nyt alternativ til måltider med mange kulhydrater.'],
-                en: ['Greek yogurt with nuts has joined the food panel as a new alternative to meals with more carbohydrate.']
             }
         },
         {

@@ -56,8 +56,97 @@ var KCAL_PER_KG_WEIGHT = 7700;                           // weight<->calorie con
 // desktop). Minimal stubs absorb the writes; the mobile HUD reads game state directly.
 var normoPointsWeighting = { textContent: '' };
 var pointsBadge = { classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } } };
-var steepDropWarningDiv = { style: {} };
-function showPopup() {}                                  // engine warning popups (DKA etc.) — not surfaced on mobile yet
+var steepDropWarningDiv = (typeof document !== 'undefined' && document.getElementById('steepDropWarning')) || { style: {} };
+var _eventPopupPausedGame = false;
+
+function showMobileEventPopup(opts) {
+  if (typeof document === 'undefined') return false;
+  var overlay = document.getElementById('eventPopupOverlay');
+  if (!overlay) return false;
+  if (mobileHost && mobileHost.isPopupOpen()) return false;
+
+  var shouldPause = opts.shouldPause !== false;
+  if (shouldPause && !isPaused) {
+    _eventPopupPausedGame = true;
+    isPaused = true;
+    if (typeof updateSpeedUI === 'function') updateSpeedUI();
+  } else {
+    _eventPopupPausedGame = false;
+  }
+
+  var titleEl = document.getElementById('epTitle');
+  var bodyEl = document.getElementById('epBody');
+  var foodEl = document.getElementById('epFoodCard');
+
+  if (titleEl) {
+    titleEl.textContent = opts.title || '';
+    titleEl.classList.toggle('ep-danger', !!opts.isDanger);
+  }
+  if (bodyEl) {
+    bodyEl.innerHTML = opts.htmlMessage || '';
+  }
+  if (foodEl) {
+    var fc = opts.foodCard;
+    if (fc) {
+      var name = (fc.nameKey && typeof t === 'function') ? t(fc.nameKey) : '';
+      var carbs = Number(fc.carbs) || 0;
+      var protein = Number(fc.protein) || 0;
+      var fat = Number(fc.fat) || 0;
+      var iconHtml = '';
+      if (fc.icon && /\.(png|svg|webp|jpe?g)$/i.test(fc.icon)) {
+        var iconSrc = (fc.icon.indexOf('../') === 0 || fc.icon.indexOf('http') === 0) ? fc.icon : '../' + fc.icon;
+        iconHtml = '<img src="' + iconSrc + '" alt="">';
+      } else {
+        iconHtml = fc.icon || '';
+      }
+      foodEl.innerHTML =
+        '<div class="ep-food-icon">' + iconHtml + '</div>' +
+        (name ? '<div class="ep-food-name">' + name + '</div>' : '') +
+        '<div class="ep-food-info"><span>' + (fc.weight || 0) + ' g</span><span>' + (fc.kcal || 0) + ' kcal</span></div>' +
+        '<div class="ep-food-macro-bar">' +
+          '<span class="ep-mb-carb" style="flex:' + carbs + '"></span>' +
+          '<span class="ep-mb-protein" style="flex:' + protein + '"></span>' +
+          '<span class="ep-mb-fat" style="flex:' + fat + '"></span>' +
+        '</div>' +
+        '<div class="ep-food-macro-labels">' +
+          '<span class="ep-ml-carb" style="flex:' + carbs + '">' + carbs + 'g</span>' +
+          '<span class="ep-ml-protein" style="flex:' + protein + '">' + protein + 'g</span>' +
+          '<span class="ep-ml-fat" style="flex:' + fat + '">' + fat + 'g</span>' +
+        '</div>';
+      foodEl.hidden = false;
+    } else {
+      foodEl.innerHTML = '';
+      foodEl.hidden = true;
+    }
+  }
+
+  overlay.classList.add('open');
+  return true;
+}
+
+function closeMobileEventPopup() {
+  var overlay = document.getElementById('eventPopupOverlay');
+  if (overlay) overlay.classList.remove('open');
+  if (_eventPopupPausedGame && game && !game.isGameOver) {
+    _eventPopupPausedGame = false;
+    isPaused = false;
+    if (typeof lastFrameTime !== 'undefined') lastFrameTime = 0;
+    if (typeof updateSpeedUI === 'function') updateSpeedUI();
+  } else {
+    _eventPopupPausedGame = false;
+  }
+}
+
+function showPopup(title, message, isGameOverPopup, isEventPopup, isInfoPopup, shouldPause) {
+  if (isGameOverPopup) return;
+  showMobileEventPopup({
+    title: title || '',
+    htmlMessage: message || '',
+    foodCard: null,
+    shouldPause: shouldPause !== false,
+    isDanger: !isEventPopup && !isInfoPopup
+  });
+}
 function updateUI() {}                                   // engine UI hook; the mobile HUD uses updateHud() instead
 // playSound() and appSettings come from sounds.js (loaded first); not shimmed here.
 // showGameOverPopup() is defined below (real mobile overlay), not a noop.
@@ -106,14 +195,23 @@ var mobileHost = {
   // stack an event popup on top (and falls back to a graph tip instead).
   isPopupOpen: function () {
     return !!document.querySelector(
-      '#onboarding.open, #gameOverOverlay.open, #campaignResult.open, #campaignIntro.open, #levelSelect.open, .sheet.open'
+      '#onboarding.open, #gameOverOverlay.open, #campaignResult.open, #campaignIntro.open, #levelSelect.open, #eventPopupOverlay.open, .sheet.open'
     );
   },
   emitGating: function (gatingState) { mobileApplyGating(gatingState); },
-  // Event popups are deferred on mobile: returning false makes the core fall back
-  // to a graph tip (rendered by syncTipBar via the tip bar). The re-entrancy
-  // guard above is still honoured. See the return report for the rationale.
-  emitPopup: function (/* descriptor */) { return false; },
+  // Event-popups vises nu i mobilens egen modal (pauser spillet når shouldPause !== false).
+  // Returnerer false hvis en anden popup/sheet er åben, så kernen falder tilbage til et tip.
+  emitPopup: function (descriptor) {
+    if (!descriptor || !descriptor.titleKey || !descriptor.messageKey) return false;
+    if (typeof t !== 'function') return false;
+    return showMobileEventPopup({
+      title: t(descriptor.titleKey),
+      htmlMessage: t(descriptor.messageKey, descriptor.textVars || {}),
+      foodCard: descriptor.foodCard || null,
+      shouldPause: descriptor.shouldPause !== false,
+      isDanger: false
+    });
+  },
   emitScreen: function (descriptor) {
     switch (descriptor.kind) {
       case 'intro':       showCampaignIntro(descriptor); break;
@@ -134,7 +232,8 @@ var mobileHost = {
   // Physiology viewing this run = practice mode: the core then skips recording the
   // level's stars/best score (same rule as the sandbox highscore block). Set by the
   // loop via trainingModeUsedThisSession, reset in restartGame/startCampaign.
-  isScoreBlocked: function () { return !!trainingModeUsedThisSession; }
+  isScoreBlocked: function () { return !!trainingModeUsedThisSession; },
+  isPhysiologyOn: function () { return isPhysiologyOn(); }
 };
 var campaignEngine = (typeof CampaignCore === 'function') ? new CampaignCore(mobileHost) : null;
 window.campaignEngine = campaignEngine;
@@ -179,18 +278,27 @@ function updateHud() {
     var ipts = document.getElementById('points'); if (ipts) ipts.innerHTML = dash;
     return;
   }
+  var sensorStatus = (typeof game.getCgmSensorStatus === 'function') ? game.getCgmSensorStatus() : 'active';
+  var cgmActive = sensorStatus === 'active';
   var bg = game.cgmBG;
   var zone = (typeof getBGZone === 'function') ? getBGZone(bg) : 'target';
   var bgEl = document.getElementById('bgValue');
-  bgEl.textContent = (typeof displayBG === 'function') ? displayBG(bg) : bg.toFixed(1);
-  // Zone colour via class (desktop parity), not inline style.color.
-  bgEl.classList.remove('bg-target', 'bg-elevated', 'bg-danger', 'bg-offline');
-  bgEl.classList.add(ZONE_NUM_CLASS[zone] || 'bg-target');
-  // BG-hero panel glow follows the same zone (desktop #cgm-hero.glow-*).
   var heroEl = document.getElementById('cgm-hero');
-  if (heroEl) {
-    heroEl.classList.remove('glow-target', 'glow-elevated', 'glow-danger');
-    heroEl.classList.add(ZONE_GLOW_CLASS[zone] || 'glow-target');
+  var trendEl = document.getElementById('bgTrend');
+  if (!cgmActive) {
+    bgEl.textContent = '---';
+    bgEl.classList.remove('bg-target', 'bg-elevated', 'bg-danger', 'bg-offline');
+    bgEl.classList.add('bg-offline');
+    if (heroEl) heroEl.classList.remove('glow-target', 'glow-elevated', 'glow-danger');
+    if (trendEl) { trendEl.textContent = ''; trendEl.style.color = 'var(--text-muted)'; }
+  } else {
+    bgEl.textContent = (typeof displayBG === 'function') ? displayBG(bg) : bg.toFixed(1);
+    bgEl.classList.remove('bg-target', 'bg-elevated', 'bg-danger', 'bg-offline');
+    bgEl.classList.add(ZONE_NUM_CLASS[zone] || 'bg-target');
+    if (heroEl) {
+      heroEl.classList.remove('glow-target', 'glow-elevated', 'glow-danger');
+      heroEl.classList.add(ZONE_GLOW_CLASS[zone] || 'glow-target');
+    }
   }
 
   // Samme levende karakterportræt som på desktop. Resolveren i archetypes.js
@@ -200,8 +308,7 @@ function updateHud() {
   // Trend arrow — rate of change over a 30-min window, averaging the two readings at
   // each end for noise robustness (mirrors desktop updateCgmTrendArrow in js/ui.js).
   // A raw 2-point delta was too jumpy: it flipped ↓↑ on every new reading.
-  var trendEl = document.getElementById('bgTrend');
-  if (trendEl && cgmDataPoints.length >= 4 && typeof cgmTrendForRate === 'function') {
+  if (cgmActive && trendEl && cgmDataPoints.length >= 4 && typeof cgmTrendForRate === 'function') {
     var nowT = cgmDataPoints[cgmDataPoints.length - 1].time;
     var tp = cgmDataPoints.filter(function (p) { return p.time >= nowT - 30; });
     if (tp.length >= 4) {
@@ -216,7 +323,7 @@ function updateHud() {
     }
   }
 
-  document.getElementById('iob').textContent = (game.iob || 0).toFixed(1);
+  document.getElementById('iob').textContent = ((game.displayIOB != null ? game.displayIOB : game.iob) || 0).toFixed(1);
   document.getElementById('cob').textContent = Math.round(game.cob || 0);
 
   var tod = Math.floor(game.timeInMinutes);              // minutes since midnight
@@ -233,28 +340,45 @@ function updateHud() {
     if (dw) { dw.classList.toggle('is-night', night); dw.classList.toggle('is-day', !night); }
   }
 
-  // Points: number in .sfv-num + an EMPTY unit column so it lines up under the unit-bearing values.
-  document.getElementById('points').innerHTML = '<span class="sfv-num">' + Math.round(game.normoPoints || 0).toLocaleString('da-DK') + '</span><span class="stats-frag-unit"></span>';
+  // Points: vises kun når CGM'en er aktiv, så live-point ikke afslører skjult trueBG (U-16).
+  document.getElementById('points').innerHTML = cgmActive
+    ? '<span class="sfv-num">' + Math.round(game.normoPoints || 0).toLocaleString('da-DK') + '</span><span class="stats-frag-unit"></span>'
+    : '<span class="sfv-num">—</span><span class="stats-frag-unit"></span>';
 
-  // TIR + average BG from the CGM history (live)
-  if (cgmDataPoints.length) {
-    var inRange = 0, sum = 0;
-    for (var i = 0; i < cgmDataPoints.length; i++) {
-      var v = cgmDataPoints[i].value; sum += v;
-      if (v >= 4 && v <= 10) inRange++;
+  // Fælles TIR og gennemsnitligt blodsukker via Simulator.getHudStats().
+  // I kampagne dækker vinduet hele banen fra banestart (samme grundlag som
+  // calculateStars()), mens Sandkasse og Box Challenge bruger rullende 24 timer.
+  var hudStats = (typeof game.getHudStats === 'function') ? game.getHudStats() : null;
+  var tirEl = document.getElementById('tir');
+  var avgEl = document.getElementById('avgBg');
+  if (hudStats) {
+    var tirPct = Math.round(hudStats.tirPct);
+    if (tirEl) {
+      tirEl.innerHTML = '<span class="sfv-num">' + tirPct + '</span><span class="stats-frag-unit">%</span>';
+      // TIR farves efter publiceret referencemål (Battelino 2019, samme som desktop):
+      // >=70% grøn, >=50% orange, ellers rød.
+      tirEl.style.color = tirPct >= 70 ? 'var(--green)' : tirPct >= 50 ? 'var(--orange)' : 'var(--red)';
     }
-    var tirPct = Math.round(100 * inRange / cgmDataPoints.length);
-    var tirEl = document.getElementById('tir');
-    tirEl.innerHTML = '<span class="sfv-num">' + tirPct + '</span><span class="stats-frag-unit">%</span>';
-    // TIR coloured by a published reference threshold (Battelino 2019, same as desktop): >=70%
-    // good (green), >=50% borderline (orange), else poor (red) — like the zone-coloured BG.
-    tirEl.style.color = tirPct >= 70 ? 'var(--green)' : tirPct >= 50 ? 'var(--orange)' : 'var(--red)';
-    var avg = sum / cgmDataPoints.length;
-    var avgEl = document.getElementById('avgBg');
-    var avgUnit = (typeof bgUnitLabel === 'function') ? bgUnitLabel() : 'mmol/L';
-    avgEl.innerHTML = '<span class="sfv-num">' + ((typeof displayBG === 'function') ? displayBG(avg) : avg.toFixed(1)) + '</span><span class="stats-frag-unit">' + avgUnit + '</span>';
-    var avgZone = (typeof getBGZone === 'function') ? getBGZone(avg) : 'target';
-    avgEl.style.color = ZONE_VAR[avgZone];          // BSgns coloured by zone, like the hero BG
+    if (avgEl) {
+      if (Number.isFinite(hudStats.avgCgm)) {
+        var avgUnit = (typeof bgUnitLabel === 'function') ? bgUnitLabel() : 'mmol/L';
+        avgEl.innerHTML = '<span class="sfv-num">' + ((typeof displayBG === 'function') ? displayBG(hudStats.avgCgm) : hudStats.avgCgm.toFixed(1)) + '</span><span class="stats-frag-unit">' + avgUnit + '</span>';
+        var avgZone = (typeof getBGZone === 'function') ? getBGZone(hudStats.avgCgm) : 'target';
+        avgEl.style.color = ZONE_VAR[avgZone];
+      } else {
+        avgEl.innerHTML = '—';
+        avgEl.style.color = 'var(--text-muted)';
+      }
+    }
+  } else {
+    if (tirEl) {
+      tirEl.innerHTML = '—';
+      tirEl.style.color = 'var(--text-muted)';
+    }
+    if (avgEl) {
+      avgEl.innerHTML = '—';
+      avgEl.style.color = 'var(--text-muted)';
+    }
   }
 
   // kcal balance (net consumed - burned) — drives the weight game-over criterion.
@@ -584,8 +708,8 @@ function renderGraph() {
         for (var a2 = 0; a2 < ip.length; a2++) { var yb = cY + bH(ip[a2].b); if (a2 === 0) x.moveTo(ip[a2].x, yb); else x.lineTo(ip[a2].x, yb); }
         for (var a3 = ip.length - 1; a3 >= 0; a3--) x.lineTo(ip[a3].x, cY + bH(ip[a3].b) + bH(ip[a3].r));
         x.closePath(); x.fillStyle = 'rgba(94,234,212,0.50)'; x.fill();
-        phLabel('Basal', 'rgba(96,165,250,0.85)', cY + insMaxH * 0.35);
-        phLabel('Rapid', 'rgba(94,234,212,0.85)', cY + insMaxH * 0.85);
+        phLabel(typeof t === 'function' ? t('graph.band.basal') : 'Basal', 'rgba(96,165,250,0.85)', cY + insMaxH * 0.35);
+        phLabel(typeof t === 'function' ? t('graph.band.rapid') : 'Rapid', 'rgba(94,234,212,0.85)', cY + insMaxH * 0.85);
       }
     }
 
@@ -598,7 +722,7 @@ function renderGraph() {
         for (var b1 = 0; b1 < cp.length; b1++) x.lineTo(cp[b1].x, ccY - (cp[b1].v / 1.0) * carbMaxH);
         x.lineTo(cp[cp.length - 1].x, ccY); x.closePath();
         x.fillStyle = 'rgba(74,222,128,0.50)'; x.fill();
-        phLabel('Carbs', 'rgba(74,222,128,0.85)', ccY - carbMaxH * 0.35);
+        phLabel(typeof t === 'function' ? t('graph.band.carbs') : 'Carbs', 'rgba(74,222,128,0.85)', ccY - carbMaxH * 0.35);
       }
     }
 
@@ -728,17 +852,40 @@ function renderGraph() {
     x.globalAlpha = 1; x.setLineDash([]);                 // defensive reset
   }
 
-  // Live CGM dot trail, coloured via the shared getBGZone() — every visible point
-  // is drawn (same as desktop). Fingerprick points are skipped (they get the toast).
+  // Live CGM dot trail + fingerprick markers (desktop parity under CGM outage).
   var zoneColor = { danger: '#ef4444', elevated: '#fb923c', target: '#4ade80' };
   for (var i = 0; _started && i < cgmDataPoints.length; i++) {
     var p = cgmDataPoints[i];
-    if (p.time < viewStart || p.time > viewEnd || p.type === 'fingerprick') continue;
-    var v = p.value, px = X(p.time), py = Y(v), sweet = v >= 5 && v <= 6;
+    if (p.time < viewStart || p.time > viewEnd) continue;
+    var v = p.value, px = X(p.time), py = Y(v);
+    if (p.type === 'fingerprick') {
+      x.save();
+      x.beginPath(); x.arc(px, py, 5, 0, 2 * Math.PI);
+      x.fillStyle = '#38bdf8'; x.fill();
+      x.lineWidth = 2; x.strokeStyle = '#ffffff'; x.stroke();
+      x.font = 'bold 10px Inter'; x.textAlign = 'center'; x.fillStyle = '#e0f2fe';
+      x.fillText((typeof displayBG === 'function') ? displayBG(v) : v.toFixed(1), px, py - 9);
+      x.restore();
+      continue;
+    }
+    var sweet = v >= 5 && v <= 6;
     var zone = (typeof getBGZone === 'function') ? getBGZone(v) : 'target';
     if (sweet) { x.save(); x.shadowColor = 'rgba(134,239,172,0.8)'; x.shadowBlur = 10; }
     x.beginPath(); x.arc(px, py, sweet ? 3.5 : 3, 0, 2 * Math.PI); x.fillStyle = zoneColor[zone] || '#4ade80'; x.fill();
     if (sweet) { x.restore(); }
+  }
+  // Tegn blivende floatingLabels (fingerprik/keton) hvis de ligger i det synlige vindue.
+  if (_started && game && Array.isArray(game.floatingLabels) && game.floatingLabels.length) {
+    x.save(); x.font = 'bold 10px Inter'; x.textAlign = 'center';
+    for (var fi = 0; fi < game.floatingLabels.length; fi++) {
+      var fl = game.floatingLabels[fi];
+      if (!fl || fl.time < viewStart || fl.time > viewEnd) continue;
+      var fx = X(fl.time);
+      var fy = Number.isFinite(fl.bgValue) ? Math.max(padT + 14, Y(fl.bgValue) - 18) : (padT + 20);
+      x.fillStyle = fl.color || '#e0f2fe';
+      x.fillText(String(fl.text || ''), fx, fy);
+    }
+    x.restore();
   }
 
   // --- Event icons: food / insulin / activity / measurements ------------------
@@ -1753,6 +1900,7 @@ function startCampaign() {
   yAxisMax = Y_AXIS_FLOOR; yAxisTarget = Y_AXIS_FLOOR; yShrinkTimer = 0;
   lastFrameTime = 0;
   _tipShownMsgId = null;
+  trainingModeUsedThisSession = false;            // nulstil Fysiologi-visningens scorelås mellem baner
   _welcomeTipArmed = false; _tipsAllowedAtMs = Infinity;   // re-arm the start-of-run tip hold
   _physStartChecked = false;                              // re-arm the physiology "score not saved" start warning
 
@@ -2208,11 +2356,18 @@ function mobileApplyGating(gating) {
   ];
   var fastChips = document.querySelectorAll('#sheet-insulin .insulin-preset-fast');
   presets.forEach(function (p) {
-    if (fastChips[p.idx]) fastChips[p.idx].classList.toggle('campaign-disabled', fastAllowed && p.dose > maxDose);
+    if (fastChips[p.idx]) {
+      var chipDisabled = fastAllowed && p.dose > maxDose;
+      fastChips[p.idx].classList.toggle('campaign-disabled', chipDisabled);
+      fastChips[p.idx].inert = chipDisabled;
+    }
   });
   var fastSlider = document.getElementById('fastSlider');
   if (fastSlider) {
-    var effMax = (maxDose < Infinity) ? maxDose : 10;          // default slider max = 10 E
+    var archMax = (typeof nearestArchetype === 'function' && game)
+      ? (nearestArchetype({ weight: game.weight, isf: game.ISF, icr: game.ICR })?.bolusMax || 10)
+      : 10;
+    var effMax = (maxDose < Infinity) ? Math.min(archMax, maxDose) : archMax;
     fastSlider.max = effMax;
     if (parseFloat(fastSlider.value) > effMax) {
       fastSlider.value = effMax;
@@ -2275,20 +2430,34 @@ function clearCampaignGating() {
   _campaignAllowedFoodCats = null;                              // food gate off
   document.querySelectorAll('.campaign-disabled').forEach(function (el) {
     el.classList.remove('campaign-disabled');
+    if (el.inert) el.inert = false;
+    if ('disabled' in el && el.matches('button, input, select, textarea')) el.disabled = false;
   });
-  // Restore the fast slider's default max (gating may have clamped it).
+  // Gendan skyderens loft ud fra den valgte karakter (ikke fastlåst til 10 E).
   var fastSlider = document.getElementById('fastSlider');
-  if (fastSlider) fastSlider.max = 10;
+  if (fastSlider) {
+    var archMax = (typeof nearestArchetype === 'function' && game)
+      ? (nearestArchetype({ weight: game.weight, isf: game.ISF, icr: game.ICR })?.bolusMax || 10)
+      : 10;
+    fastSlider.max = archMax;
+  }
 }
 
-// Small DOM helpers for gating.
+// Small DOM helpers for gating (inkl. inert/disabled så tastaturfokus ikke omgår låsen).
 function setDisabled(selector, disabled) {
   var el = document.querySelector(selector);
-  if (el) el.classList.toggle('campaign-disabled', !!disabled);
+  if (!el) return;
+  var on = !!disabled;
+  el.classList.toggle('campaign-disabled', on);
+  if (el.matches && el.matches('button, input, select, textarea')) el.disabled = on;
+  el.inert = on;
 }
 function setDisabledAll(selector, disabled) {
+  var on = !!disabled;
   document.querySelectorAll(selector).forEach(function (el) {
-    el.classList.toggle('campaign-disabled', !!disabled);
+    el.classList.toggle('campaign-disabled', on);
+    if (el.matches && el.matches('button, input, select, textarea')) el.disabled = on;
+    el.inert = on;
   });
 }
 
@@ -2449,18 +2618,46 @@ function refreshInsulinUI() {
   bs.value = presets[2];
   document.getElementById('basalSliderVal').textContent = presets[2];
   var fs = document.getElementById('fastSlider');
+  var archMax = (typeof nearestArchetype === 'function')
+    ? (nearestArchetype({ weight: game.weight, isf: game.ISF, icr: game.ICR })?.bolusMax || 10)
+    : 10;
+  var campMax = (campaignEngine && campaignEngine.levelActive && campaignEngine.getMaxBolusDose)
+    ? campaignEngine.getMaxBolusDose() : Infinity;
+  var effFastMax = (campMax < Infinity) ? Math.min(archMax, campMax) : archMax;
+  fs.max = effFastMax;
+  fs.value = Math.min(4, effFastMax);
   document.getElementById('fastSliderVal').textContent = parseFloat(fs.value).toFixed(1);
 }
 function onBasalSlider() { document.getElementById('basalSliderVal').textContent = document.getElementById('basalSlider').value; }
 function onFastSlider() { document.getElementById('fastSliderVal').textContent = parseFloat(document.getElementById('fastSlider').value).toFixed(1); }
 function giveBasalPreset(index) {
   if (!actionsLive()) return;
+  if (campaignEngine && campaignEngine.levelActive && !campaignEngine.isActionAllowed('basalInsulin')) return;
   var dose = getBasalControlPresetDoses(game.basalDose)[index];
   game.addLongInsulin(dose); afterAction();
 }
-function giveBasalSlider() { if (actionsLive()) { game.addLongInsulin(parseInt(document.getElementById('basalSlider').value)); afterAction(); } }
-function giveFast(d) { if (actionsLive()) { game.addFastInsulin(d); afterAction(); } }
-function giveFastSlider() { if (actionsLive()) { game.addFastInsulin(parseFloat(document.getElementById('fastSlider').value)); afterAction(); } }
+function giveBasalSlider() {
+  if (!actionsLive()) return;
+  if (campaignEngine && campaignEngine.levelActive && !campaignEngine.isActionAllowed('basalInsulin')) return;
+  game.addLongInsulin(parseInt(document.getElementById('basalSlider').value)); afterAction();
+}
+function giveFast(d) {
+  if (!actionsLive()) return;
+  if (campaignEngine && campaignEngine.levelActive) {
+    if (!campaignEngine.isActionAllowed('fastInsulin')) return;
+    if (d > (campaignEngine.getMaxBolusDose ? campaignEngine.getMaxBolusDose() : Infinity)) return;
+  }
+  game.addFastInsulin(d); afterAction();
+}
+function giveFastSlider() {
+  if (!actionsLive()) return;
+  var d = parseFloat(document.getElementById('fastSlider').value);
+  if (campaignEngine && campaignEngine.levelActive) {
+    if (!campaignEngine.isActionAllowed('fastInsulin')) return;
+    if (d > (campaignEngine.getMaxBolusDose ? campaignEngine.getMaxBolusDose() : Infinity)) return;
+  }
+  game.addFastInsulin(d); afterAction();
+}
 
 // ACTIVITY — startAktivitet(type, intensitet, varighed). The player picks
 // type + intensity, then a duration chip (15/30/60 min or 'open') starts it —
@@ -2481,8 +2678,11 @@ function setIntensity(v, el) {
 }
 function startActivity(dur) {
   if (!actionsLive()) return;
+  if (campaignEngine && campaignEngine.levelActive && !campaignEngine.isActionAllowed('motion')) return;
   var varighed = (dur === 'open') ? null : dur;       // null → open-ended (stop manually)
-  game.startAktivitet(selectedActivityType, selectedIntensity, varighed);
+  var locked = (campaignEngine && campaignEngine.levelActive && campaignEngine.getLockedIntensity)
+    ? campaignEngine.getLockedIntensity() : null;
+  game.startAktivitet(selectedActivityType, locked || selectedIntensity, varighed);
   afterAction();
 }
 function stopActivity() { if (game) { game.stopAktivitet(); afterAction(); } }
@@ -2533,6 +2733,7 @@ function fmtMin(m) {
 // result, or report the remaining cooldown if nothing was measured.
 function kitAction(a) {
   if (!actionsLive()) return;
+  if (campaignEngine && campaignEngine.levelActive && !campaignEngine.isActionAllowed('kit')) return;
   if (a === 'finger' || a === 'ketone') {
     var labels = game.floatingLabels || [];
     var before = labels.length;

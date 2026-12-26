@@ -1,4 +1,4 @@
-// Mekanisme- og invarianttests for kontraktionsoptaget revideret 2026-10-04.
+// Kontroller af kontraktionsoptag og leverens respons ved skift i aktivitet.
 // Disse kontroller validerer regnskab, ablation og kontinuitet, ikke kliniske
 // amplituder. Litteraturprotokoller findes separat i activity-validation.js.
 const assert = require('node:assert/strict');
@@ -103,6 +103,57 @@ for (const dt of [1, 0.5]) for (const automatic of [false, true]) {
         const force = e._computeBGForces().find(f => f.name === 'exerciseUptake');
         assert.equal(force.kind, 'flux');
         close(force.magnitude, e.q1Fluxes.contraction);
+    });
+}
+// Et skift til en lettere aktivitet må ikke fjerne den resterende virkning
+// af den første. Brug samme starttilstand for hver gren af sammenligningen.
+for (const dt of [1, 0.5, 0.125]) {
+    test(`Leverrespons ved 36 skift efter styrketræning, dt=${dt}`, () => {
+        const intensities = ['Høj', 'Medium', 'Lav'];
+        for (const first of intensities) {
+            const e = engine();
+            assert.ok(e.startActivity({ type: 'styrke', intensity: first, durationMin: 30 }));
+            for (let tick = 0; tick < 30 / dt; tick++) e.step(dt);
+            assert.equal(e.activeAktivitet, null);
+            const afterStrength = e.exportState();
+            const before = e.exerciseHepaticDrive;
+            const residual = before * 2 ** (-dt / 30);
+            for (const type of ['blandet', 'cardio', 'styrke']) {
+                for (const intensity of intensities) {
+                    e.importState(afterStrength);
+                    assert.ok(e.startActivity({ type, intensity, durationMin: 15 }));
+                    const def = e.activeAktivitet.typeDef;
+                    const ceiling = def.hepaticDriveCeiling[intensity];
+                    // Kun positiv, ledig plads kan bruges til ny respons.
+                    const room = Math.max(0, ceiling - residual);
+                    const added = Math.min(room, def.hepaticDriveRate[intensity] * dt);
+                    close(e.exerciseHepaticDrive, before);
+                    e.step(dt);
+                    close(e.exerciseHepaticDrive, residual + added);
+                }
+            }
+        }
+    });
+
+    test(`Let aktivitet kan bidrage igen, når den tidligere effekt er aftaget, dt=${dt}`, () => {
+        const e = engine();
+        assert.ok(e.startActivity({ type: 'styrke', intensity: 'Høj', durationMin: 30 }));
+        for (let tick = 0; tick < 30 / dt; tick++) e.step(dt);
+        const before = e.exerciseHepaticDrive;
+        assert.ok(e.startActivity({ type: 'blandet', intensity: 'Lav', durationMin: 60 }));
+        const ceiling = e.activeAktivitet.typeDef.hepaticDriveCeiling.Lav;
+        // Efter 15 og 30 minutter er restvirkningen alene stadig over loftet.
+        // Efter 60 minutter er der plads til, at den lette aktivitet bidrager.
+        for (let tick = 1; tick <= 60 / dt; tick++) {
+            e.step(dt);
+            if (tick * dt === 15 || tick * dt === 30) {
+                const residual = before * 2 ** (-tick * dt / 30);
+                assert.ok(residual > ceiling);
+                close(e.exerciseHepaticDrive, residual);
+            }
+        }
+        assert.ok(e.exerciseHepaticDrive > before / 4);
+        assert.ok(e.exerciseHepaticDrive <= ceiling);
     });
 }
 test('Tidsstep-konvergens i isoleret kontraktionsforløb', () => {

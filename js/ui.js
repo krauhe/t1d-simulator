@@ -154,7 +154,19 @@ function updateBasalPresetUI() {
     const fastSlider = document.getElementById('fastInsulinSlider');
     if (fastSlider && typeof nearestArchetype === 'function') {
         const arch = nearestArchetype({ weight: game.weight, isf: game.ISF, icr: game.ICR });
-        if (arch && typeof arch.bolusMax === 'number') fastSlider.max = arch.bolusMax;
+        if (arch && typeof arch.bolusMax === 'number') {
+            const campaignMax = (typeof campaignEngine !== 'undefined' && campaignEngine && campaignEngine.levelActive
+                && typeof campaignEngine.getMaxBolusDose === 'function')
+                ? campaignEngine.getMaxBolusDose()
+                : Infinity;
+            const effectiveMax = Number.isFinite(campaignMax) ? Math.min(arch.bolusMax, campaignMax) : arch.bolusMax;
+            fastSlider.max = effectiveMax;
+            if (parseFloat(fastSlider.value) > effectiveMax) {
+                fastSlider.value = effectiveMax;
+                const display = document.getElementById('fastInsulinValue');
+                if (display) display.textContent = parseFloat(effectiveMax).toFixed(1);
+            }
+        }
     }
 }
 
@@ -192,7 +204,8 @@ function updateUI() {
     const cgmActive = updateCgmValueDisplay();
     iobDisplay.textContent = (game.displayIOB ?? game.iob).toFixed(1); // Én decimal (e.g., "4.0")
     cobDisplay.textContent = game.cob.toFixed(0);              // Integer (e.g., "45")
-    normoPointsDisplay.textContent = game.normoPoints.toFixed(1);
+    // Skjul live pointtæller under CGM-udfald, så den ikke afslører skjult trueBG (U-16).
+    normoPointsDisplay.textContent = cgmActive ? game.normoPoints.toFixed(1) : '—';
 
     // --- Stomach capacity: grey out food buttons when the stomach is full ---
     const foodPanel = document.getElementById('dock-panel-food');
@@ -271,7 +284,8 @@ function postPhysiologyDashboardSnapshot() {
     try {
         const snap = game.getPhysiologySnapshot();
         const lang = (typeof appSettings !== 'undefined' && appSettings.language) || 'da';
-        physiologyWindow.postMessage({ type: 'physiology-snapshot', data: snap, lang: lang }, '*');
+        const bgUnit = (typeof appSettings !== 'undefined' && appSettings.bgUnit) || 'mmol';
+        physiologyWindow.postMessage({ type: 'physiology-snapshot', data: snap, lang: lang, bgUnit: bgUnit }, '*');
     } catch (e) {
         // Expected case: the popup was closed between the guard above and the
         // post — ignore. Anything else (e.g. a bug in getPhysiologySnapshot) is
@@ -354,8 +368,11 @@ function updateScorePanels() {
             dayPointsEl.style.display = '';
             const dpVal = document.getElementById('dayPointsValue');
             if (dpVal) {
+                const cgmActive = typeof game.getCgmSensorStatus === 'function'
+                    ? game.getCgmSensorStatus() === 'active'
+                    : true;
                 const dayPts = Math.max(0, game.normoPoints - game.dayStartPoints);
-                dpVal.textContent = dayPts.toFixed(1);
+                dpVal.textContent = cgmActive ? dayPts.toFixed(1) : '—';
             }
         }
         if (totalLabelEl) totalLabelEl.style.display = '';
@@ -1220,7 +1237,7 @@ function drawGraph() {
             graphCtx.textBaseline = 'middle';
             graphCtx.fillStyle = 'rgba(130, 165, 255, 0.9)';
             const trueBgLabelY = bgToY(7);
-            graphCtx.fillText('Rigtig', padding.left - 4, trueBgLabelY - 7);
+            graphCtx.fillText(t('graph.label.true'), padding.left - 4, trueBgLabelY - 7);
             graphCtx.fillText(t('stats.bgShort'), padding.left - 4, trueBgLabelY + 7);
             graphCtx.restore();
         }
@@ -1441,9 +1458,9 @@ function drawGraph() {
             graphCtx.textAlign = 'right';
             graphCtx.textBaseline = 'middle';
             graphCtx.fillStyle = 'rgba(96, 165, 250, 0.85)';
-            graphCtx.fillText('Basal', padding.left - 4, centerY + insulinBandMaxH * 0.35);
+            graphCtx.fillText(t('graph.band.basal'), padding.left - 4, centerY + insulinBandMaxH * 0.35);
             graphCtx.fillStyle = 'rgba(94, 234, 212, 0.85)';
-            graphCtx.fillText('Rapid', padding.left - 4, centerY + insulinBandMaxH * 0.85);
+            graphCtx.fillText(t('graph.band.rapid'), padding.left - 4, centerY + insulinBandMaxH * 0.85);
             graphCtx.restore();
         }
     }
@@ -1513,7 +1530,7 @@ function drawGraph() {
             graphCtx.textAlign = 'right';
             graphCtx.textBaseline = 'middle';
             graphCtx.fillStyle = 'rgba(74, 222, 128, 0.85)';
-            graphCtx.fillText('Carbs', padding.left - 4, carbCenterY - carbBandMaxH * 0.35);
+            graphCtx.fillText(t('graph.band.carbs'), padding.left - 4, carbCenterY - carbBandMaxH * 0.35);
             graphCtx.restore();
         }
     }
@@ -1682,7 +1699,7 @@ function drawGraph() {
 
     // --- Activity band: coloured band at the bottom of the graph for active/completed activities ---
     // Draws semi-transparent coloured bands showing when activities took place.
-    // Colour depends on activity type (green=cardio, red=strength, orange=mixed, purple=relaxation).
+    // Colour depends on activity type (green=cardio, red=strength, orange=mixed).
     const activityBandHeight = Math.max(4, 10 * bandScale); // scaled, minimum 4px
     // Activity band is placed at a fixed offset from the graph bottom — independent of
     // y-axis scaling and physiology bands. The bar sits just above the x-axis labels.
@@ -1793,8 +1810,8 @@ function drawGraph() {
         // The lowest BG in the visible data determines how much space is available
         let lowestVisibleBG = yAxisMax; // Start pessimistic
         cgmDataPoints.forEach(pt => {
-            if (pt.x >= currentDayStartMinutes && pt.x < currentDayStartMinutes + totalMinutesInView) {
-                if (pt.y < lowestVisibleBG) lowestVisibleBG = pt.y;
+            if (pt.time >= currentDayStartMinutes && pt.time < currentDayStartMinutes + totalMinutesInView) {
+                if (pt.value < lowestVisibleBG) lowestVisibleBG = pt.value;
             }
         });
         // Icon zone top: BG 3.0 normally, BG 5.0 if the lowest data is above 8
@@ -2491,9 +2508,11 @@ function buildDoseStepper(slider, opts) {
     const valEl = wrap.querySelector('.ds-val');
     const sync = () => { valEl.textContent = fmt(parseFloat(slider.value) || 0); };
     const nudge = d => {
+        const curMin = parseFloat(slider.min);
+        const curMax = parseFloat(slider.max);
         let v = (parseFloat(slider.value) || 0) + d;
         v = Math.round(v / half) * half;                  // snap to the half-unit grid
-        v = Math.max(min, Math.min(max, v));
+        v = Math.max(curMin, Math.min(curMax, v));
         slider.value = v;
         slider.dispatchEvent(new Event('input', { bubbles: true }));
         sync();
@@ -3099,9 +3118,13 @@ function createPopup(options = {}) {
 
 function showHelpPopup() {
     if(document.querySelector('.popup-overlay')) return; // Prevent duplicate popups
-    if (game && !isPaused) togglePause(); // Pause the game while reading help
+    const pausedByPopup = !!(game && !isPaused && !game.isGameOver && !(typeof isStaticMode === 'function' && isStaticMode()));
+    if (pausedByPopup) togglePause(); // Pause kun hvis spillet faktisk kørte
 
     const { overlay, content } = createPopup({ contentClass: 'help-popup' });
+    // Gem om Hjælp selv satte spillet på pause, så en evt. efterfølgende
+    // intro-tour kun genoptager spillet hvis det faktisk kørte før.
+    overlay._pausedByPopup = pausedByPopup;
 
     // Help text is fetched from <template id="help-content-template"> in index.html.
     // Template tags are invisible in the browser but readable by JavaScript.
@@ -3166,9 +3189,10 @@ function showHelpPopup() {
         });
     });
     const closeHelp = () => {
-        document.body.removeChild(overlay);
-        if (game && isPaused && !game.isGameOver) togglePause();
+        if (overlay.parentNode) document.body.removeChild(overlay);
+        if (pausedByPopup && game && isPaused && !game.isGameOver && !(typeof isStaticMode === 'function' && isStaticMode())) togglePause();
     };
+    overlay._escapeClose = closeHelp;
     document.getElementById('help-ok-button').addEventListener('click', closeHelp);
     overlay.addEventListener('click', (e) => { if (e.target === overlay) closeHelp(); });
 }
@@ -3279,8 +3303,9 @@ function showGuidePopup(sectionId = 'overview') {
     const closeGuide = () => {
         if (overlay.parentNode) overlay.remove();
         if (underlyingPopup) underlyingPopup.style.display = '';
-        if (gameWasRunning && game && isPaused && !game.isGameOver) togglePause();
+        if (gameWasRunning && game && isPaused && !game.isGameOver && !(typeof isStaticMode === 'function' && isStaticMode())) togglePause();
     };
+    overlay._escapeClose = closeGuide;
     content.querySelector('#guideCloseBtn').addEventListener('click', closeGuide);
     content.querySelector('#guideOkButton').addEventListener('click', closeGuide);
     overlay.addEventListener('click', (e) => { if (e.target === overlay) closeGuide(); });
@@ -3307,10 +3332,20 @@ document.addEventListener('click', (event) => {
     event.stopPropagation();
 
     const popup = welcomeButton.closest('.popup-overlay');
+    const hasActiveGame = !!(typeof game !== 'undefined' && game && !game.isGameOver);
+    let resumeGameOnClose = !!(popup && popup._pausedByPopup);
+    if (hasActiveGame && !isPaused && !(typeof isStaticMode === 'function' && isStaticMode())) {
+        togglePause();
+        resumeGameOnClose = true;
+    }
     if (popup) popup.remove();
 
     if (typeof WelcomeTour !== 'undefined' && typeof WelcomeTour.show === 'function') {
-        WelcomeTour.show({ force: true });
+        WelcomeTour.show({
+            force: true,
+            inGame: hasActiveGame,
+            resumeGameOnClose
+        });
     }
 });
 
@@ -3344,6 +3379,7 @@ function showPopup(title, message, isGameOverPopup, isEventPopup = false, isInfo
 
     // Build popup DOM elements
     const { overlay, content } = createPopup();
+    if (isGameOverPopup) overlay.dataset.escapeBlocked = 'true';
 
     const h2 = document.createElement('h2'); h2.textContent = title;
     if (isEventPopup) h2.classList.add('event-title');   // Blue title for events
@@ -3356,11 +3392,13 @@ function showPopup(title, message, isGameOverPopup, isEventPopup = false, isInfo
     buttonContainer.className = 'popup-button-container';
     const button = document.createElement('button');
     button.textContent = isGameOverPopup ? t('popup.resetGame') : t('popup.ok');
-    button.onclick = () => {
-        document.body.removeChild(overlay);
+    const dismissPopup = () => {
+        if (overlay.parentNode) document.body.removeChild(overlay);
         if (isGameOverPopup) resetGame();
-        else if (shouldPause && game && !game.isGameOver && isPaused) togglePause();
+        else if (shouldPause && game && !game.isGameOver && isPaused && !(typeof isStaticMode === 'function' && isStaticMode())) togglePause();
     };
+    if (!isGameOverPopup) overlay._escapeClose = dismissPopup;
+    button.onclick = dismissPopup;
     buttonContainer.appendChild(button);
     content.appendChild(buttonContainer);
 
@@ -3840,6 +3878,7 @@ function showLevelCompleteAnimation(completedDay, stars, bonus, tir, dayPoints, 
     }).join('');
 
     const { overlay, content } = createPopup();
+    overlay.dataset.escapeBlocked = 'true';
     if (stars === 0) content.classList.add('campaign-poor-pass');
 
     content.innerHTML = `
@@ -3929,6 +3968,7 @@ function showGameOverPopup(cause, details, points) {
     _vfxEpisodeActive = false;
 
     const { overlay, content } = createPopup({ contentClass: 'game-over-popup' });
+    overlay.dataset.escapeBlocked = 'true';
 
     // Fetch day number from the simulator
     const dayReached = game ? game.day : 1;
@@ -4100,7 +4140,8 @@ function exitGameOverView() {
 // =============================================================================
 function showHighscorePopup() {
     if (document.querySelector('.popup-overlay')) return; // Only one popup at a time
-    if (game && !isPaused) togglePause();
+    const pausedByPopup = !!(game && !isPaused && !game.isGameOver && !(typeof isStaticMode === 'function' && isStaticMode()));
+    if (pausedByPopup) togglePause();
 
     const { overlay, content } = createPopup({ contentClass: 'help-popup', maxWidth: '900px' });
 
@@ -4269,9 +4310,10 @@ function showHighscorePopup() {
 
         // Close button + click outside
         const closeHS = () => {
-            document.body.removeChild(overlay);
-            if (game && isPaused && !game.isGameOver) togglePause();
+            if (overlay.parentNode) document.body.removeChild(overlay);
+            if (pausedByPopup && game && isPaused && !game.isGameOver && !(typeof isStaticMode === 'function' && isStaticMode())) togglePause();
         };
+        overlay._escapeClose = closeHS;
         document.getElementById('hs-close-btn').addEventListener('click', closeHS);
         overlay.addEventListener('click', (e) => { if (e.target === overlay) closeHS(); });
 
