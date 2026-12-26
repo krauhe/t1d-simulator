@@ -17,9 +17,27 @@
 // =============================================================================
 
 const APP_VERSION_INFO = {
-    version: '0.9.131-beta',
-    date: '2026-12-18',
+    version: '0.9.132-beta',
+    date: '2026-12-26',
     history: [
+        {
+            version: '0.9.132-beta',
+            date: '2026-12-26',
+            fixes: {
+                da: [
+                    'Basal-insulin fortsætter nu stabilt hen over midnat i stedet for at falde ud ved døgnets skift.',
+                    'Hvad Nu Hvis følger nu hele dit forløb mere præcist — også ved banestart midt på dagen og på tværs af mistede liv i Box Challenge — og viser låste banehændelser med forklaring.',
+                    'Tid i målområdet undervejs i en kampagnebane opgøres nu over hele banen ligesom slutstjernerne, og kage og pizza i Bane 10 følger madmenuen med børneportioner til mindre karakterer.',
+                    'Dansk og engelsk er nu mere ensartet på grafer, hastigheder og i Hvad Nu Hvis.'
+                ],
+                en: [
+                    'Basal insulin now stays steady across midnight instead of dropping at day change.',
+                    'What If now follows your session more accurately — including midday level starts and across lost lives in Box Challenge — and marks fixed scenario events with a lock and explanation.',
+                    'Time in range during a Campaign level now covers the whole level just like the final stars, and cake and pizza in Level 10 match the food menu with child portions for smaller characters.',
+                    'Danish and English labels are now more consistent across graphs, speed controls and What If.'
+                ]
+            }
+        },
         {
             version: '0.9.131-beta',
             date: '2026-12-18',
@@ -29,15 +47,10 @@ const APP_VERSION_INFO = {
             }
         },
         {
-            version: '0.9.130-beta',
-            date: '2026-10-25',
-            features: {
-                da: ['CGM-alarmen vækker nu karakteren ved lave sensorværdier om natten. Tiden vågen tæller med i nattens søvn.', 'I Lav selv kan du vælge druesukker eller hvidt sukker og blande det med fedt og protein.', 'Blodsukkeret kan nu stige tidligere efter blandede måltider. Prøv dine måltider igen, og læg mærke til timingen af mad og insulin.'],
-                en: ['The CGM alarm now wakes the character when sensor readings are low at night. Time awake counts towards lost sleep.', 'In Custom food, you can choose dextrose or table sugar and combine it with fat and protein.', 'Blood glucose can now rise earlier after mixed meals. Try your meals again and watch the timing of food and insulin.']
-            },
-            fixes: {
-                da: ['Tydelige dagsangivelser gør det lettere at orientere sig, når du ruller gennem Hvad Nu Hvis.', 'Portionsangivelser og kampagnens highscorekort er lettere at læse.'],
-                en: ['Clear day labels make it easier to navigate while scrolling through What If.', 'Portion labels and Campaign highscore cards are easier to read.']
+            month: '2026-10',
+            summary: {
+                da: 'CGM-alarmen vækkede karakteren ved lave sensorværdier om natten, Lav selv fik valg mellem druesukker og hvidt sukker med fedt og protein, og blandede måltider kunne give tidligere blodsukkerstigning. Hvad Nu Hvis fik tydeligere dagsangivelser og mere læselige portioner.',
+                en: 'The CGM alarm woke the character on low night sensor readings, Custom food added dextrose or table sugar with fat and protein, and mixed meals could raise blood glucose earlier. What If gained clearer day labels and easier-to-read portions.'
             }
         },
         {
