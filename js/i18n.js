@@ -225,7 +225,6 @@ const I18N = {
         'activity.cardio': 'Cardio',
         'activity.strength': 'Styrke',
         'activity.mixed': 'Blandet',
-        'activity.relaxation': 'Afslap',
         'activity.intensity.low': 'Lav',
         'activity.intensity.medium': 'Medium',
         'activity.intensity.high': 'Høj',
@@ -233,7 +232,6 @@ const I18N = {
         'activity.examples.cardio': 'Gåtur, cykling, løb',
         'activity.examples.styrke': 'Bære poser, kropsvægt-øvelser, vægttræning',
         'activity.examples.blandet': 'Bowling, badminton, fodbold',
-        'activity.examples.afslapning': 'Vejrtrækning, yoga, tai chi',
         // Intensity-specific examples — shows that "exercise" includes everyday activities
         'activity.examples.cardio.Lav': 'Rolig gåtur, støvsuge, lette gøremål',
         'activity.examples.cardio.Medium': 'Rask gang, cykling, ærinder i byen',
@@ -244,13 +242,9 @@ const I18N = {
         'activity.examples.blandet.Lav': 'Bowling, golf, langsom dans',
         'activity.examples.blandet.Medium': 'Badminton, fodbold med venner, energisk dans',
         'activity.examples.blandet.Høj': 'Konkurrence-fodbold, håndbold-kamp, kampsport',
-        'activity.examples.afslapning.Lav': 'Meditation, dyb vejrtrækning',
-        'activity.examples.afslapning.Medium': 'Rolig yoga, udstrækning',
-        'activity.examples.afslapning.Høj': 'Dynamisk yoga, tai chi',
         'activity.title.cardio': 'Cardio: løb, cykling, svømning — sænker blodsukker (Q)',
         'activity.title.styrke': 'Styrketræning: vægttræning, crossfit — hæver blodsukker akut (W)',
         'activity.title.blandet': 'Blandet sport: fodbold, badminton — relativt stabilt blodsukker (E)',
-        'activity.title.afslapning': 'Afslapning: yoga, meditation — reducerer stress',
         'activity.title.low': 'Lav intensitet (A)',
         'activity.title.medium': 'Medium intensitet (S)',
         'activity.title.high': 'Høj intensitet (D)',
@@ -556,11 +550,10 @@ const I18N = {
         'campaign.level7.obj.complete': 'Hjælp {characterName} igennem 3 dage',
         'campaign.level7.obj.eat': 'Sørg for, at {characterName}s energibalance ender over nul',
         'campaign.level7.obj.activity': 'Lad {characterName} være aktiv mindst 2 timer hver dag',
-        'campaign.level7.tip.intro': 'Gåtur, havearbejde, yoga og ærinder giver forskellige blodsukkerkurver.',
+        'campaign.level7.tip.intro': 'Gåtur, havearbejde, styrketræning og ærinder giver forskellige blodsukkerkurver.',
         'campaign.level7.tip.strategic': 'En kort gåtur er tilgængelig. Se, hvordan den ændrer blodsukkerkurven.',
         'campaign.level7.tip.stopButton': 'Du kan til enhver tid stoppe en aktivitet manuelt med stop-knappen i aktivitets-overlay\'et.',
         'campaign.level7.tip.styrke': 'Styrketræning kan først hæve blodsukkeret og senere få det til at falde.',
-        'campaign.level7.tip.afslapning': 'Afslapning (yoga, vejrtrækning) sænker stresshormoner og forbedrer blodsukkerkontrol indirekte — særligt brugbart efter stressende dage.',
 
         // Placeholder titles for levels 9-10 (under construction — shown on "Select level")
         'campaign.level8.title': 'Sport',
@@ -700,10 +693,9 @@ const I18N = {
         'tips.ringAfterInsulin': 'Ringen omkring et eventikon markerer den næste time på grafen.',
         'tips.ringAfterFood': 'Ringen omkring et eventikon markerer den næste time på grafen.',
         'tips.experiment': 'Prøv andre valg, og undersøg, hvordan de ændrer karakterens blodsukker.',
-        'tips.pointsBonus': 'Du optjener points, når blodsukker ligger mellem {low} og {high} {unit}. Mellem {bonusLow} og {bonusHigh} {unit} får du 2x points.',
-        'tips.pointsZero': 'Blodsukker mellem {halfLow} og {halfHigh} {unit} er for højt og giver kun 1/2 points.',
+        'tips.pointsBonus': 'Point gives løbende: højest ({bonusLow}–{bonusHigh} {unit}: 2,0 p/t) og aftager gradvist mod {low} og {high} {unit}.',
+        'tips.pointsZero': 'Mellem {halfLow} og {halfHigh} {unit} aftager pointene blødt ned mod 0.',
         'tips.pointsHypoZero': 'Blodsukker under {floor} {unit} er for lavt og giver derfor ingen points.',
-        'tips.starsTir': 'TIR på mindst 70% giver bonus-points ved dagens eller banens afslutning.',
         'tips.cgmDelay': 'CGM viser et forsinket estimat; der kan gå 5-15 min, før ændringer ses.',
         'tips.fingerprick': 'En fingerprik viser {characterName}s aktuelle blodsukker uden CGM-forsinkelse.',
         'tips.variabilityRapidInsulin': 'Samme dosis hurtiginsulin kan optages lidt hurtigere eller langsommere fra gang til gang.',
@@ -1042,7 +1034,6 @@ const I18N = {
         'activity.name.cardio': 'Cardio',
         'activity.name.styrke': 'Styrketræning',
         'activity.name.blandet': 'Blandet sport',
-        'activity.name.afslapning': 'Afslapning',
 
         // --- Log: activity formatting ---
         'log.activity.duration.fixed': ', {min} min',
@@ -1225,7 +1216,6 @@ const I18N = {
         'activity.cardio': 'Cardio',
         'activity.strength': 'Strength',
         'activity.mixed': 'Mixed',
-        'activity.relaxation': 'Relax',
         'activity.intensity.low': 'Low',
         'activity.intensity.medium': 'Medium',
         'activity.intensity.high': 'High',
@@ -1233,7 +1223,6 @@ const I18N = {
         'activity.examples.cardio': 'Walk, cycling, running',
         'activity.examples.styrke': 'Carrying bags, bodyweight, weightlifting',
         'activity.examples.blandet': 'Bowling, badminton, football',
-        'activity.examples.afslapning': 'Breathing, yoga, tai chi',
         // Intensity-specific examples — shows that "exercise" also means everyday activities
         'activity.examples.cardio.Lav': 'Slow walk, vacuuming, light chores',
         'activity.examples.cardio.Medium': 'Brisk walk, cycling, errands',
@@ -1244,13 +1233,9 @@ const I18N = {
         'activity.examples.blandet.Lav': 'Bowling, golf, slow dancing',
         'activity.examples.blandet.Medium': 'Badminton, casual football, energetic dancing',
         'activity.examples.blandet.Høj': 'Competitive football, handball match, martial arts',
-        'activity.examples.afslapning.Lav': 'Meditation, deep breathing',
-        'activity.examples.afslapning.Medium': 'Gentle yoga, stretching',
-        'activity.examples.afslapning.Høj': 'Dynamic yoga, tai chi',
         'activity.title.cardio': 'Cardio: running, cycling, swimming — lowers blood sugar (Q)',
         'activity.title.styrke': 'Strength training: weights, crossfit — raises blood sugar acutely (W)',
         'activity.title.blandet': 'Mixed sport: football, badminton — relatively stable blood sugar (E)',
-        'activity.title.afslapning': 'Relaxation: yoga, meditation — reduces stress',
         'activity.title.low': 'Low intensity (A)',
         'activity.title.medium': 'Medium intensity (S)',
         'activity.title.high': 'High intensity (D)',
@@ -1553,11 +1538,10 @@ const I18N = {
         'campaign.level7.obj.complete': 'Help {characterName} through 3 days',
         'campaign.level7.obj.eat': 'Keep {characterName}\'s energy balance above zero',
         'campaign.level7.obj.activity': 'Keep {characterName} active for at least 2 hours each day',
-        'campaign.level7.tip.intro': 'Walking, gardening, yoga, and errands produce different blood sugar curves.',
+        'campaign.level7.tip.intro': 'Walking, gardening, strength training, and errands produce different blood sugar curves.',
         'campaign.level7.tip.strategic': 'A short walk is available. See how it changes the blood sugar curve.',
         'campaign.level7.tip.stopButton': 'You can stop any activity manually at any time using the stop button in the activity overlay.',
         'campaign.level7.tip.styrke': 'Strength training can raise blood sugar at first and make it fall later.',
-        'campaign.level7.tip.afslapning': 'Relaxation (yoga, breathing) lowers stress hormones and improves blood sugar control indirectly — particularly useful after stressful days.',
 
         // Placeholder titles for levels 9-10 (under construction — shown in level-select)
         'campaign.level8.title': 'Sport',
@@ -1693,10 +1677,9 @@ const I18N = {
         'tips.ringAfterInsulin': 'The ring around an event icon marks the next hour on the graph.',
         'tips.ringAfterFood': 'The ring around an event icon marks the next hour on the graph.',
         'tips.experiment': 'Try other choices and explore how they change the character\'s blood sugar.',
-        'tips.pointsBonus': 'You earn points when blood sugar is between {low} and {high} {unit}. Between {bonusLow} and {bonusHigh} {unit}, you get 2x points.',
-        'tips.pointsZero': 'Blood sugar between {halfLow} and {halfHigh} {unit} is too high and only gives 1/2 points.',
+        'tips.pointsBonus': 'Points accrue continuously: highest ({bonusLow}–{bonusHigh} {unit}: 2.0 pts/h), tapering smoothly toward {low} and {high} {unit}.',
+        'tips.pointsZero': 'Between {halfLow} and {halfHigh} {unit}, points taper smoothly down toward 0.',
         'tips.pointsHypoZero': 'Blood sugar below {floor} {unit} is too low and therefore gives no points.',
-        'tips.starsTir': 'TIR of at least 70% gives bonus points at the end of the day or level.',
         'tips.cgmDelay': 'CGM shows a delayed estimate; changes can take 5-15 min to appear.',
         'tips.fingerprick': 'A fingerprick shows {characterName}\'s current blood sugar without CGM delay.',
         'tips.variabilityRapidInsulin': 'The same rapid insulin dose can be absorbed a little faster or slower from time to time.',
@@ -2035,7 +2018,6 @@ const I18N = {
         'activity.name.cardio': 'Cardio',
         'activity.name.styrke': 'Strength training',
         'activity.name.blandet': 'Mixed sport',
-        'activity.name.afslapning': 'Relaxation',
 
         // --- Log: activity formatting ---
         'log.activity.duration.fixed': ', {min} min',
@@ -2124,8 +2106,8 @@ function bgVars() {
         insulinUnit: tInsulinUnit(),
         low: displayBG(4.0),       // Lower target zone
         high: displayBG(10.0),     // Upper target zone
-        bonusLow: displayBG(5.0),  // Lower bonus zone
-        bonusHigh: displayBG(6.0), // Upper bonus zone
+        bonusLow: displayBG(5.5),  // Nedre kant af top-vindue
+        bonusHigh: displayBG(6.5), // Øvre kant af top-vindue
         halfLow: displayBG(10.0),  // Lower half-points zone
         halfHigh: displayBG(14.0), // Upper half-points zone
         threshold: displayBG(2.5), // Hypo threshold

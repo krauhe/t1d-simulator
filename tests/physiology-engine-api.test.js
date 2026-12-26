@@ -134,7 +134,7 @@ test('et midnatssnapshot midt i motion bevarer hele forløbet efter stop', () =>
     for (const dt of [1, 0.5]) {
         for (const [type, intensity, automatic] of [
             ['cardio', 'Medium', true], ['styrke', 'Høj', false],
-            ['blandet', 'Medium', true], ['afslapning', 'Lav', false]
+            ['blandet', 'Medium', true]
         ]) {
             const label = `${type}, dt=${dt}`;
             const original = createEngine({}, {
@@ -625,9 +625,7 @@ const FAKE_ACTIVITY_TYPEDEF = {
     glycogenUseScaling: 1.0,
     hepaticDriveRate: { Lav: 0, Medium: 0, Høj: 0.02 },
     hepaticDriveCeiling: { Lav: 0, Medium: 0, Høj: 0.4 },
-    stressReduction: 0,
     kcalPerMin: { Lav: 4, Medium: 7, Høj: 11 },
-    vasodilatation: 0,
     icon: '🏃'
 };
 

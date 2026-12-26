@@ -141,7 +141,7 @@ const { HovorkaModel, HOVORKA_STATE_IDX } = require('../js/hovorka.js');
 // methods (in the browser all scripts share global scope; here we mirror that).
 global.HOVORKA_STATE_IDX = HOVORKA_STATE_IDX;
 const { PhysiologyEngine, createEngine } = require('../js/physiology-engine.js');
-const { Simulator } = require('../js/simulator.js');
+const { Simulator, BG_POINT_WINDOW, calculateBGPointRate } = require('../js/simulator.js');
 global.FOODS = FOODS;
 global.CARB_TYPES = CARB_TYPES;
 global.CHILD_PORTION_SCALE = CHILD_PORTION_SCALE;
@@ -150,6 +150,8 @@ global.HovorkaModel = HovorkaModel;
 global.PhysiologyEngine = PhysiologyEngine;
 global.createEngine = createEngine;
 global.Simulator = Simulator;
+global.BG_POINT_WINDOW = BG_POINT_WINDOW;
+global.calculateBGPointRate = calculateBGPointRate;
 
 // -----------------------------------------------------------------------------
 // Helpers
@@ -182,6 +184,8 @@ function setSimulatorBG(sim, targetBG) {
 
 module.exports = {
     Simulator: global.Simulator,
+    BG_POINT_WINDOW: global.BG_POINT_WINDOW,
+    calculateBGPointRate: global.calculateBGPointRate,
     HovorkaModel: global.HovorkaModel,
     FOODS: global.FOODS,
     CARB_TYPES: global.CARB_TYPES,

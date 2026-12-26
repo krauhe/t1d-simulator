@@ -883,12 +883,24 @@ let _musicWatchdog = null;         // setInterval ID for watchdog
 let _musicReloadInFlight = false;  // True while a devicechange reload (load()+play()) is in progress — watchdog skips play() during this
 let _deviceChangeTimer = null;     // Debounce handle for devicechange — Windows can fire bursts of events
 let _musicGestureArmed = false;    // True while a one-shot gesture listener is waiting to retry a blocked play()
+let _musicDucked = false;          // True while fx intro-touren læser op, så baggrundsmusik dæmpes midlertidigt
 
 /**
  * _getMusicTargetVolume — Calculate target volume based on slider and max cap.
  */
 function _getMusicTargetVolume() {
-    return ((appSettings.musicVolume ?? 25) / 100) * _MUSIC_MAX_VOLUME;
+    return ((appSettings.musicVolume ?? 25) / 100) * _MUSIC_MAX_VOLUME * (_musicDucked ? 0.25 : 1.0);
+}
+
+/**
+ * setMusicDucking — Dæmp eller gendan baggrundsmusikkens lydstyrke midlertidigt
+ * (bruges bl.a. under oplæsning i intro-touren uden at ændre brugerens slider-valg).
+ */
+function setMusicDucking(ducked) {
+    _musicDucked = !!ducked;
+    if (_musicAudio && !_musicAudio.paused) {
+        _musicAudio.volume = _getMusicTargetVolume();
+    }
 }
 
 /**

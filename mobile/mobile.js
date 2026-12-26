@@ -56,8 +56,97 @@ var KCAL_PER_KG_WEIGHT = 7700;                           // weight<->calorie con
 // desktop). Minimal stubs absorb the writes; the mobile HUD reads game state directly.
 var normoPointsWeighting = { textContent: '' };
 var pointsBadge = { classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } } };
-var steepDropWarningDiv = { style: {} };
-function showPopup() {}                                  // engine warning popups (DKA etc.) — not surfaced on mobile yet
+var steepDropWarningDiv = (typeof document !== 'undefined' && document.getElementById('steepDropWarning')) || { style: {} };
+var _eventPopupPausedGame = false;
+
+function showMobileEventPopup(opts) {
+  if (typeof document === 'undefined') return false;
+  var overlay = document.getElementById('eventPopupOverlay');
+  if (!overlay) return false;
+  if (mobileHost && mobileHost.isPopupOpen()) return false;
+
+  var shouldPause = opts.shouldPause !== false;
+  if (shouldPause && !isPaused) {
+    _eventPopupPausedGame = true;
+    isPaused = true;
+    if (typeof updateSpeedUI === 'function') updateSpeedUI();
+  } else {
+    _eventPopupPausedGame = false;
+  }
+
+  var titleEl = document.getElementById('epTitle');
+  var bodyEl = document.getElementById('epBody');
+  var foodEl = document.getElementById('epFoodCard');
+
+  if (titleEl) {
+    titleEl.textContent = opts.title || '';
+    titleEl.classList.toggle('ep-danger', !!opts.isDanger);
+  }
+  if (bodyEl) {
+    bodyEl.innerHTML = opts.htmlMessage || '';
+  }
+  if (foodEl) {
+    var fc = opts.foodCard;
+    if (fc) {
+      var name = (fc.nameKey && typeof t === 'function') ? t(fc.nameKey) : '';
+      var carbs = Number(fc.carbs) || 0;
+      var protein = Number(fc.protein) || 0;
+      var fat = Number(fc.fat) || 0;
+      var iconHtml = '';
+      if (fc.icon && /\.(png|svg|webp|jpe?g)$/i.test(fc.icon)) {
+        var iconSrc = (fc.icon.indexOf('../') === 0 || fc.icon.indexOf('http') === 0) ? fc.icon : '../' + fc.icon;
+        iconHtml = '<img src="' + iconSrc + '" alt="">';
+      } else {
+        iconHtml = fc.icon || '';
+      }
+      foodEl.innerHTML =
+        '<div class="ep-food-icon">' + iconHtml + '</div>' +
+        (name ? '<div class="ep-food-name">' + name + '</div>' : '') +
+        '<div class="ep-food-info"><span>' + (fc.weight || 0) + ' g</span><span>' + (fc.kcal || 0) + ' kcal</span></div>' +
+        '<div class="ep-food-macro-bar">' +
+          '<span class="ep-mb-carb" style="flex:' + carbs + '"></span>' +
+          '<span class="ep-mb-protein" style="flex:' + protein + '"></span>' +
+          '<span class="ep-mb-fat" style="flex:' + fat + '"></span>' +
+        '</div>' +
+        '<div class="ep-food-macro-labels">' +
+          '<span class="ep-ml-carb" style="flex:' + carbs + '">' + carbs + 'g</span>' +
+          '<span class="ep-ml-protein" style="flex:' + protein + '">' + protein + 'g</span>' +
+          '<span class="ep-ml-fat" style="flex:' + fat + '">' + fat + 'g</span>' +
+        '</div>';
+      foodEl.hidden = false;
+    } else {
+      foodEl.innerHTML = '';
+      foodEl.hidden = true;
+    }
+  }
+
+  overlay.classList.add('open');
+  return true;
+}
+
+function closeMobileEventPopup() {
+  var overlay = document.getElementById('eventPopupOverlay');
+  if (overlay) overlay.classList.remove('open');
+  if (_eventPopupPausedGame && game && !game.isGameOver) {
+    _eventPopupPausedGame = false;
+    isPaused = false;
+    if (typeof lastFrameTime !== 'undefined') lastFrameTime = 0;
+    if (typeof updateSpeedUI === 'function') updateSpeedUI();
+  } else {
+    _eventPopupPausedGame = false;
+  }
+}
+
+function showPopup(title, message, isGameOverPopup, isEventPopup, isInfoPopup, shouldPause) {
+  if (isGameOverPopup) return;
+  showMobileEventPopup({
+    title: title || '',
+    htmlMessage: message || '',
+    foodCard: null,
+    shouldPause: shouldPause !== false,
+    isDanger: !isEventPopup && !isInfoPopup
+  });
+}
 function updateUI() {}                                   // engine UI hook; the mobile HUD uses updateHud() instead
 // playSound() and appSettings come from sounds.js (loaded first); not shimmed here.
 // showGameOverPopup() is defined below (real mobile overlay), not a noop.
@@ -106,14 +195,23 @@ var mobileHost = {
   // stack an event popup on top (and falls back to a graph tip instead).
   isPopupOpen: function () {
     return !!document.querySelector(
-      '#onboarding.open, #gameOverOverlay.open, #campaignResult.open, #campaignIntro.open, #levelSelect.open, .sheet.open'
+      '#onboarding.open, #gameOverOverlay.open, #campaignResult.open, #campaignIntro.open, #levelSelect.open, #eventPopupOverlay.open, .sheet.open'
     );
   },
   emitGating: function (gatingState) { mobileApplyGating(gatingState); },
-  // Event popups are deferred on mobile: returning false makes the core fall back
-  // to a graph tip (rendered by syncTipBar via the tip bar). The re-entrancy
-  // guard above is still honoured. See the return report for the rationale.
-  emitPopup: function (/* descriptor */) { return false; },
+  // Event-popups vises nu i mobilens egen modal (pauser spillet når shouldPause !== false).
+  // Returnerer false hvis en anden popup/sheet er åben, så kernen falder tilbage til et tip.
+  emitPopup: function (descriptor) {
+    if (!descriptor || !descriptor.titleKey || !descriptor.messageKey) return false;
+    if (typeof t !== 'function') return false;
+    return showMobileEventPopup({
+      title: t(descriptor.titleKey),
+      htmlMessage: t(descriptor.messageKey, descriptor.textVars || {}),
+      foodCard: descriptor.foodCard || null,
+      shouldPause: descriptor.shouldPause !== false,
+      isDanger: false
+    });
+  },
   emitScreen: function (descriptor) {
     switch (descriptor.kind) {
       case 'intro':       showCampaignIntro(descriptor); break;
@@ -134,7 +232,8 @@ var mobileHost = {
   // Physiology viewing this run = practice mode: the core then skips recording the
   // level's stars/best score (same rule as the sandbox highscore block). Set by the
   // loop via trainingModeUsedThisSession, reset in restartGame/startCampaign.
-  isScoreBlocked: function () { return !!trainingModeUsedThisSession; }
+  isScoreBlocked: function () { return !!trainingModeUsedThisSession; },
+  isPhysiologyOn: function () { return isPhysiologyOn(); }
 };
 var campaignEngine = (typeof CampaignCore === 'function') ? new CampaignCore(mobileHost) : null;
 window.campaignEngine = campaignEngine;
@@ -241,12 +340,14 @@ function updateHud() {
     if (dw) { dw.classList.toggle('is-night', night); dw.classList.toggle('is-day', !night); }
   }
 
-  // Points: number in .sfv-num + an EMPTY unit column so it lines up under the unit-bearing values.
-  document.getElementById('points').innerHTML = '<span class="sfv-num">' + Math.round(game.normoPoints || 0).toLocaleString('da-DK') + '</span><span class="stats-frag-unit"></span>';
+  // Points: skjul live pointtæller som '—' under CGM-udfald, så den ikke afslører skjult trueBG (U-16).
+  document.getElementById('points').innerHTML = cgmActive
+    ? '<span class="sfv-num">' + Math.round(game.normoPoints || 0).toLocaleString('da-DK') + '</span><span class="stats-frag-unit"></span>'
+    : '<span class="sfv-num">—</span><span class="stats-frag-unit"></span>';
 
   // Fælles TIR og gennemsnitligt blodsukker via Simulator.getHudStats().
   // I kampagne dækker vinduet hele banen fra banestart (samme grundlag som
-  // calculateStars()), mens Sandkasse og Box Challenge bruger rullende 24 timer.
+  // CampaignCore.calculateTIR()), mens Sandkasse og Box Challenge bruger rullende 24 timer.
   var hudStats = (typeof game.getHudStats === 'function') ? game.getHudStats() : null;
   var tirEl = document.getElementById('tir');
   var avgEl = document.getElementById('avgBg');
@@ -445,17 +546,8 @@ function renderGraph() {
   // Day/night tint is drawn AFTER the zone gradient (just below) so it is not
   // diluted by the gradient and the day/night contrast stays clear.
 
-  // Vertical pastel zone gradient with soft 0.8 mmol transitions at 14/10/4
-  var grad = x.createLinearGradient(0, padT, 0, padT + gH);
-  var stop = function (bg) { return 1 - ((bg - yMin) / range); };
-  var c01 = function (v) { return Math.max(0, Math.min(1, v)); };
-  var pink = 'rgba(255,150,170,0.12)', mint = 'rgba(134,239,172,0.12)',
-      amber = 'rgba(253,224,130,0.10)', peach = 'rgba(255,180,170,0.08)', hT = 0.4;
-  grad.addColorStop(0, peach);
-  grad.addColorStop(c01(stop(14 + hT)), peach); grad.addColorStop(c01(stop(14 - hT)), amber);
-  grad.addColorStop(c01(stop(10 + hT)), amber); grad.addColorStop(c01(stop(10 - hT)), mint);
-  grad.addColorStop(c01(stop(4 + hT)), mint);   grad.addColorStop(c01(stop(4 - hT)), pink);
-  grad.addColorStop(1, pink);
+  // Pointdrevet kontinuerlig pastelfarvegradient (delt med desktop via js/graph-renderer.js)
+  var grad = buildPointZoneGradient(x, padT, gH, yMin, yMax);
   x.fillStyle = grad; x.fillRect(padL, padT, gW, gH);
 
   // Day/night tint — drawn ON TOP of the zone gradient so the contrast reads clearly
@@ -522,9 +614,7 @@ function renderGraph() {
     x.lineWidth = 2; x.beginPath(); x.moveTo(padL, y); x.lineTo(padL + gW, y); x.stroke();
   });
 
-  // Sweet-spot band 5–6 (solid full width)
-  x.fillStyle = 'rgba(134,239,172,0.11)';
-  x.fillRect(padL, Y(6), gW, Y(5) - Y(6));
+  // (Den tidligere 5–6 sweet-spot-boks er erstattet af den pointdrevne gradient ovenfor.)
 
   // --- Physiology-view watermark (desktop parity, ui.js 869-887) ----------------
   // Faint rotated stamp reminding the player that scores are not saved while the
@@ -1611,10 +1701,7 @@ function renderHighscoreCampaign() {
     pts.textContent = slot.bestPoints.toFixed(1);
     line.appendChild(nm); line.appendChild(pts);
     var meta = document.createElement('div'); meta.className = 'hs-meta';
-    var stars = ''; for (var s = 1; s <= 3; s++) stars += (s <= slot.stars ? '★' : '☆');
-    var starsSpan = document.createElement('span'); starsSpan.className = 'hs-stars'; starsSpan.textContent = stars;
-    meta.appendChild(starsSpan);
-    if (slot.bestName) meta.appendChild(document.createTextNode('  ·  ' + slot.bestName));
+    if (slot.bestName) meta.appendChild(document.createTextNode(slot.bestName));
     main.appendChild(line);
     // A4f: tag the record run with the character that achieved it.
     if (slot.bestCharacter) main.appendChild(buildCharTag(slot.bestCharacter));
@@ -1878,16 +1965,11 @@ function openLevelSelect() {
         '<span class="lc-glyph"><img class="lc-glyph-img" src="../assets/icons/app/level-locked.png" alt=""></span>' +
         '<span class="lc-score">' + t('m.campaign.locked') + '</span>';
     } else {
-      // Playable — number, title, best stars, best score (if any). Tapping starts it.
+      // Spilbar — nummer, titel og bedste pointtal (uden stjerner).
       if (slot.completed) card.className += ' completed';
-      var starsHtml = '';
-      for (var s = 1; s <= 3; s++) {
-        starsHtml += '<span class="lc-star ' + (s <= slot.stars ? 'earned' : '') + '">' + (s <= slot.stars ? '★' : '☆') + '</span>';
-      }
       card.innerHTML =
         '<span class="lc-number">' + t('campaign.levelLabel', { n: slot.number }) + '</span>' +
         '<span class="lc-title">' + t(slot.titleKey) + '</span>' +
-        '<div class="lc-stars">' + starsHtml + '</div>' +
         (slot.bestPoints > 0 ? '<span class="lc-score">' + slot.bestPoints.toFixed(1) + ' pts</span>' : '') +
         // Record holder's name (set on the player's best run) — mirrors the desktop
         // level cards. textContent-safe values come straight from the saved profile name.
@@ -2032,7 +2114,7 @@ function showCampaignComplete(descriptor) {
   setMobileCharacterImage(
     completePortrait,
     completeCharacter,
-    descriptor.stars > 0 ? 'celebrate' : 'concern'
+    (descriptor.tir || 0) >= 70 ? 'celebrate' : 'concern'
   );
   document.getElementById('crCharacterCaption').textContent =
     t('campaign.playingCharacter', { characterName: completeCharacter.name });
@@ -2043,21 +2125,12 @@ function showCampaignComplete(descriptor) {
   document.getElementById('crComplete').classList.add('show');
   document.getElementById('crFailed').classList.remove('show');
 
-  // Stars
-  var starsEl = document.getElementById('crStars');
-  starsEl.innerHTML = '';
-  for (var s = 1; s <= 3; s++) {
-    starsEl.innerHTML += '<span class="lc-star ' + (s <= descriptor.stars ? 'earned' : '') + '">' + (s <= descriptor.stars ? '★' : '☆') + '</span>';
-  }
-  document.getElementById('crTir').textContent = Math.round(descriptor.tir) + '%';
-  document.getElementById('crBase').textContent = descriptor.points.toFixed(1);
-  document.getElementById('crStarLabel').textContent = '⭐ × ' + descriptor.stars;
-  document.getElementById('crBonus').textContent = '+' + descriptor.starBonus.toFixed(1);
-  document.getElementById('crTotal').textContent = descriptor.total.toFixed(1);
+  // Vis kun samlede point (ingen stjerner eller stjernebonus).
+  document.getElementById('crTotal').textContent = (descriptor.points || 0).toFixed(1);
 
   // A4d: sign the campaign score. saveLevelResult already stored the existing signature;
   // this lets a campaign-only player type/confirm their name so the grid shows it.
-  // Physiology (practice) run: stars/best score were not recorded — show the note instead.
+  // Øveløb med fysiologi-visning: bedste score gemmes ikke — vis beskeden i stedet.
   var crSave = document.getElementById('crSaveResult');
   var crForm = document.getElementById('crSaveForm');
   var crSig = document.getElementById('crSignatureInput');

@@ -275,7 +275,6 @@ const ENGINE_DEFAULT_ACTIVITIES = {
         hepaticDriveRate: { Lav: 0, Medium: 0, Høj: 0.005 },
         hepaticDriveCeiling: { Lav: 0, Medium: 0, Høj: 0.40 },
         kcalPerMin: { Lav: 4, Medium: 7, Høj: 10 },
-        stressReduction: 0, vasodilatation: 0,
     },
     styrke: {
         hrTarget: { Lav: 85, Medium: 110, Høj: 135 },
@@ -297,7 +296,6 @@ const ENGINE_DEFAULT_ACTIVITIES = {
         hepaticDriveRate: { Lav: 0.010, Medium: 0.020, Høj: 0.03125 },
         hepaticDriveCeiling: { Lav: 0.3125, Medium: 0.75, Høj: 1.25 },
         kcalPerMin: { Lav: 3, Medium: 5, Høj: 8 },
-        stressReduction: 0, vasodilatation: 0,
     },
     blandet: {
         hrTarget: { Lav: 105, Medium: 135, Høj: 165 },
@@ -310,21 +308,6 @@ const ENGINE_DEFAULT_ACTIVITIES = {
         hepaticDriveRate: { Lav: 0.003, Medium: 0.006, Høj: 0.012 },
         hepaticDriveCeiling: { Lav: 0.20, Medium: 0.40, Høj: 0.65 },
         kcalPerMin: { Lav: 5, Medium: 8, Høj: 12 },
-        stressReduction: 0, vasodilatation: 0,
-    },
-    afslapning: {
-        hrTarget: { Lav: 58, Medium: 65, Høj: 75 },
-        contractionUptakeScaling: 0.01,
-        fastSensitivityScaling: 0.0,
-        earlySensitivityScaling: 0.0,
-        lateSensitivityScaling: 0.0,
-        insulinSensitivityOnsetHalfMin: 0,
-        glycogenUseScaling: 0.0,
-        hepaticDriveRate: { Lav: 0, Medium: 0, Høj: 0 },
-        hepaticDriveCeiling: { Lav: 0, Medium: 0, Høj: 0 },
-        kcalPerMin: { Lav: 1.5, Medium: 2, Høj: 2.5 },
-        stressReduction: { Lav: 0.005, Medium: 0.01, Høj: 0.015 },
-        vasodilatation: { Lav: 0.02, Medium: 0.03, Høj: 0.05 },
     },
 };
 
@@ -993,7 +976,7 @@ class PhysiologyEngine {
                 // Requires either an explicit typeDef OR a type present in
                 // the default catalogue (S9.2) — otherwise throw, so lab errors are not silent.
                 if (!event.typeDef && !ENGINE_DEFAULT_ACTIVITIES[activityType]) {
-                    throw new Error('runScenario startActivity kræver event.typeDef eller en type i default-kataloget (cardio/styrke/blandet/afslapning)');
+                    throw new Error('runScenario startActivity kræver event.typeDef eller en type i default-kataloget (cardio/styrke/blandet)');
                 }
                 return this.startActivity({
                     type: activityType,
@@ -1063,14 +1046,12 @@ class PhysiologyEngine {
         const {
             exerciseHepaticDriveRate,
             exerciseHepaticDriveCeiling,
-            exerciseStressRedRate,
             autoStopAfterStep
         } = this._prepStepInputs(simMinutes);
         this._runSubstepLoop(
             simMinutes,
             exerciseHepaticDriveRate,
             exerciseHepaticDriveCeiling,
-            exerciseStressRedRate,
             onSample
         );
         // Auto-stop occurs AFTER the final exercise substep. This makes a requested
@@ -1407,14 +1388,13 @@ class PhysiologyEngine {
     // _runSubstepLoop — substep loop (dt <= 1 min) (S7.6c). The engine now owns the full
     // substep integration. Ordering invariants preserved 1:1: fat/protein BEFORE
     // hovorka.step(), ketones AFTER, stress/muscle/glucagon per substep, trueBG last.
-    // Motionens leverrespons og stressreduktion kommer fra input-forberedelsen.
+    // Motionens leverrespons kommer fra input-forberedelsen.
     // Graph sampling via onSample callback
     // (physiologyDataPoints is graph/UI state, facade-owned, S4).
     _runSubstepLoop(
         simulatedMinutesPassed,
         exerciseHepaticDriveRate,
         exerciseHepaticDriveCeiling,
-        exerciseStressRedRate,
         onSample
     ) {
         const maxStepSize = 1.0; // max 1 sim-minute per Euler step
@@ -1463,16 +1443,6 @@ class PhysiologyEngine {
                         this.exerciseHepaticDrive + exerciseHepaticDriveRate * stepDt
                     );
                 }
-                if (exerciseStressRedRate > 0) {
-                    this.acuteStressLevel = Math.max(0,
-                        this.acuteStressLevel - exerciseStressRedRate * stepDt);
-                    this.chronicStressLevel = Math.max(0,
-                        this.chronicStressLevel - exerciseStressRedRate * 0.3 * stepDt);
-                    this._sleepChronicStressLevel = Math.min(
-                        this.chronicStressLevel,
-                        Math.max(0, (this._sleepChronicStressLevel || 0) - exerciseStressRedRate * 0.3 * stepDt)
-                    );
-                }
             } else {
                 // A disabled stress-response module freezes stress/HAAF evolution,
                 // but basal, protein, exercise and recovery flows in the liver pool
@@ -1484,8 +1454,12 @@ class PhysiologyEngine {
             // + gngBaseline (50% GNG + compensatory up-regulation when glycogen is depleted)
             // + effective acute stress (60% glycogenolysis component falls with glycogen, 40% GNG component survives)
             // + chronic stress + dawn cortisol.
+            // Ved langvarig faste stiger glukoneogenesen mod ~90-96 % af EGP (Rothman 1991;
+            // BG-SCIENCE.md §2). Basal EGP falder derfor kun ~10 % (0,5 + 0,40 = 0,90) ved
+            // tomt glykogenlager, mens akut stress-glykogenolyse, protein-glukagon og
+            // nød-glukagon fortsat svækkes markant.
             const glycogenBaseline = 0.5 * this.glycogenReserve;
-            const gngCompensation = (1 - this.glycogenReserve) * 0.25;
+            const gngCompensation = (1 - this.glycogenReserve) * 0.40;
             const gngBaseline = 0.5 + gngCompensation;
             // S9.12: scale the acute + chronic HGP stress terms by the module scalar
             // (× 1.0 at default → bit-identical). The ISF-side stress effect
@@ -1759,7 +1733,6 @@ class PhysiologyEngine {
         let contractionUptakeScaling = 0.0;
         let exerciseHepaticDriveRate = 0;
         let exerciseHepaticDriveCeiling = 0;
-        let exerciseStressRedRate = 0;  // relaxation stress reduction per sim-min (>0 for relaxation)
         let autoStopAfterStep = false;
 
         if (this.activeAktivitet) {
@@ -1772,14 +1745,11 @@ class PhysiologyEngine {
             targetHeartRate = typeDef.hrTarget[akt.intensitet] || typeDef.hrTarget.Medium;
             contractionUptakeScaling = typeDef.contractionUptakeScaling;
 
-            // Motionsudløst leverrespons og stressreduktion pr. simulationsminut.
+            // Motionsudløst leverrespons pr. simulationsminut.
             exerciseHepaticDriveRate =
                 typeDef.hepaticDriveRate[akt.intensitet] || 0;
             exerciseHepaticDriveCeiling =
                 typeDef.hepaticDriveCeiling[akt.intensitet] || 0;
-            exerciseStressRedRate = typeof typeDef.stressReduction === 'object'
-                ? (typeDef.stressReduction[akt.intensitet] || 0)
-                : typeDef.stressReduction;
 
             // Accumulate calorie burn + activity time (campaign objectives)
             akt.kcalBurned += akt.kcalPerMin * simulatedMinutesPassed;
@@ -1828,7 +1798,6 @@ class PhysiologyEngine {
         return {
             exerciseHepaticDriveRate,
             exerciseHepaticDriveCeiling,
-            exerciseStressRedRate,
             autoStopAfterStep
         };
     }
@@ -2430,7 +2399,8 @@ class PhysiologyEngine {
         // In the postabsorptive state ~50% of hepatic EGP comes from glycogenolysis.
         // This rate is proportional to EGP_0 and independent of stress.
         // For 70 kg: 1.127 × 0.5 × 0.180 = 0.101 g/min ≈ 6 g/h.
-        // NOTE: Only active when glycogen IS present. With an empty pool: EGP falls to 50%.
+        // NOTE: Only active when glycogen IS present. With an empty pool: basal EGP falls to ~90%
+        // (gngCompensation offsets most lost basal glycogenolysis, while acute stress/glucagon responses drop markedly).
         const basalGlycogenolysis_gPerMin = this.hovorka.EGP_0 * 0.5 * ENGINE_GLUCOSE_G_PER_MMOL;
 
         // --- CONSUMPTION 2: Stress-driven extra glycogenolysis ---
@@ -2531,21 +2501,26 @@ class PhysiologyEngine {
         const x3synth = this.hovorka.state[ENGINE_HOVORKA_STATE_IDX.x3];
         const synthThreshold = 0.15 * (this.ISF / 3.75);
         const insulinSynthGate = Math.min(1.0, x3synth / synthThreshold);
-        const gngReplenishment = (this.trueBG >= 4.0)
-            ? basalGlycogenolysis_gPerMin * insulinSynthGate : 0;
+        // Glat overgang ved faldende BG [3.0 -> 4.5 mmol/L] uden brat hak ved 4.0:
+        // Ved lavt BG går GNG direkte til blodsukkeret frem for lagring.
+        // I fastetilstand dækker indirekte GNG-lagring ~70 % af basal glykogenolyse
+        // (Kacerovsky 2011: nettoglykogenolyse ~35-40 % af EGP trods højere fosforylaseflux),
+        // så leverglykogen gradvist falder under faste (Rothman 1991: ~65 g efter 12 t,
+        // ~40 g efter 24 t, ~16 g efter 36 t og ~10 g efter 64-72 t ved 70 kg).
+        const bgGngStorageGate = Math.max(0, Math.min(1, (this.trueBG - 3.0) / 1.5));
+        const gngReplenishment = basalGlycogenolysis_gPerMin * 0.70 * bgGngStorageGate * insulinSynthGate;
 
         // --- REPLENISHMENT 2: Postprandial glycogen synthesis ---
-        // When BG is elevated (after a meal), the liver stores excess glucose.
-        // Requires insulin (insulinSynthGate) — without insulin GNG output is directed
-        // to blood (EGP↑) instead of glycogen.
-        // At BG=8.0, full insulin: 0.12 × 3.0 = 0.36 g/min ≈ 22 g/h.
-        // Gonzalez 2016: ~40-60 g liver glycogen refilled after a large meal.
-        // This is a capacity-recovery heuristic: the stored amount is not subtracted
-        // from plasma Q1. It must therefore not be described as whole-body mass balance.
+        // Postprandial glykogenlagring kræver aktiv portal kulhydratabsorption fra tarmen
+        // (Petersen 2017; Kacerovsky 2011) samt tilstrækkeligt leverinsulin (insulinSynthGate).
+        // ~35 % af absorberet tarmglukose lagres i leveren (Gonzalez 2016), med ekstra
+        // optag via glukokinase når BG samtidig er forhøjet under måltidsabsorption.
+        // I faste uden mad (_lastUG ≈ 0) sker der ingen kunstig opfyldning af leverlageret.
         let postprandialStorage = 0;
-        if (this.trueBG > 5.0 && this.liverGlycogenGrams < this.LIVER_GLYCOGEN_MAX) {
-            const bgExcess = this.trueBG - 5.0;
-            postprandialStorage = Math.min(1.0, 0.12 * bgExcess) * insulinSynthGate;
+        const gutGlucose_gPerMin = Math.max(0, this.hovorka._lastUG || 0) * ENGINE_GLUCOSE_G_PER_MMOL;
+        if (gutGlucose_gPerMin > 1e-4 && this.liverGlycogenGrams < this.LIVER_GLYCOGEN_MAX && insulinSynthGate > 0) {
+            const bgBoost = this.trueBG > 5.5 ? Math.min(0.35, 0.06 * (this.trueBG - 5.5)) : 0;
+            postprandialStorage = Math.min(1.0, (0.35 * gutGlucose_gPerMin) + bgBoost) * insulinSynthGate;
         }
 
         // --- HEURISTIC CAPACITY ACCOUNTING: update the estimated pool ---
@@ -2813,23 +2788,7 @@ class PhysiologyEngine {
             componentTotals.late += lateBoost;
         });
 
-        // Relaxation vasodilation is the only active-session modifier handled
-        // outside the session response above.
-        let vasodilatationFaktor = 1.0;
-        if (this.activeAktivitet) {
-            const akt = this.activeAktivitet;
-            const typeDef = akt.typeDef;
-            // Relaxation vasodilation — mild ISF improvement DURING the activity.
-            // Peripheral vasodilation increases blood flow → insulin acts slightly better.
-            const vasoDil = typeof typeDef.vasodilatation === 'object'
-                ? (typeDef.vasodilatation[akt.intensitet] || 0)
-                : (typeDef.vasodilatation || 0);
-            if (vasoDil > 0) {
-                vasodilatationFaktor = 1.0 + vasoDil; // e.g. 1.03 = 3% better ISF
-            }
-        }
-
-        // Final ISF = base ISF × circadian factor × vasodilation × exercise boost / resistance factors
+        // Final ISF = base ISF × circadian factor × exercise boost / resistance factors
         // circadianISF < 1.0 in the morning → lower ISF → insulin acts less effectively
         // circadianISF > 1.0 in the evening → higher ISF → insulin acts more effectively
         // insulinResistanceFactor > 1.0 under stress → divided → lower ISF → insulin less effective
@@ -2861,7 +2820,7 @@ class PhysiologyEngine {
         // as a muscle EC50 shift (instead of gain scaling) in hovorka.setInsulinModifiers.
         this._lastPeisFactor = sensitivityIncreaseFactor;
         this._lastExerciseSensitivityComponents = componentTotals;
-        return (this.ISF * this.circadianISF * vasodilatationFaktor * sensitivityIncreaseFactor)
+        return (this.ISF * this.circadianISF * sensitivityIncreaseFactor)
             / combinedResistance;
     }
 
@@ -3498,7 +3457,7 @@ class PhysiologyEngine {
     // 'exercise-cooldown'). spec: { type, intensity, durationMin, typeDef }.
     // typeDef: the game's AKTIVITETSTYPER[type] passed in by the facade. If typeDef
     // is omitted (standalone use), type is looked up in ENGINE_DEFAULT_ACTIVITIES
-    // (cardio/styrke/blandet/afslapning). The engine reads no globals.
+    // (cardio/styrke/blandet). The engine reads no globals.
     // onAccept (facade: handleNightIntervention) is called after gates, before side-effects.
     startActivity(spec = {}, onAccept) {
         // Valider hele specifikationen før callback, søvnregistrering, RNG eller
@@ -3515,10 +3474,6 @@ class PhysiologyEngine {
         const validIntensity = ['Lav', 'Medium', 'Høj'].includes(intensitet);
         const finiteAtIntensity = map =>
             map && Number.isFinite(map[intensitet]);
-        const stressReductionValid = Number.isFinite(typeDef?.stressReduction)
-            || finiteAtIntensity(typeDef?.stressReduction);
-        const vasodilatationValid = Number.isFinite(typeDef?.vasodilatation)
-            || finiteAtIntensity(typeDef?.vasodilatation);
         const typeDefValid = !!typeDef
             && validIntensity
             && finiteAtIntensity(typeDef.hrTarget)
@@ -3530,9 +3485,7 @@ class PhysiologyEngine {
             && Number.isFinite(typeDef.earlySensitivityScaling)
             && Number.isFinite(typeDef.lateSensitivityScaling)
             && Number.isFinite(typeDef.insulinSensitivityOnsetHalfMin)
-            && Number.isFinite(typeDef.glycogenUseScaling)
-            && stressReductionValid
-            && vasodilatationValid;
+            && Number.isFinite(typeDef.glycogenUseScaling);
         if (!typeDefValid) return false;
 
         // Cannot start a new activity while one is already running
@@ -3545,8 +3498,7 @@ class PhysiologyEngine {
         }
         if (onAccept) onAccept();
 
-        const isPhysicalActivity = spec.type !== 'afslapning';
-        if (isPhysicalActivity && this.moduleScale('sleepDisruption') > 0) {
+        if (this.moduleScale('sleepDisruption') > 0) {
             // Fysisk aktivitet holder karakteren vågen, indtil passet stopper.
             // Den åbne periode afsluttes i stopActivity() med 30 min restitution.
             this.sleepAwakeOpen = true;
@@ -3559,17 +3511,13 @@ class PhysiologyEngine {
                 this.lastNightAwakeningTime = this.totalSimMinutes;
                 this.emitEvent('sleep-pop');
             }
-        } else if (!isPhysicalActivity) {
-            // Afslapning/yoga er ikke et fysisk pas i søvnkontrakten. Hvis den
-            // startes om natten, behandles den som en almindelig kort handling.
-            this.registerNightIntervention();
         }
 
         const varighed = spec.durationMin;
         const kcalPerMinute = typeDef.kcalPerMin[intensitet];
 
         this.activeAktivitet = {
-            type: spec.type,    // "cardio", "styrke", "blandet", "afslapning"
+            type: spec.type,    // "cardio", "styrke", "blandet"
             intensitet,         // "Lav", "Medium", "Høj"
             startTime: this.totalSimMinutes,
             varighed,           // null = open-ended (runs until the player stops)
@@ -3654,7 +3602,7 @@ class PhysiologyEngine {
     // spilhændelser og ændrer hverken kalorier eller træningshistorik.
     _closeExerciseAwakeInterval() {
         const akt = this.activeAktivitet;
-        if (akt && akt.type !== 'afslapning' && this.sleepAwakeOpen) {
+        if (akt && this.sleepAwakeOpen) {
             // Efter fysisk aktivitet forbliver karakteren vågen i 30 minutter.
             // Den samme slutgrænse styrer søvntab, Zzz, humør og grafens natlys.
             const recoveryEnd = this.totalSimMinutes + 30;

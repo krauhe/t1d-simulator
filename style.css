@@ -5286,7 +5286,7 @@ body {
     margin-bottom: 10px;
 }
 
-/* --- Activity type chips (cardio, strength, mixed, relaxation) --- */
+/* --- Activity type chips (cardio, strength, mixed) --- */
 /* Activity type chips: same layout as preset-chip (emoji 24px, name, key) */
 .activity-type-chip {
     flex: 1;
@@ -6941,6 +6941,11 @@ body {
     margin-top: 4px;
     padding-top: 4px;
     font-weight: 700;
+}
+.campaign-pts-total:first-child {
+    border-top: none;
+    margin-top: 0;
+    padding-top: 0;
 }
 .campaign-pts-total .campaign-pts-label {
     color: #f1f5f9;

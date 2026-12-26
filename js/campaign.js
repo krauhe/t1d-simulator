@@ -27,7 +27,7 @@
 //   CAMPAIGN_LEVELS, GUIDE_LEVEL_LINKS (levels.js / ui.js), game (Simulator),
 //   appSettings, isPaused, lastFrameTime, t() (i18n.js), createPopup, showPopup,
 //   playSound, flyIconToGraph, showActivityActive, resetGame, startGame,
-//   runSyncedTirAnimation, guideTitleForSection/guideIconForSection (ui.js)
+//   runPointsRevealAnimation, guideTitleForSection/guideIconForSection (ui.js)
 // Exports (global): campaignEngine (the CampaignCore instance)
 // =============================================================================
 
@@ -225,8 +225,11 @@ function desktopShowEventPopup(descriptor) {
     const fc = descriptor.foodCard;
     if (fc) {
         const name = fc.nameKey ? t(fc.nameKey) : '';
+        const iconHtml = (fc.icon && /\.(png|svg|webp|jpe?g)$/i.test(fc.icon))
+            ? `<img src="${fc.icon}" alt="" style="width:44px;height:44px;object-fit:contain;">`
+            : (fc.icon || '');
         message += `<div class="popup-food-card">`
-            + `<span class="popup-food-icon">${fc.icon}</span>`
+            + `<span class="popup-food-icon">${iconHtml}</span>`
             + (name ? `<span class="popup-food-name">${name}</span>` : '')
             + `<div class="popup-food-info">`
             + `<span class="popup-food-detail">${fc.weight}g</span>`
@@ -391,35 +394,27 @@ function desktopShowLevelIntroPopup(descriptor) {
 }
 
 // --- Level complete popup ---
-// descriptor: { kind:'complete', character, level:{number,titleKey}, stars,
-//   tir, points, starBonus, total, hasNext }
+// descriptor: { kind:'complete', character, level:{number,titleKey},
+//   tir, points, total, hasNext }
 function desktopShowLevelCompletePopup(descriptor) {
     isPaused = true;
 
     const { overlay, content } = createPopup({ contentClass: 'campaign-complete-popup' });
     overlay.dataset.escapeBlocked = 'true';
-    const stars = descriptor.stars;
-    const points = descriptor.points;
-    const starBonus = descriptor.starBonus;
-    const tir = descriptor.tir;
-    const total = descriptor.total;
+    const points = descriptor.points || 0;
+    const tir = descriptor.tir || 0;
     const hasNext = descriptor.hasNext;
+    const goodPass = tir >= 70;
 
-    // Mark 0-star cases for optional CSS styling (muted colour palette)
-    if (stars === 0) content.classList.add('campaign-poor-pass');
+    // Marker lavt samlet forløb for nedtonet CSS-styling
+    if (!goodPass) content.classList.add('campaign-poor-pass');
 
     const characterHtml = getCampaignCharacterFigureHtml(
         descriptor.character,
-        descriptor.stars > 0 ? 'celebrate' : 'concern',
+        goodPass ? 'celebrate' : 'concern',
         '',
         true
     );
-
-    // Stars — all start as .campaign-star, animation adds .revealed
-    const starsHtml = [1, 2, 3].map(i => {
-        const earned = i <= stars;
-        return `<span class="campaign-star ${earned ? 'earned' : ''}" data-idx="${i-1}">${earned ? '⭐' : '☆'}</span>`;
-    }).join('');
 
     content.innerHTML = `
         <div class="campaign-intro-header">
@@ -427,23 +422,10 @@ function desktopShowLevelCompletePopup(descriptor) {
             <h2 class="campaign-day-number">${t('campaign.levelLabel', {n: descriptor.level.number})}</h2>
         </div>
         <h3 class="campaign-day-title campaign-day-title-centered">${t(descriptor.level.titleKey)}</h3>
-        <div class="campaign-tir-stars">
-            <span class="campaign-tir-label">TIR</span>
-            <span class="campaign-tir-value" data-target="${tir.toFixed(0)}">0%</span>
-            <span class="campaign-stars-inline">${starsHtml}</span>
-        </div>
         <div class="campaign-points-breakdown">
-            <div class="campaign-pts-row" data-row="base">
-                <span class="campaign-pts-label">${t('campaign.basePoints')}</span>
-                <span class="campaign-pts-value">${points.toFixed(1)}</span>
-            </div>
-            <div class="campaign-pts-row" data-row="stars">
-                <span class="campaign-pts-label">⭐ × ${stars}</span>
-                <span class="campaign-pts-value campaign-pts-bonus">+${starBonus.toFixed(1)}</span>
-            </div>
             <div class="campaign-pts-row campaign-pts-total" data-row="total">
-                <span class="campaign-pts-label">${t('campaign.total')}</span>
-                <span class="campaign-pts-value" data-target="${total.toFixed(1)}">0.0</span>
+                <span class="campaign-pts-label">${t('campaign.basePoints')}</span>
+                <span class="campaign-pts-value" data-target="${points.toFixed(1)}">0.0</span>
             </div>
         </div>
         <p class="campaign-replay-prompt">${t('campaign.replayPrompt')}</p>
@@ -499,13 +481,10 @@ function desktopShowLevelCompletePopup(descriptor) {
         if (typeof resetGame === 'function') resetGame();
     });
 
-
-    // Start reveal animation: TIR counts up → stars pop one at a time
-    // → breakdown fades in → total counts up + fanfare.
-    // ESC skips the animation and shows the final state immediately.
-    // Delegate to the shared top-level helper in ui.js.
-    if (typeof runSyncedTirAnimation === 'function') {
-        runSyncedTirAnimation(content, overlay, { tir, total, stars });
+    // Tæl de optjente point op og spil afslutningsfanfare uden stjerner.
+    const fanfareTier = tir >= 85 ? 3 : (tir >= 70 ? 2 : 1);
+    if (typeof runPointsRevealAnimation === 'function') {
+        runPointsRevealAnimation(content, overlay, { total: points, fanfareTier });
     }
 }
 
@@ -614,9 +593,9 @@ function desktopShowGameOverPopup(descriptor) {
     });
 }
 
-// --- Level select popup (5x2 grid with titles, stars, and best points) ---
+// --- Level select popup (5x2 grid med titler og bedste point) ---
 // descriptor: { kind:'levelSelect', slots:[{index,exists,number,titleKey,
-//   unlocked,completed,stars,bestPoints,bestName}], onSelect(index) }
+//   unlocked,completed,bestPoints,bestName}], onSelect(index) }
 function desktopShowLevelSelectPopup(descriptor) {
     const onSelect = descriptor.onSelect;
     const { overlay, content } = createPopup({ contentClass: 'campaign-select-popup' });
@@ -681,14 +660,9 @@ function buildLevelCardsHtml(slots, interactive) {
 
         if (slot.exists) {
             const unlocked = slot.unlocked;
-            const stars = slot.stars || 0;
             const stateClass = slot.completed ? 'completed' : (unlocked ? 'unlocked' : 'locked');
             const disabledAttr = (interactive && !unlocked) ? ' disabled' : '';
             const indexAttr = interactive ? ` data-level-index="${i}"` : '';
-
-            const starsHtml = [1, 2, 3].map(s =>
-                `<span class="lc-star ${s <= stars ? 'earned' : ''}">${s <= stars ? '⭐' : '☆'}</span>`
-            ).join('');
 
             const title = unlocked ? t(slot.titleKey) : '';
 
@@ -696,7 +670,6 @@ function buildLevelCardsHtml(slots, interactive) {
                 html += `<${tag} class="${cardClass} ${stateClass}"${indexAttr}${disabledAttr}>
                     <span class="lc-number">${slot.number}</span>
                     <span class="lc-title">${title}</span>
-                    <div class="lc-stars">${starsHtml}</div>
                     ${slot.bestPoints > 0 ? `<span class="lc-score">${slot.bestPoints.toFixed(1)} pts</span>` : ''}
                     ${slot.bestName ? `<span class="hs-lc-name">${slot.bestName}</span>` : ''}
                 </${tag}>`;
@@ -751,6 +724,7 @@ const desktopHost = {
     // Physiology viewing this run = practice mode: the core then skips recording the
     // level's stars/best score (same rule as the sandbox highscore block, ui.js).
     isScoreBlocked: () => typeof trainingModeUsedThisSession !== 'undefined' && trainingModeUsedThisSession,
+    isPhysiologyOn: () => typeof showISFLine !== 'undefined' && !!showISFLine,
     // Boot a campaign run: reset, then load the (already-selected) level and
     // start the game. Mirrors the old startLevel(): resetGame, then on a short
     // delay loadLevel(currentLevelIndex) + startGame('campaign').

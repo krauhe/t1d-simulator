@@ -204,7 +204,8 @@ function updateUI() {
     const cgmActive = updateCgmValueDisplay();
     iobDisplay.textContent = (game.displayIOB ?? game.iob).toFixed(1); // Én decimal (e.g., "4.0")
     cobDisplay.textContent = game.cob.toFixed(0);              // Integer (e.g., "45")
-    normoPointsDisplay.textContent = game.normoPoints.toFixed(1);
+    // Skjul live pointtæller under CGM-udfald, så den ikke afslører skjult trueBG (U-16).
+    normoPointsDisplay.textContent = cgmActive ? game.normoPoints.toFixed(1) : '—';
 
     // --- Stomach capacity: grey out food buttons when the stomach is full ---
     const foodPanel = document.getElementById('dock-panel-food');
@@ -367,8 +368,11 @@ function updateScorePanels() {
             dayPointsEl.style.display = '';
             const dpVal = document.getElementById('dayPointsValue');
             if (dpVal) {
+                const cgmActive = typeof game.getCgmSensorStatus === 'function'
+                    ? game.getCgmSensorStatus() === 'active'
+                    : true;
                 const dayPts = Math.max(0, game.normoPoints - game.dayStartPoints);
-                dpVal.textContent = dayPts.toFixed(1);
+                dpVal.textContent = cgmActive ? dayPts.toFixed(1) : '—';
             }
         }
         if (totalLabelEl) totalLabelEl.style.display = '';
@@ -838,43 +842,12 @@ function drawGraph() {
 
 
 
-    // --- BG zone colouring with soft pastels ---
-    // Vertical gradient blending zone colours smoothly instead of
-    // hard edges. A transition band (~0.8 mmol/L) at each boundary gives
-    // a soft transition. Soft pastels: warm, friendly tones with low alpha.
-    // Pink/peach in danger zones, mint in target, amber in elevated.
-    //
-    // Zones: 0-4.0 pink (hypo) | 4.0-10.0 mint (target) | 10.0-14.0 amber | 14.0+ peach
-    // Helper: convert a BG value to a gradient stop (0.0 = top, 1.0 = bottom)
-    const bgToStop = (bg) => 1.0 - ((bg - yAxisMin) / range);
-    const TRANSITION = 0.8; // mmol/L width of the transition band
-    const halfT = TRANSITION / 2;
-
-    // Build vertical gradient from top (yAxisMax) to bottom (0)
-    const zoneGrad = graphCtx.createLinearGradient(
-        0, padding.top, 0, padding.top + graphHeight
-    );
-
-    // Zone colours — soft pastels with low alpha (0.08–0.12).
-    // Warm pink (hypo), mint (target), amber (elevated), peach (hyper).
-    // Halved saturation and alpha compared to the old colours → calmer, warmer look.
-    const pink      = 'rgba(255, 150, 170, 0.12)';   // Hypo: warm pink
-    const mint      = 'rgba(134, 239, 172, 0.12)';   // Target: warm mint/jade
-    const amber     = 'rgba(253, 224, 130, 0.10)';   // Elevated: warm amber
-    const peach     = 'rgba(255, 180, 170, 0.08)';   // Hyper: light pink-peach
-
-    // Colours are placed with soft transitions at 4.0, 10.0 and 14.0 mmol/L.
-    // Clamp stops to [0, 1] to avoid errors at extremes.
-    const clamp01 = (v) => Math.max(0, Math.min(1, v));
-
-    zoneGrad.addColorStop(0, peach);                                               // Top: hyper
-    zoneGrad.addColorStop(clamp01(bgToStop(BG_ZONES.HYPER + halfT)), peach);       // Peach ends
-    zoneGrad.addColorStop(clamp01(bgToStop(BG_ZONES.HYPER - halfT)), amber);       // Amber begins
-    zoneGrad.addColorStop(clamp01(bgToStop(BG_ZONES.TARGET_HIGH + halfT)), amber); // Amber ends
-    zoneGrad.addColorStop(clamp01(bgToStop(BG_ZONES.TARGET_HIGH - halfT)), mint);  // Mint begins
-    zoneGrad.addColorStop(clamp01(bgToStop(BG_ZONES.HYPO + halfT)), mint);         // Mint ends
-    zoneGrad.addColorStop(clamp01(bgToStop(BG_ZONES.HYPO - halfT)), pink);         // Pink hypo begins
-    zoneGrad.addColorStop(1, pink);                                                // Bottom: hypo
+    // --- Pointdrevet kontinuerlig BG-zonegradient ---
+    // Bruger de eksisterende pastelfarver via buildPointZoneGradient() i
+    // js/graph-renderer.js, som følger calculateBGPointRate(bg) direkte:
+    // klar mint i top-vinduet 5,5–6,5 mmol/L, stejl men blød overgang ned til
+    // varm pink ved 4,0 mmol/L og blød overgang mod amber/fersken ved 10–14 mmol/L.
+    const zoneGrad = buildPointZoneGradient(graphCtx, padding.top, graphHeight, yAxisMin, yAxisMax);
 
     graphCtx.fillStyle = zoneGrad;
     graphCtx.fillRect(padding.left, padding.top, graphWidth, graphHeight);
@@ -908,25 +881,7 @@ function drawGraph() {
 
     // (Fatal hypo threshold line removed — game over is now gradual via
     // brainEnergyDeficit, so a fixed line at 1.5 mmol/L would be misleading.)
-
-    // --- Bonus zone (BG 5.0–6.0): subtle "sweet spot" marking ---
-    // Marks the area where scoring gives 2 points/hour (see updateNormoPoints).
-    // A very discreet mint band in the same pastel palette as the other zones, with
-    // a horizontal fade (strongest in the centre) so it never looks like a hard box.
-    // Drawn on top of the zone gradient — applies to both the game and the Scenario editor
-    // (in the editor it is the only sweet-spot cue, since CGM dot glow is absent).
-    {
-        const bonusTopY = bgToY(6.0), bonusBotY = bgToY(5.0);
-        const bonusGrad = graphCtx.createLinearGradient(
-            padding.left, 0, padding.left + graphWidth, 0
-        );
-        bonusGrad.addColorStop(0, 'transparent');
-        bonusGrad.addColorStop(0.10, 'rgba(134, 239, 172, 0.11)');
-        bonusGrad.addColorStop(0.90, 'rgba(134, 239, 172, 0.11)');
-        bonusGrad.addColorStop(1, 'transparent');
-        graphCtx.fillStyle = bonusGrad;
-        graphCtx.fillRect(padding.left, bonusTopY, graphWidth, bonusBotY - bonusTopY);
-    }
+    // (Den tidligere 5,0–6,0 bonusboks er erstattet af den pointdrevne gradient ovenfor.)
 
     // --- Physiology view watermark ---
     // Large rotated text stamp in the centre of the graph when physiology view is active.
@@ -1695,7 +1650,7 @@ function drawGraph() {
 
     // --- Activity band: coloured band at the bottom of the graph for active/completed activities ---
     // Draws semi-transparent coloured bands showing when activities took place.
-    // Colour depends on activity type (green=cardio, red=strength, orange=mixed, purple=relaxation).
+    // Colour depends on activity type (green=cardio, red=strength, orange=mixed).
     const activityBandHeight = Math.max(4, 10 * bandScale); // scaled, minimum 4px
     // Activity band is placed at a fixed offset from the graph bottom — independent of
     // y-axis scaling and physiology bands. The bar sits just above the x-axis labels.
@@ -3118,6 +3073,9 @@ function showHelpPopup() {
     if (pausedByPopup) togglePause(); // Pause kun hvis spillet faktisk kørte
 
     const { overlay, content } = createPopup({ contentClass: 'help-popup' });
+    // Gem om Hjælp selv satte spillet på pause, så en evt. efterfølgende
+    // intro-tour kun genoptager spillet hvis det faktisk kørte før.
+    overlay._pausedByPopup = pausedByPopup;
 
     // Help text is fetched from <template id="help-content-template"> in index.html.
     // Template tags are invisible in the browser but readable by JavaScript.
@@ -3325,10 +3283,20 @@ document.addEventListener('click', (event) => {
     event.stopPropagation();
 
     const popup = welcomeButton.closest('.popup-overlay');
+    const hasActiveGame = !!(typeof game !== 'undefined' && game && !game.isGameOver);
+    let resumeGameOnClose = !!(popup && popup._pausedByPopup);
+    if (hasActiveGame && !isPaused && !(typeof isStaticMode === 'function' && isStaticMode())) {
+        togglePause();
+        resumeGameOnClose = true;
+    }
     if (popup) popup.remove();
 
     if (typeof WelcomeTour !== 'undefined' && typeof WelcomeTour.show === 'function') {
-        WelcomeTour.show({ force: true });
+        WelcomeTour.show({
+            force: true,
+            inGame: hasActiveGame,
+            resumeGameOnClose
+        });
     }
 });
 
@@ -3671,198 +3639,106 @@ function showLifeLostAnimation(remainingLives, reason, details) {
 }
 
 /**
- * runSyncedTirAnimation — Shared animation helper for level-complete popups.
+ * runPointsRevealAnimation — Fælles optællingsanimation til slutpopuppen
+ * i både Campaign og Box Challenge (uden stjerner).
  *
- * Used by both the campaign popup (levels) and the box-challenge day popup.
- * Assumes content contains the following elements (campaign-* classes):
- *   .campaign-tir-value         — TIR percentage counter
- *   .campaign-stars-inline .campaign-star  — 3 star elements
- *   .campaign-points-breakdown  — container with breakdown rows (optional)
- *   .campaign-pts-row[data-row="base"|"stars"|"total"]
- *   .campaign-pts-total .campaign-pts-value — total counter
+ * Viser eventuel "base"-række med det samme, tæller totalpointene op med
+ * blød ease-out og diskrete tiklyde, og afspiller afslutningsfanfare.
+ * Escape springer animationen over uden at lukke den obligatoriske slutskærm.
  *
- * Animation sequence:
- *   1. Base row (Points) is visible from the start (CSS).
- *   2. TIR counts from 0 → tirTarget with a 2-phase ramp:
- *      a) Phase 1 (0 → tirTarget-20): fast constant ~12 ms/%
- *      b) Phase 2 (tirTarget-20 → tirTarget): linear decelerating ease-out
- *      Tick sound on each integer crossing (lower pitch in phase 2).
- *   3. Each time the counter crosses 70/85/95 the corresponding star pops
- *      in with a "ding" sound (synchronised with the counter).
- *   4. When the counter reaches its target: empty stars are revealed, then
- *      stars row + total row fade in, total counts up, fanfare plays.
- *   5. ESC skips the entire animation (jumps to end state).
- *
- * @param {HTMLElement} content - Popup content element with the above structure
- * @param {HTMLElement} overlay - Modal overlay (used for live-check)
+ * @param {HTMLElement} content
+ * @param {HTMLElement} overlay
  * @param {object} opts
- * @param {number} opts.tir   - TIR value (0-100, assumed float, rounded to int)
- * @param {number} opts.total - Final total (base + star bonus)
- * @param {number} opts.stars - Number of stars earned (0-3)
+ * @param {number} opts.total       - Samlede point der tælles op til
+ * @param {number} opts.fanfareTier - 1..3 fanfareniveau afledt af TIR
  */
-function runSyncedTirAnimation(content, overlay, { tir, total, stars }) {
-    const tirEl = content.querySelector('.campaign-tir-value');
+function runPointsRevealAnimation(content, overlay, { total, fanfareTier = 2 }) {
     const totalEl = content.querySelector('.campaign-pts-total .campaign-pts-value');
-    const starEls = content.querySelectorAll('.campaign-stars-inline .campaign-star');
     const breakdown = content.querySelector('.campaign-points-breakdown');
     const baseRow = content.querySelector('.campaign-pts-row[data-row="base"]');
-    const starsRow = content.querySelector('.campaign-pts-row[data-row="stars"]');
     const totalRow = content.querySelector('.campaign-pts-row[data-row="total"]');
-    const hasBreakdown = !!breakdown;
 
-    // Show the breakdown container + base row immediately. Stars+total are revealed later.
     if (breakdown) breakdown.classList.add('revealed');
     if (baseRow) baseRow.classList.add('revealed');
+    if (totalRow) totalRow.classList.add('revealed');
 
     const timers = [];
     let cancelled = false;
     const isLive = () => !cancelled && document.body.contains(overlay);
+    const finalTotal = Number.isFinite(total) ? total : 0;
 
-    const tirTarget = Math.round(tir);
-    const STAR_THRESHOLDS = [70, 85, 95];
-
-    // ESC = skip animation (set end state directly)
+    // Escape springer kun animationen over og låser slutværdien fast.
     const escHandler = (e) => {
         if (e.key === 'Escape') {
             e.preventDefault();
             cancelled = true;
             timers.forEach(id => clearTimeout(id));
-            if (tirEl) tirEl.textContent = `${tirTarget}%`;
-            starEls.forEach(el => el.classList.add('revealed'));
-            if (hasBreakdown) {
-                if (starsRow) starsRow.classList.add('revealed');
-                if (totalRow) totalRow.classList.add('revealed');
-                if (totalEl) totalEl.textContent = total.toFixed(1);
-            }
+            if (totalEl) totalEl.textContent = finalTotal.toFixed(1);
             document.removeEventListener('keydown', escHandler);
         }
     };
     document.addEventListener('keydown', escHandler);
 
-    // ---- Counter ramp: fast phase + linear deceleration phase ----
-    // bend = the point where we switch from fast to slow.
-    // For low targets (target < 20) there is no fast phase — the entire count
-    // is the slow deceleration phase.
-    const bend = Math.max(0, tirTarget - 20);
-    const fastDur = bend > 0 ? Math.max(200, bend * 12) : 0;
-    const slowDistance = tirTarget - bend;
-    const slowDur = slowDistance > 0 ? Math.max(700, slowDistance * 80) : 0;
+    if (typeof playLevelFanfare === 'function') {
+        playLevelFanfare(fanfareTier);
+    }
 
-    let lastInt = 0;
-    let startTs = null;
+    if (!totalEl || finalTotal <= 0) {
+        if (totalEl) totalEl.textContent = finalTotal.toFixed(1);
+        document.removeEventListener('keydown', escHandler);
+        return;
+    }
 
-    function frame(ts) {
+    const totalDur = 900;
+    let lastTickStep = 0;
+    const t0 = performance.now();
+
+    function step(now) {
         if (!isLive()) return;
-        if (startTs === null) startTs = ts;
-        const elapsed = ts - startTs;
-        let val;
-        if (elapsed < fastDur) {
-            // Phase 1: linear fast from 0 to bend
-            val = (elapsed / fastDur) * bend;
-        } else if (elapsed < fastDur + slowDur) {
-            // Phase 2: ease-out (1 - (1-t)^2) → linearly decelerating speed
-            const t = (elapsed - fastDur) / slowDur;
-            const eased = 1 - Math.pow(1 - t, 2);
-            val = bend + eased * slowDistance;
-        } else {
-            val = tirTarget;
-        }
-        const intVal = Math.min(tirTarget, Math.floor(val));
-        if (tirEl) tirEl.textContent = `${intVal}%`;
+        const tt = Math.min(1, (now - t0) / totalDur);
+        const eased = 1 - Math.pow(1 - tt, 2);
+        const val = finalTotal * eased;
+        totalEl.textContent = val.toFixed(1);
 
-        // Integer crossings since last frame: tick sound + threshold check
-        while (lastInt < intVal) {
-            lastInt++;
-            const slow = elapsed >= fastDur;
-            if (typeof playLevelTick === 'function') playLevelTick(slow);
-            const idx = STAR_THRESHOLDS.indexOf(lastInt);
-            if (idx >= 0 && idx < stars) {
-                const starEl = starEls[idx];
-                if (starEl) {
-                    starEl.classList.add('revealed');
-                    if (typeof playStarDing === 'function') playStarDing(idx);
-                }
-            }
+        const tickStep = Math.floor(tt * 10);
+        if (tickStep > lastTickStep && tickStep < 10) {
+            lastTickStep = tickStep;
+            if (typeof playLevelTick === 'function') playLevelTick(tt > 0.7);
         }
 
-        if (intVal < tirTarget) {
-            requestAnimationFrame(frame);
+        if (tt < 1) {
+            requestAnimationFrame(step);
         } else {
-            // Counter done — post-roll
-            if (tirEl) tirEl.textContent = `${tirTarget}%`;
-            // Reveal any unearned (empty) stars to fill the space
-            starEls.forEach(el => {
-                if (!el.classList.contains('revealed')) el.classList.add('revealed');
-            });
-            // Bonus + total rows fade in, total counts up, fanfare plays
+            totalEl.textContent = finalTotal.toFixed(1);
             timers.push(setTimeout(() => {
-                if (!isLive()) return;
-                if (hasBreakdown) {
-                    if (starsRow) starsRow.classList.add('revealed');
-                    if (totalRow) totalRow.classList.add('revealed');
-                }
-                if (typeof playLevelFanfare === 'function') playLevelFanfare(stars);
-                if (hasBreakdown && totalEl) {
-                    const totalDur = 600;
-                    const t0 = performance.now();
-                    const totalStep = (now) => {
-                        if (!isLive()) return;
-                        const tt = Math.min(1, (now - t0) / totalDur);
-                        const eased = 1 - Math.pow(1 - tt, 2);
-                        totalEl.textContent = (total * eased).toFixed(1);
-                        if (tt < 1) requestAnimationFrame(totalStep);
-                        else totalEl.textContent = total.toFixed(1);
-                    };
-                    requestAnimationFrame(totalStep);
-                }
-                timers.push(setTimeout(() => {
-                    document.removeEventListener('keydown', escHandler);
-                }, 800));
-            }, 400));
+                document.removeEventListener('keydown', escHandler);
+            }, 300));
         }
     }
-    requestAnimationFrame(frame);
+    requestAnimationFrame(step);
 }
 
 /**
- * showLevelCompleteAnimation — Show "Day N complete!" with star animation.
- *
- * Pauses the game and displays:
- *   1. Title + percentage
- *   2. Stars pop in one at a time (0.8s interval)
- *   3. Each star → "+5" floater that drifts upward
- *   4. Bonus total (if > 0)
- *   5. "Next day →" button
- *
- * The game resumes when the player clicks "Next day".
+ * showLevelCompleteAnimation — Viser "Dag N fuldført!" i Box Challenge
+ * med rene point (dagens point + samlet total) uden stjerner eller bonus.
  */
-function showLevelCompleteAnimation(completedDay, stars, bonus, tir, dayPoints, total) {
-    // Pause the game while level-complete is shown
+function showLevelCompleteAnimation(completedDay, dayPoints, total, tir = 0) {
+    // Pause spillet mens slutpopuppen vises
     if (typeof togglePause === 'function' && !isPaused) togglePause();
 
-    // Reuse the campaign popup structure to get the same layout and to call
-    // the shared runSyncedTirAnimation. Differences from campaign: header says
-    // "DAY N" instead of "LEVEL N", title says "Day N complete!" instead of
-    // a level theme, breakdown uses "Today" instead of
-    // "Base points".
+    const goodPass = tir >= 70;
     const characterHtml = (typeof getCampaignCharacterFigureHtml === 'function')
         ? getCampaignCharacterFigureHtml(
             typeof getCampaignCharacterDescriptor === 'function'
                 ? getCampaignCharacterDescriptor()
                 : null,
-            stars > 0 ? 'celebrate' : 'concern'
+            goodPass ? 'celebrate' : 'concern'
         )
         : '';
 
-    // Stars — all start invisible, revealed by animation
-    const starsHtml = [1, 2, 3].map(i => {
-        const earned = i <= stars;
-        return `<span class="campaign-star ${earned ? 'earned' : ''}" data-idx="${i-1}">${earned ? '⭐' : '☆'}</span>`;
-    }).join('');
-
     const { overlay, content } = createPopup();
     overlay.dataset.escapeBlocked = 'true';
-    if (stars === 0) content.classList.add('campaign-poor-pass');
+    if (!goodPass) content.classList.add('campaign-poor-pass');
 
     content.innerHTML = `
         <div class="campaign-intro-header">
@@ -3870,19 +3746,10 @@ function showLevelCompleteAnimation(completedDay, stars, bonus, tir, dayPoints, 
             <h2 class="campaign-day-number">${t('boxchallenge.dayLabel', {day: completedDay})}</h2>
         </div>
         <h3 class="campaign-day-title campaign-day-title-centered">${t('boxchallenge.levelComplete', {day: completedDay})}</h3>
-        <div class="campaign-tir-stars">
-            <span class="campaign-tir-label">TIR</span>
-            <span class="campaign-tir-value" data-target="${tir.toFixed(0)}">0%</span>
-            <span class="campaign-stars-inline">${starsHtml}</span>
-        </div>
         <div class="campaign-points-breakdown">
             <div class="campaign-pts-row" data-row="base">
                 <span class="campaign-pts-label">${t('boxchallenge.dayPoints')}</span>
                 <span class="campaign-pts-value">${dayPoints.toFixed(1)}</span>
-            </div>
-            <div class="campaign-pts-row" data-row="stars">
-                <span class="campaign-pts-label">⭐ × ${stars}</span>
-                <span class="campaign-pts-value campaign-pts-bonus">+${bonus.toFixed(1)}</span>
             </div>
             <div class="campaign-pts-row campaign-pts-total" data-row="total">
                 <span class="campaign-pts-label">${t('boxchallenge.total')}</span>
@@ -3897,8 +3764,7 @@ function showLevelCompleteAnimation(completedDay, stars, bonus, tir, dayPoints, 
         </div>
     `;
 
-
-    // "Next day" button — generate new boxes and resume the game.
+    // "Næste dag" — generér nye kasser og fortsæt spillet.
     content.querySelector('#boxNextDayBtn').addEventListener('click', () => {
         overlay.remove();
         if (game && typeof game.startNextDay === 'function') {
@@ -3907,15 +3773,15 @@ function showLevelCompleteAnimation(completedDay, stars, bonus, tir, dayPoints, 
         if (typeof togglePause === 'function' && isPaused) togglePause();
     });
 
-    // "Quit" button — back to start screen
+    // "Afslut" — tilbage til startskærmen.
     content.querySelector('#boxQuitBtn').addEventListener('click', () => {
         overlay.remove();
         if (typeof resetGame === 'function') resetGame();
     });
 
-    // Run the shared animation — TIR counter with synchronised star pop
-    if (typeof runSyncedTirAnimation === 'function') {
-        runSyncedTirAnimation(content, overlay, { tir, total, stars });
+    const fanfareTier = tir >= 85 ? 3 : (tir >= 70 ? 2 : 1);
+    if (typeof runPointsRevealAnimation === 'function') {
+        runPointsRevealAnimation(content, overlay, { total, fanfareTier });
     }
 }
 
@@ -4220,11 +4086,7 @@ function showHighscorePopup() {
         for (let i = 0; i < TOTAL_SLOTS; i++) {
             const level = (typeof CAMPAIGN_LEVELS !== 'undefined') ? CAMPAIGN_LEVELS[i] : null;
             if (level) {
-                const lp = progress.levels[level.id] || { completed: false, stars: 0, bestPoints: 0 };
-                const stars = lp.stars || 0;
-                const starsHtml = [1, 2, 3].map(s =>
-                    `<span class="lc-star ${s <= stars ? 'earned' : ''}">${s <= stars ? '⭐' : '☆'}</span>`
-                ).join('');
+                const lp = progress.levels[level.id] || { completed: false, bestPoints: 0 };
                 const stateClass = lp.completed ? 'completed' : 'no-score';
                 // Show bestName, or the player's signature as fallback, or "Anonymous"
                 const displayName = lp.bestName || (lp.completed ? (signatureName || t('stats.player.anonymous')) : '');
@@ -4238,7 +4100,6 @@ function showHighscorePopup() {
                     : '';
                 html += `<div class="hs-level-card ${stateClass}">
                     <span class="lc-title hs-lc-title">${level.number}. ${t(level.titleKey)}</span>
-                    <div class="lc-stars">${starsHtml}</div>
                     ${lp.bestPoints > 0 ? `<span class="lc-score">${lp.bestPoints.toFixed(1)} pts</span>` : '<span class="lc-score" style="opacity:0.3;">—</span>'}
                     ${displayName ? `<span class="hs-lc-name">${displayName}</span>` : ''}
                     ${charTag}
@@ -4428,6 +4289,8 @@ let _dailyMaxPointsDay = 1;
 
 function updateDailyMaxPoints() {
     if (!game) return;
+    // Undgå at gnister eller dagsrekord-lyd afslører optjente point under CGM-udfald (U-16).
+    if (typeof game.getCgmSensorStatus === 'function' && game.getCgmSensorStatus() !== 'active') return;
 
     // Reset on day change
     if (game.day !== _dailyMaxPointsDay) {

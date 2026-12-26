@@ -47,9 +47,11 @@
 //     requestStart(mode),                // boot a campaign run (desktop: resetGame()+startGame)
 //     highlightElement(selector)?,       // optional UI highlight (desktop-only; no-op otherwise)
 //     isScoreBlocked()?,                 // optional: true if physiology viewing (practice
-//                                        // mode) was used this run — the level's stars/best
-//                                        // score are then NOT recorded (mirrors the sandbox
+//                                        // mode) was used this run — the level's best
+//                                        // score is then NOT recorded (mirrors the sandbox
 //                                        // highscore block). Completion + unlock still happen.
+//     isPhysiologyOn()?,                 // valgfri: true hvis fysiologi-visning er slået til
+//                                        // i den aktuelle brugerflade (undgår direkte globalt opslag).
 //   }
 // All host members except getGame are optional; missing side-effect callbacks
 // are treated as no-ops (guarded with typeof / optional-chaining) so a minimal
@@ -65,7 +67,7 @@
 //   t(), bgVars() (i18n.js)
 // Exports (global): CampaignCore, CampaignEventDirector, guideSectionForTextKeySafe, guideSectionsForGameOverDetails,
 //   checkGlobalTipsForAllModes, tipSessionState, CAMPAIGN_PROGRESS_KEY,
-//   STAR_BONUS, getDefaultCampaignProgress, and the tip helpers used by the
+//   getDefaultCampaignProgress, and the tip helpers used by the
 //   pipeline.
 // =============================================================================
 
@@ -576,15 +578,10 @@ class CampaignEventDirector {
 // =============================================================================
 const CAMPAIGN_PROGRESS_KEY = 't1dSimCampaignProgress';
 
-// Bonus points awarded per earned star on level completion. Total level score =
-// base normo-points + stars * STAR_BONUS. TIR is already reflected in the star
-// count (stars are granted from TIR thresholds), so it is not bonused separately.
-const STAR_BONUS = 5.0;
-
 function getDefaultCampaignProgress() {
     return {
         version: '1.0',
-        levels: {},                 // { levelId: { completed, stars, bestPoints, attempts } }
+        levels: {},                 // { levelId: { completed, bestPoints, attempts } }
         currentLevel: 0,            // Index of the highest unlocked level (0-indexed)
         tutorialTipsSeen: [],       // Permanent list of seen tutorial tips
     };
@@ -728,7 +725,7 @@ class CampaignCore {
         }
 
         // Update attempt counter
-        const levelProgress = this.progress.levels[level.id] || { completed: false, stars: 0, bestPoints: 0, attempts: 0 };
+        const levelProgress = this.progress.levels[level.id] || { completed: false, bestPoints: 0, attempts: 0 };
         levelProgress.attempts++;
         this.progress.levels[level.id] = levelProgress;
         this.saveCampaignProgress();
@@ -1586,19 +1583,12 @@ class CampaignCore {
         if (allMet) {
             this.levelActive = false;
 
-            // Calculate stars and save result.
-            // Total = base points + star bonus (5.0 per star).
-            // TIR bonus is NO LONGER counted separately — TIR is already
-            // reflected in the star count (stars are awarded from TIR thresholds).
-            const stars = this.calculateStars(sim);
+            // Gem rene point (ingen stjerner og ingen ekstra stjernebonus).
             const points = sim.normoPoints || 0;
-            const totalPoints = points + stars * STAR_BONUS;
-            // Physiology viewing = practice run: the host reports the score blocked, so
-            // the level's stars/best score are NOT recorded (same rule as the sandbox
-            // highscore). Progression (completed + unlock) still happens — the player
-            // did finish the level — but the leaderboard/rating is not earned this way.
+            // Fysiologi-visning fungerer som øveløb: bedste score gemmes ikke,
+            // men banen markeres stadig som gennemført og næste bane låses op.
             const scoreBlocked = !!(this.host.isScoreBlocked && this.host.isScoreBlocked());
-            this.saveLevelResult(stars, totalPoints, scoreBlocked);
+            this.saveLevelResult(points, scoreBlocked);
 
             // Unlock the next level
             if (this.currentLevelIndex + 1 < CAMPAIGN_LEVELS.length) {
@@ -1609,33 +1599,11 @@ class CampaignCore {
             }
 
             // Emit level-complete screen
-            this._emitScreen(this.buildCompleteDescriptor(stars, points, sim, scoreBlocked));
+            this._emitScreen(this.buildCompleteDescriptor(points, sim, scoreBlocked));
         } else {
             // Time expired but objectives not met
             this.failCurrentLevel(sim);
         }
-    }
-
-    // Calculate the star rating (0-3) from TIR% during the level window.
-    calculateStars(sim) {
-        if (!this.levelConfig.stars) return 1;
-
-        // TIR% from BG history during this level (shared with calculateTIR).
-        const tir = this.calculateTIR(sim);
-
-        // calculateTIR returns 0 when there is too little data (<10 samples);
-        // award 0 stars in that case (matches the original guard).
-        const levelData = (sim.bgHistoryForStats || []).filter(
-            p => p.time >= this.levelStartSimTime
-        );
-        if (levelData.length < 10) return 0;
-
-        if (this.levelConfig.stars.three && tir >= this.levelConfig.stars.three.minTIR) return 3;
-        if (this.levelConfig.stars.two && tir >= this.levelConfig.stars.two.minTIR) return 2;
-        if (this.levelConfig.stars.one && tir >= this.levelConfig.stars.one.minTIR) return 1;
-        // 0 stars: player survived but TIR < 1-star threshold.
-        // Triggers "poor pass" illustration in the level-complete popup.
-        return 0;
     }
 
     // Calculate TIR% (time in range 4-10 mmol/L) for the active level window.
@@ -1704,22 +1672,18 @@ class CampaignCore {
         };
     }
 
-    // Level complete. Includes TIR, stars, points breakdown and animation inputs.
-    buildCompleteDescriptor(stars, points, sim, scoreBlocked) {
+    // Banen gennemført: rene point (TIR bevares kun til humør/fanfare-niveau).
+    buildCompleteDescriptor(points, sim, scoreBlocked) {
         const level = this.levelConfig;
-        const starBonus = stars * STAR_BONUS;
         const tir = this.calculateTIR(sim);
-        const total = points + starBonus;
         return {
             kind: 'complete',
             character: getCampaignCharacterDescriptor(),
             level: { number: level.number, titleKey: level.titleKey },
-            stars,
             tir,
             points,
-            starBonus,
-            total,
-            scoreBlocked: !!scoreBlocked,   // physiology/practice run — stars/best not recorded
+            total: points,
+            scoreBlocked: !!scoreBlocked,   // øveløb med fysiologi-visning — bedste score gemmes ikke
             hasNext: this.currentLevelIndex + 1 < CAMPAIGN_LEVELS.length,
         };
     }
@@ -1776,7 +1740,7 @@ class CampaignCore {
         for (let i = 0; i < TOTAL_SLOTS; i++) {
             const level = CAMPAIGN_LEVELS[i];
             if (level) {
-                const lp = this.progress.levels[level.id] || { completed: false, stars: 0, bestPoints: 0, attempts: 0 };
+                const lp = this.progress.levels[level.id] || { completed: false, bestPoints: 0, attempts: 0 };
                 const unlocked = this.isLevelUnlocked(i);
                 slots.push({
                     index: i,
@@ -1785,7 +1749,6 @@ class CampaignCore {
                     titleKey: level.titleKey,
                     unlocked,
                     completed: !!lp.completed,
-                    stars: lp.stars || 0,
                     bestPoints: lp.bestPoints || 0,
                     bestName: lp.bestName || null,
                     // A4f: the character that set the best score, so a leaderboard can
@@ -1800,7 +1763,6 @@ class CampaignCore {
                     titleKey: `campaign.level${i + 1}.title`,
                     unlocked: false,
                     completed: false,
-                    stars: 0,
                     bestPoints: 0,
                     bestName: null,
                 });
@@ -1987,18 +1949,15 @@ class CampaignCore {
         return getDefaultCampaignProgress();
     }
 
-    // @param {boolean} scoreBlocked — physiology/practice run: record completion +
-    //   unlock progression, but do NOT update the recorded stars/best score (the
-    //   campaign "highscore"). Mirrors the sandbox highscore block.
-    saveLevelResult(stars, points, scoreBlocked) {
+    // @param {boolean} scoreBlocked — øveløb med fysiologi-visning: registrér
+    //   gennemførelse + oplåsning, men opdatér IKKE bedste score.
+    saveLevelResult(points, scoreBlocked) {
         const level = this.levelConfig;
-        const existing = this.progress.levels[level.id] || { completed: false, stars: 0, bestPoints: 0, attempts: 0 };
+        const existing = this.progress.levels[level.id] || { completed: false, bestPoints: 0, attempts: 0 };
 
-        existing.completed = true;                                // progression: the level was finished
+        existing.completed = true;                                // progression: banen er gennemført
 
         if (!scoreBlocked) {
-            existing.stars = Math.max(existing.stars, stars);    // Keep best star count
-
             // Save player signature + character when a new best score is set.
             // A4: the name is the player's SIGNATURE (kept separate from the
             // character on its own storage key), not a field on the profile.
@@ -2141,6 +2100,15 @@ function _tipHasActionFromCounts(core, key) {
 function _tipHasActionFromLog(sim, key) {
     const logType = TIP_ACTION_LOG_TYPE[key] || key;
     return !!(sim && sim.logHistory && sim.logHistory.some(e => e.type === logType));
+}
+
+// Aflæs fysiologi-visning via host-adapteren, med fallback til global showISFLine.
+function _isPhysiologyOn(ctx) {
+    const core = _activeCampaignCore(ctx);
+    if (core && core.host && typeof core.host.isPhysiologyOn === 'function') {
+        return !!core.host.isPhysiologyOn();
+    }
+    return !!(typeof showISFLine !== 'undefined' && showISFLine);
 }
 
 function _tipShouldShow(tip, sim, ctx) {
@@ -2325,7 +2293,18 @@ function _tipShouldShow(tip, sim, ctx) {
             triggered = _tipCountActiveSymptomGroups(sim) >= tip.triggerValue;
             break;
         case 'physiologyOn':
-            triggered = !!(typeof showISFLine !== 'undefined' && showISFLine);
+            triggered = _isPhysiologyOn(ctx);
+            break;
+        case 'cgmCompressionActive':
+            triggered = !!(sim && sim.cgmCompressionUntil && sim.totalSimMinutes < sim.cgmCompressionUntil);
+            break;
+        case 'cgmSensorLossActive':
+            triggered = !!(sim && typeof sim.getCgmSensorStatus === 'function'
+                && (sim.getCgmSensorStatus() === 'offline' || sim.getCgmSensorStatus() === 'warmup'));
+            break;
+        case 'cgmSelfTestActive':
+            triggered = !!(sim && typeof sim.getCgmSensorStatus === 'function'
+                && sim.getCgmSensorStatus() === 'checking');
             break;
     }
 
@@ -2424,10 +2403,26 @@ function _tipEvaluateCondition(condition, sim, ctx) {
             // or kit). Used by gameplay hints (e.g. the pause tip) that only make
             // sense once the player has started interacting.
             return !!(sim && sim.logHistory && sim.logHistory.length > 0);
+        case 'basalActive': {
+            const required = (sim && sim.hovorkaSteadyStateBasalRate) || 0;
+            const actual = (sim && sim.basalInsulinRate) || 0;
+            return required > 0 && actual >= 0.7 * required;
+        }
+        case 'noRecentFood': {
+            if (!sim) return true;
+            if ((sim.cob || 0) >= 5) return false;
+            if (Array.isArray(sim.logHistory)) {
+                const hasRecentFood = sim.logHistory.some(
+                    e => e.type === 'food' && (sim.totalSimMinutes - e.time) < 120
+                );
+                if (hasRecentFood) return false;
+            }
+            return true;
+        }
         case 'physiologyOff':
-            return !(typeof showISFLine !== 'undefined' && showISFLine);
+            return !_isPhysiologyOn(ctx);
         case 'physiologyOn':
-            return !!(typeof showISFLine !== 'undefined' && showISFLine);
+            return _isPhysiologyOn(ctx);
         default:
             return true;
     }

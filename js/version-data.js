@@ -17,23 +17,37 @@
 // =============================================================================
 
 const APP_VERSION_INFO = {
-    version: '0.9.132-beta',
+    version: '0.9.133-beta',
     date: '2026-12-26',
     history: [
         {
-            version: '0.9.132-beta',
+            version: '0.9.133-beta',
             date: '2026-12-26',
+            features: {
+                da: [
+                    'Point og farveovergang på grafen følger nu en blød skala med top ved 5,5–6,5 mmol/L, og stjerner er fjernet for at give ét samlet resultat.',
+                    'Mobiludgaven viser nu advarsel ved hurtigt faldende blodsukker samt hændelses-popups med madkort.'
+                ],
+                en: [
+                    'Points and the graph background gradient now follow a smooth scale peaking at 5.5–6.5 mmol/L, and stars have been removed for one clear score.',
+                    'The mobile shell now shows rapid-drop warnings and event popups with food cards.'
+                ]
+            },
             fixes: {
                 da: [
                     'Basal-insulin fortsætter nu stabilt hen over midnat i stedet for at falde ud ved døgnets skift.',
                     'Hvad Nu Hvis følger nu hele dit forløb mere præcist — også ved banestart midt på dagen og på tværs af mistede liv i Box Challenge — og viser låste banehændelser med forklaring.',
-                    'Tid i målområdet undervejs i en kampagnebane opgøres nu over hele banen ligesom slutstjernerne, og kage og pizza i Bane 10 følger madmenuen med børneportioner til mindre karakterer.',
+                    'Tid i målområdet undervejs i en kampagnebane opgøres nu over hele banen, og kage og pizza i Bane 10 følger madmenuen med børneportioner til mindre karakterer.',
+                    'Pointvisning, zonelyde og tips følger nu kun synlige CGM-målinger og aktiv fysiologi, og intro-touren kan åbnes fra Hjælp midt i et spil uden at forstyrre kurven eller lyden.',
+                    'Leverens glykogenlager fyldes ikke længere op uden mad under faste, og den udgåede afslapningsaktivitet er ryddet helt op.',
                     'Dansk og engelsk er nu mere ensartet på grafer, hastigheder og i Hvad Nu Hvis.'
                 ],
                 en: [
                     'Basal insulin now stays steady across midnight instead of dropping at day change.',
                     'What If now follows your session more accurately — including midday level starts and across lost lives in Box Challenge — and marks fixed scenario events with a lock and explanation.',
-                    'Time in range during a Campaign level now covers the whole level just like the final stars, and cake and pizza in Level 10 match the food menu with child portions for smaller characters.',
+                    'Time in range during a Campaign level now covers the whole level, and cake and pizza in Level 10 match the food menu with child portions for smaller characters.',
+                    'Live points, zone sounds and tips now follow only visible CGM readings and active physiology, and the intro tour can be opened from Help mid-game without disrupting the live curve or audio.',
+                    'Liver glycogen no longer refills without food during fasting, and the retired relaxation activity has been fully removed.',
                     'Danish and English labels are now more consistent across graphs, speed controls and What If.'
                 ]
             }

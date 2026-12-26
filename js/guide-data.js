@@ -64,12 +64,12 @@ const GUIDE_SECTIONS = [
             en: `
                 <p>The speed controls change how fast time passes. Slow down to choose an action, or speed up to follow longer-lasting effects. Pause gives you time to read.</p>
                 <p>On PC: <strong>Space</strong> starts or pauses; <strong>← / →</strong> change speed. <strong>Z</strong> opens insulin, <strong>X</strong> food, <strong>C</strong> exercise and <strong>V</strong> the T1D kit. <strong>Escape</strong> closes the panel. The <strong>½ and 1–9</strong> keys give the character that number of rapid-insulin units during play.</p>
-                <p><strong>Insights → Physiology view</strong> shows blood sugar without sensor noise, plus insulin action, carbohydrate absorption and ketones. <strong>eISF</strong> shows current insulin sensitivity: a higher value means stronger insulin action. Using this view prevents the level’s points and stars from being saved.</p>
+                <p><strong>Insights → Physiology view</strong> shows blood sugar without sensor noise, plus insulin action, carbohydrate absorption and ketones. <strong>eISF</strong> shows current insulin sensitivity: a higher value means stronger insulin action. Using this view prevents the level’s points from being saved.</p>
             `,
             da: `
                 <p>Hastighedskontrollen ændrer, hvor hurtigt tiden går. Sænk tempoet for at vælge en handling, eller skru op for at følge længerevarende virkninger. Pause giver tid til at læse.</p>
                 <p>På PC: <strong>Mellemrum</strong> starter eller pauser; <strong>← / →</strong> ændrer tempoet. <strong>Z</strong> åbner insulin, <strong>X</strong> mad, <strong>C</strong> motion og <strong>V</strong> T1D-kittet. <strong>Escape</strong> lukker panelet. Tasterne <strong>½ og 1–9</strong> giver karakteren det antal enheder hurtiginsulin under spillet.</p>
-                <p><strong>Indsigt → Fysiologi-visning</strong> viser blodsukkeret uden sensorstøj samt insulinvirkning, kulhydratoptag og ketoner. <strong>eISF</strong> viser den aktuelle insulinfølsomhed: højere værdi betyder kraftigere insulinvirkning. Ved brug af visningen gemmes banens points og stjerner ikke.</p>
+                <p><strong>Indsigt → Fysiologi-visning</strong> viser blodsukkeret uden sensorstøj samt insulinvirkning, kulhydratoptag og ketoner. <strong>eISF</strong> viser den aktuelle insulinfølsomhed: højere værdi betyder kraftigere insulinvirkning. Ved brug af visningen gemmes banens points ikke.</p>
             `,
         },
     },
@@ -262,12 +262,12 @@ const GUIDE_SECTIONS = [
         title: { en: "Points and level goals", da: "Points og banemål" },
         body: {
             en: `
-                <p>You earn points while the character’s blood sugar is in the coloured scoring zones. The green zone gives the most points. Campaign stars depend on the proportion of time in the target range, also called <strong>TIR</strong>.</p>
+                <p>Points accrue continuously based on the character’s blood sugar level. The rate is highest in the calm mint window around <strong>5.5–6.5 mmol/L</strong> (2.0 points/hour), drops steeply to 0 at 4.0 mmol/L, and tapers gently toward 0 at 14.0 mmol/L.</p>
                 <p>The level’s goals appear in its introduction, which you can reopen using the level icon on the graph. Some levels also require food or activity. Points do not replace these goals.</p>
                 <p>The result tells you how the attempt went, but not why. Use the graph’s actions and the guide’s explanations to investigate a rise or fall before trying again.</p>
             `,
             da: `
-                <p>Du optjener points, mens karakterens blodsukker er i de farvede pointområder. Det grønne område giver flest points. Kampagnens stjerner bygger på andelen af tiden i målområdet, også kaldet <strong>TIR</strong>.</p>
+                <p>Points optjenes løbende ud fra karakterens blodsukkerniveau. Takten er højest i det rolige mintgrønne felt omkring <strong>5,5–6,5 mmol/L</strong> (2,0 point/time), falder stejlt ned til 0 ved 4,0 mmol/L og aftager blødt ned mod 0 ved 14,0 mmol/L.</p>
                 <p>Banens mål står i introen og kan genåbnes via baneikonet på grafen. Nogle baner kræver også mad eller aktivitet. Points erstatter ikke disse mål.</p>
                 <p>Resultatet fortæller, hvordan forsøget gik, men ikke hvorfor. Brug grafens handlinger og spilguidens forklaringer til at undersøge en stigning eller et fald, før du prøver igen.</p>
             `,
@@ -313,7 +313,7 @@ const GUIDE_KEY_EXCEPTIONS = {
 
 const GUIDE_KEY_RULES = [
     { section: 'what-if', includes: ['whatif', 'what-if', 'variation'] },
-    { section: 'points', includes: ['points', 'stars', 'tir', 'pointsHypoZero'] },
+    { section: 'points', includes: ['points', 'tir', 'pointsHypoZero'] },
     { section: 'controls', includes: ['openDock', 'speedUp', 'speedControl', 'pauseButton', 'musicSettings', 'tipsOff', 'moreInfoIcons', 'physiologyMode', 'physiologySuggestion', 'physiologyEisf', 'keyboard'] },
     { section: 'energy', includes: ['kcal', 'calorie', 'energyDeficit'] },
     { section: 'low-bg-kit', includes: ['symptomHypo', 'glucagon', 'dextrose', 'lowBgDelay'] },

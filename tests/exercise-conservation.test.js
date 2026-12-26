@@ -118,7 +118,7 @@ for (const dt of [1, 0.5, 0.125]) {
             const afterStrength = e.exportState();
             const before = e.exerciseHepaticDrive;
             const residual = before * 2 ** (-dt / 30);
-            for (const type of ['blandet', 'cardio', 'styrke', 'afslapning']) {
+            for (const type of ['blandet', 'cardio', 'styrke']) {
                 for (const intensity of intensities) {
                     e.importState(afterStrength);
                     assert.ok(e.startActivity({ type, intensity, durationMin: 15 }));

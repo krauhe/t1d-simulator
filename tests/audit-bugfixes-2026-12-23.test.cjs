@@ -83,7 +83,8 @@ function loadSimContext() {
         'globalThis.Simulator = Simulator; globalThis.CampaignCore = CampaignCore; ' +
         'globalThis.CAMPAIGN_LEVELS = CAMPAIGN_LEVELS; globalThis.I18N = I18N; ' +
         'globalThis.HOVORKA_STATE_IDX = HOVORKA_STATE_IDX; globalThis.FOODS = FOODS; ' +
-        'globalThis.CHILD_PORTION_SCALE = CHILD_PORTION_SCALE;',
+        'globalThis.CHILD_PORTION_SCALE = CHILD_PORTION_SCALE; ' +
+        'globalThis.GLOBAL_TIPS = GLOBAL_TIPS; globalThis.tipSessionState = tipSessionState;',
         context
     );
     return context;
@@ -772,6 +773,348 @@ test('U-22: remaining hardcoded DA/EN strings, mobile IOB unit, and editor units
         assert.ok(edJs.includes(fn), `js/editor.js must define ${fn}`);
     }
     assert.ok(edJs.includes("intensityLabel(ev.intensity"), 'js/editor.js must localize activity intensity labels');
+});
+
+test('Points-only: CampaignCore omits stars/STAR_BONUS and stores pure normoPoints', () => {
+    assert.strictEqual(typeof ctx.STAR_BONUS, 'undefined', 'STAR_BONUS must be removed');
+    const sim = new ctx.Simulator({ characterId: 'erik' }, 'campaign', { seed: 7 });
+    const host = {
+        getGame: () => sim,
+        saveProgress: () => {},
+        loadProgress: () => null,
+        emitGating: () => {},
+        emitIntro: () => {},
+        emitPopup: () => false,
+        emitResult: () => {},
+        emitFailed: () => {},
+        emitGameOver: () => {},
+        playSound: () => {},
+        flyIconToGraph: () => {},
+        showActivityActive: () => {},
+        startLevelRun: () => {},
+        isPopupOpen: () => false,
+        storage: { get: () => null, set: () => {} }
+    };
+    const core = new ctx.CampaignCore(host);
+    assert.strictEqual(typeof core.calculateStars, 'undefined', 'calculateStars must be removed');
+    core.loadLevel(0);
+    core.levelActive = true;
+    core.levelStartSimTime = 0;
+    sim.normoPoints = 42.5;
+    sim.totalSimMinutes = core.levelConfig.durationMinutes;
+    for (const obj of core.levelConfig.objectives) {
+        core.objectiveStatus[obj.id].completed = true;
+    }
+    let emitted = null;
+    core._emitScreen = (desc) => { emitted = desc; };
+    core.checkLevelComplete(sim);
+    assert.ok(emitted && emitted.kind === 'complete', 'must emit complete screen');
+    assert.strictEqual(emitted.points, 42.5, 'complete descriptor must preserve pure points');
+    assert.strictEqual(emitted.total, 42.5, 'complete descriptor total must equal pure points');
+    assert.strictEqual(Object.prototype.hasOwnProperty.call(emitted, 'stars'), false, 'complete descriptor must omit stars');
+    assert.strictEqual(Object.prototype.hasOwnProperty.call(emitted, 'starBonus'), false, 'complete descriptor must omit starBonus');
+    const slots = core.buildLevelSelectDescriptor().slots;
+    assert.strictEqual(Object.prototype.hasOwnProperty.call(slots[0], 'stars'), false, 'level-select slots must omit stars');
+    assert.strictEqual(core.progress.levels[core.levelConfig.id].bestPoints, 42.5, 'saved bestPoints must equal pure points');
+});
+
+test('U-16: live point badge and zone sounds follow visible cgmBG and stay silent during CGM outage', () => {
+    const sim = new ctx.Simulator({ characterId: 'erik' }, 'sandbox', { seed: 11 });
+    const played = [];
+    const origPlay = ctx.playSound;
+    const removedClasses = [];
+    const addedClasses = [];
+    const fakeBadge = {
+        classList: {
+            remove: (...cls) => removedClasses.push(...cls),
+            add: (cls) => addedClasses.push(cls)
+        }
+    };
+    const origWeight = ctx.normoPointsWeighting;
+    ctx.normoPointsWeighting = { textContent: '', closest: () => fakeBadge };
+    ctx.playSound = (name) => played.push(name);
+
+    try {
+        // Aktiv CGM, hvor sandt BG er i top-vindue (6.0), men synlig CGM er lav (3.5)
+        sim.isInBonusRange = false;
+        sim.isInRange = false;
+        sim.isInHyperZone = false;
+        sim.normoPoints = 0;
+        sim.trueBG = 6.0;
+        sim.cgmBG = 3.5;
+        sim.updateNormoPoints(60);
+
+        assert.ok(Math.abs(sim.normoPoints - 2.0) < 0.001, `normoPoints must accumulate from trueBG (expected 2.0, got ${sim.normoPoints})`);
+        assert.strictEqual(ctx.normoPointsWeighting.textContent, '(x0.0)', 'badge weight must follow visible cgmBG, not trueBG');
+        assert.ok(!played.includes('bonus'), 'bonus sound must not fire when cgmBG is below range');
+        assert.ok(!played.includes('inRange'), 'inRange sound must not fire when cgmBG is below range');
+
+        // Nu følger synlig CGM med op til 6.0 (stadig aktiv CGM)
+        sim.cgmBG = 6.0;
+        sim.updateNormoPoints(0);
+        assert.strictEqual(ctx.normoPointsWeighting.textContent, '(x2.0)', 'badge weight must show (x2.0) when cgmBG enters 5.5-6.5');
+        assert.ok(played.includes('bonus'), 'bonus sound must fire when cgmBG enters 5.5-6.5');
+        assert.ok(played.includes('inRange'), 'inRange sound must fire when cgmBG returns to 4-10');
+
+        // Under CGM-sensorudfald (offline): ingen zonelyde, tom vægt, stadig retfærdig intern optjening
+        played.length = 0;
+        sim.engine.modules.cgmSensorFaults = 1;
+        sim.startCgmSensorLoss(60, 30);
+        assert.strictEqual(sim.getCgmSensorStatus(), 'offline', 'sensor must be offline during outage test');
+        const beforeOutage = sim.normoPoints;
+        sim.isInBonusRange = false;
+        sim.isInRange = false;
+        sim.isInHyperZone = false;
+        sim.trueBG = 3.5;
+        sim.updateNormoPoints(10);
+        sim.trueBG = 6.0;
+        sim.updateNormoPoints(30);
+        sim.trueBG = 12.0;
+        sim.updateNormoPoints(20);
+
+        assert.strictEqual(played.length, 0, `no zone sounds may play during CGM outage, got ${JSON.stringify(played)}`);
+        assert.strictEqual(ctx.normoPointsWeighting.textContent, '', 'badge weight must be cleared during CGM outage');
+        assert.ok(sim.normoPoints > beforeOutage + 1.0, 'internal normoPoints must still accrue from trueBG during outage');
+    } finally {
+        ctx.playSound = origPlay;
+        ctx.normoPointsWeighting = origWeight;
+    }
+
+    const uiJs = fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8');
+    assert.ok(uiJs.includes("normoPointsDisplay.textContent = cgmActive ? game.normoPoints.toFixed(1) : '—';"), 'desktop UI must hide live points during CGM outage');
+    assert.ok(uiJs.includes("dpVal.textContent = cgmActive ? dayPts.toFixed(1) : '—';"), 'desktop Box/Sandbox dayPoints must hide during CGM outage');
+    assert.ok(uiJs.includes("getCgmSensorStatus() !== 'active') return;"), 'updateDailyMaxPoints must guard against CGM outage');
+    const mobJs = fs.readFileSync(path.join(ROOT, 'mobile/mobile.js'), 'utf8');
+    assert.ok(mobJs.includes("'<span class=\"sfv-num\">—</span><span class=\"stats-frag-unit\"></span>'"), 'mobile UI must hide live points during CGM outage');
+});
+
+test('P-12: tips match active physiology (dawn, level 1 basal, level 7 daytime walk, level 10 sensor events, host.isPhysiologyOn)', () => {
+    const baseCtx = (core, opts = {}) => ({
+        scope: 'level',
+        core,
+        cooldownStore: {},
+        timeOrigin: 0,
+        hasAction: (key) => !!(opts.actions && opts.actions[key]),
+    });
+    const resetTipState = () => {
+        ctx.tipSessionState._lastAnyTipShownAt = -9999;
+        ctx.tipSessionState._lastAnyTipShownRealMs = -999999;
+        ctx.tipSessionState._tipsShownToday = 0;
+        ctx.tipSessionState._tipsShownDay = 0;
+        ctx.tipSessionState._tipsShownCounter = 0;
+        ctx.tipSessionState._educationShown = {};
+        ctx.tipSessionState._eventChanceConsumed = {};
+        ctx.tipSessionState._chanceConsumed = {};
+    };
+    const origRandom = ctx.Math.random;
+    ctx.Math.random = () => 0;
+    try {
+    const makeCore = (physOn = false) => new ctx.CampaignCore({
+        getGame: () => null,
+        saveProgress: () => {},
+        loadProgress: () => null,
+        emitGating: () => {},
+        emitIntro: () => {},
+        emitPopup: () => false,
+        emitResult: () => {},
+        emitFailed: () => {},
+        emitGameOver: () => {},
+        playSound: () => {},
+        flyIconToGraph: () => {},
+        showActivityActive: () => {},
+        startLevelRun: () => {},
+        isPopupOpen: () => false,
+        isPhysiologyOn: () => physOn,
+        storage: { get: () => null, set: () => {} },
+    });
+
+    // 1. Bane 2 dawn tip: kræver given basal, aktiv basalrate og ingen nylig mad
+    const l2 = ctx.CAMPAIGN_LEVELS.find(l => l.id === 'dag2_dawn');
+    const l2Dawn = l2.tips.find(t => t.id === 'tip_dag2_dawn');
+    const l2Core = makeCore(false);
+    l2Core.loadLevel(ctx.CAMPAIGN_LEVELS.indexOf(l2));
+    l2Core.levelActive = true;
+    const dawnSim = {
+        totalSimMinutes: 420, timeInMinutes: 420, cgmBG: 9.0,
+        hovorkaSteadyStateBasalRate: 10, basalInsulinRate: 0, cob: 0,
+        logHistory: [], graphMessages: [],
+    };
+    resetTipState();
+    assert.strictEqual(ctx._tipShouldShow(l2Dawn, dawnSim, baseCtx(l2Core)), false, 'Bane 2 dawn must not fire without basal given');
+    dawnSim.basalInsulinRate = 9;
+    dawnSim.cob = 20;
+    resetTipState();
+    assert.strictEqual(ctx._tipShouldShow(l2Dawn, dawnSim, baseCtx(l2Core, { actions: { basalInsulin: true } })), false, 'Bane 2 dawn must not fire after recent meal');
+    dawnSim.cob = 0;
+    resetTipState();
+    assert.strictEqual(ctx._tipShouldShow(l2Dawn, dawnSim, baseCtx(l2Core, { actions: { basalInsulin: true } })), true, 'Bane 2 dawn must fire with active basal and no recent food');
+
+    // 2. Global dawn tip: kræver aktiv basal og ingen nylig mad (uden for aktiv kampagnebane)
+    const gDawn = ctx.GLOBAL_TIPS.find(t => t.id === 'global_dawn');
+    const gCtx = { scope: 'global', core: null, cooldownStore: {}, timeOrigin: 0, hasAction: () => false };
+    const origCE = ctx.campaignEngine;
+    ctx.campaignEngine = null;
+    try {
+        dawnSim.basalInsulinRate = 0;
+        resetTipState();
+        assert.strictEqual(ctx._tipShouldShow(gDawn, dawnSim, gCtx), false, 'global_dawn must not fire with expired basal');
+        dawnSim.basalInsulinRate = 9;
+        dawnSim.logHistory = [{ type: 'food', time: 400 }];
+        resetTipState();
+        assert.strictEqual(ctx._tipShouldShow(gDawn, dawnSim, gCtx), false, 'global_dawn must not fire within 120 min of meal');
+        dawnSim.logHistory = [];
+        resetTipState();
+        assert.strictEqual(ctx._tipShouldShow(gDawn, dawnSim, gCtx), true, 'global_dawn must fire with active basal and no recent food');
+    } finally {
+        ctx.campaignEngine = origCE;
+    }
+
+    // 3. Bane 1 basal_onset bruger afterAction: 'basalInsulin'
+    const l1 = ctx.CAMPAIGN_LEVELS.find(l => l.id === 'dag1_basal');
+    const l1Onset = l1.tips.find(t => t.id === 'tip_dag1_basal_onset');
+    assert.strictEqual(l1Onset.triggerType, 'afterAction', 'tip_dag1_basal_onset must trigger after action');
+    assert.strictEqual(l1Onset.afterAction, 'basalInsulin', 'tip_dag1_basal_onset must wait for basalInsulin');
+    const l1NoBasal = l1.tips.find(t => t.id === 'tip_dag1_no_basal');
+    assert.strictEqual(l1NoBasal.triggerValue, 600, 'tip_dag1_no_basal must move to 10:00');
+    const l1Sim = { totalSimMinutes: 540, timeInMinutes: 540, cgmBG: 6.0, logHistory: [], graphMessages: [] };
+    resetTipState();
+    assert.strictEqual(ctx._tipShouldShow(l1Onset, l1Sim, baseCtx(makeCore(false))), false, 'basal_onset must not fire without basal action');
+    l1Sim.logHistory = [{ type: 'insulin-basal', time: 530 }];
+    resetTipState();
+    assert.strictEqual(ctx._tipShouldShow(l1Onset, l1Sim, baseCtx(makeCore(false))), true, 'basal_onset must fire right after basal action');
+
+    // 4. Bane 7 strategic walk: kun dagtimer (07–21)
+    const l7 = ctx.CAMPAIGN_LEVELS.find(l => l.id === 'level7_low_activity');
+    const l7Walk = l7.tips.find(t => t.id === 'tip_level7_strategic');
+    const l7Core = makeCore(false);
+    l7Core.levelActive = true;
+    const l7Sim = { totalSimMinutes: 120, timeInMinutes: 120, cgmBG: 10.0, logHistory: [], graphMessages: [] };
+    resetTipState();
+    assert.strictEqual(ctx._tipShouldShow(l7Walk, l7Sim, baseCtx(l7Core)), false, 'Bane 7 walk tip must not fire at 02:00');
+    l7Sim.totalSimMinutes = 840;
+    l7Sim.timeInMinutes = 840;
+    resetTipState();
+    assert.strictEqual(ctx._tipShouldShow(l7Walk, l7Sim, baseCtx(l7Core)), true, 'Bane 7 walk tip must fire at 14:00');
+
+    // 5. Bane 10 sensortips: må ikke fyre uden aktiv sensorhændelse
+    const l10 = ctx.CAMPAIGN_LEVELS.find(l => l.id === 'level10_unpredictable_day');
+    const l10Core = makeCore(false);
+    l10Core.levelActive = true;
+    const tEventMode = l10.tips.find(t => t.id === 'tip_level10_event_mode');
+    assert.strictEqual(tEventMode.triggerValue, 450, 'tip_level10_event_mode must fire in daytime (07:30)');
+    const tComp = l10.tips.find(t => t.id === 'tip_level10_cgm_compression');
+    const tLoss = l10.tips.find(t => t.id === 'tip_level10_sensor_loss');
+    const tCheck = l10.tips.find(t => t.id === 'tip_level10_sensor_check');
+    const tFalse = l10.tips.find(t => t.id === 'tip_level10_false_alarms');
+    const l10Sim = {
+        totalSimMinutes: 30, timeInMinutes: 30, cgmBG: 6.0, cgmCompressionUntil: 0,
+        getCgmSensorStatus: () => 'active', logHistory: [], graphMessages: [],
+    };
+    for (const tip of [tComp, tLoss, tCheck, tFalse]) {
+        resetTipState();
+        assert.strictEqual(ctx._tipShouldShow(tip, l10Sim, baseCtx(l10Core)), false, `${tip.id} must not fire without active event`);
+    }
+    l10Sim.cgmCompressionUntil = 90;
+    resetTipState();
+    assert.strictEqual(ctx._tipShouldShow(tComp, l10Sim, baseCtx(l10Core)), true, 'cgmCompression tip must fire during compression');
+    resetTipState();
+    assert.strictEqual(ctx._tipShouldShow(tFalse, l10Sim, baseCtx(l10Core)), true, 'falseAlarms tip must fire during compression');
+    l10Sim.cgmCompressionUntil = 0;
+    l10Sim.getCgmSensorStatus = () => 'offline';
+    resetTipState();
+    assert.strictEqual(ctx._tipShouldShow(tLoss, l10Sim, baseCtx(l10Core)), true, 'sensorLoss tip must fire while offline');
+    l10Sim.getCgmSensorStatus = () => 'checking';
+    resetTipState();
+    assert.strictEqual(ctx._tipShouldShow(tCheck, l10Sim, baseCtx(l10Core)), true, 'sensorCheck tip must fire during self-test');
+
+    // 6. CampaignCore læser fysiologi-visning via host.isPhysiologyOn()
+    const physTip = ctx.GLOBAL_TIPS.find(t => t.id === 'global_physiology_eisf');
+    const origShowISF = ctx.showISFLine;
+    ctx.showISFLine = false;
+    try {
+        resetTipState();
+        assert.strictEqual(ctx._tipShouldShow(physTip, l10Sim, baseCtx(makeCore(true))), true, 'host.isPhysiologyOn()=true must override false global showISFLine');
+        ctx.showISFLine = true;
+        resetTipState();
+        assert.strictEqual(ctx._tipShouldShow(physTip, l10Sim, baseCtx(makeCore(false))), false, 'host.isPhysiologyOn()=false must override true global showISFLine');
+    } finally {
+        ctx.showISFLine = origShowISF;
+    }
+    } finally {
+        ctx.Math.random = origRandom;
+    }
+});
+
+test('P-10: fasting depletes liver glycogen without artificial refill, and BG 4.0 transition is smooth', () => {
+    const fasting = ctx.createEngine({ weight: 70, isf: 3.0, icr: 10 }, { seed: 42, steadyState: true });
+    fasting.liverGlycogenGrams = 90;
+    fasting.glycogenReserve = 1.0;
+    fasting.trueBG = 5.5;
+    fasting.hovorka.state[4] = 5.5 * fasting.hovorka.V_G;
+    fasting.hovorka._lastUG = 0;
+
+    // 24 t faste med basal insulin, ingen mad (stabil euglykæmisk BG)
+    for (let m = 0; m < 24 * 60; m++) {
+        fasting.trueBG = 5.5;
+        fasting.hovorka.state[4] = 5.5 * fasting.hovorka.V_G;
+        fasting.hovorka._lastUG = 0;
+        fasting.updateGlycogenReserve(1, 0);
+    }
+    const at24h = fasting.liverGlycogenGrams;
+    assert.ok(at24h < 60 && at24h > 25, `24 h fasting liver glycogen should fall into ~25-60 g range, got ${at24h.toFixed(2)} g`);
+
+    // Yderligere 48 t (i alt 72 t) faste: må ikke fyldes op mod 120 g
+    for (let m = 0; m < 48 * 60; m++) {
+        fasting.trueBG = 5.5;
+        fasting.hovorka.state[4] = 5.5 * fasting.hovorka.V_G;
+        fasting.hovorka._lastUG = 0;
+        fasting.updateGlycogenReserve(1, 0);
+    }
+    const at72h = fasting.liverGlycogenGrams;
+    assert.ok(at72h < 20 && at72h <= at24h, `72 h fasting liver glycogen must continue depleting (<20 g, <= at24h), got ${at72h.toFixed(2)} g (24h=${at24h.toFixed(2)} g)`);
+
+    // Glat overgang hen over BG=4.0 (ingen brat kant)
+    function stepDeltaAtBG(bg) {
+        const e = ctx.createEngine({ weight: 70, isf: 3.0, icr: 10 }, { seed: 42, steadyState: true });
+        e.liverGlycogenGrams = 60;
+        e.glycogenReserve = 1.0;
+        e.trueBG = bg;
+        e.hovorka._lastUG = 0;
+        e.updateGlycogenReserve(1, 0);
+        return e.liverGlycogenGrams - 60;
+    }
+    const dBelow = stepDeltaAtBG(3.99);
+    const dAbove = stepDeltaAtBG(4.01);
+    assert.ok(Math.abs(dAbove - dBelow) < 0.005, `BG 3.99 vs 4.01 must be smooth without cliff (dBelow=${dBelow.toFixed(5)}, dAbove=${dAbove.toFixed(5)})`);
+
+    // Postprandial lagring genopfylder lever-glykogen efter måltid med insulin
+    const fed = new ctx.Simulator({ weight: 70, isf: 3.0, icr: 10 }, 'sandbox', { seed: 42 });
+    fed.liverGlycogenGrams = 40;
+    fed.engine.glycogenReserve = 1.0;
+    fed.addFood(60, 10, 5);
+    fed.addFastInsulin(5);
+    for (let m = 0; m < 180; m++) fed.engine.step(1);
+    assert.ok(fed.engine.liverGlycogenGrams > 48, `Meal with insulin must refill liver glycogen from 40 g, got ${fed.engine.liverGlycogenGrams.toFixed(2)} g`);
+});
+
+test('2A & D-08: afslapning/yoga removed everywhere, i18n DA/EN parity intact, Help shows 0–120 g and 3 activity types', () => {
+    const sim = new ctx.Simulator({ weight: 70, isf: 3.0, icr: 10 }, 'sandbox', { seed: 1 });
+    assert.strictEqual(sim.startAktivitet('afslapning', 'Lav', 30), false, 'startAktivitet must reject afslapning');
+    const engine = ctx.createEngine({ weight: 70, isf: 3.0, icr: 10 }, { seed: 1, steadyState: true });
+    assert.strictEqual(engine.startActivity({ type: 'afslapning', intensity: 'Lav', durationMin: 30 }), false, 'startActivity must reject afslapning');
+    const simSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'simulator.js'), 'utf8');
+    assert.ok(!simSrc.includes('afslapning:'), 'js/simulator.js must not define afslapning');
+
+    const daKeys = Object.keys(ctx.I18N.da).sort();
+    const enKeys = Object.keys(ctx.I18N.en).sort();
+    assert.deepStrictEqual(daKeys, enKeys, 'DA and EN i18n keys must match 1:1');
+    assert.strictEqual(daKeys.filter(k => /afslapning|relaxation/i.test(k)).length, 0, 'No afslapning/relaxation keys allowed in i18n');
+
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    assert.ok(html.includes('tre aktivitetstyper (cardio, styrke, blandet)'), 'DA Help must list 3 activity types');
+    assert.ok(html.includes('three activity types (cardio, strength, mixed)'), 'EN Help must list 3 activity types');
+    assert.ok(!html.includes('0–100 g'), 'Help must not contain stale 0–100 g liver glycogen range');
+    assert.ok(html.includes('0–120 g'), 'Help must show 0–120 g liver glycogen range');
 });
 
 console.log(`\n========================================`);

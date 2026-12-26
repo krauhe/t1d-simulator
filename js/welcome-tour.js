@@ -118,6 +118,31 @@ const WelcomeTour = (() => {
     // The profile popup the tour itself opened (profile step), so it can be closed again.
     let tourProfileOverlay = null;
     let tourCgmDemoState = null;
+    // Mid-game session state: bevarer om velkomst/intro-tour er åbnet midt i et spil,
+    // og om spillet skal genoptages når overlay eller tour lukkes igen.
+    let activeSession = { inGame: false, resumeGameOnClose: false };
+    let welcomeKeydownHandler = null;
+
+    function isLiveGameRunning() {
+        return typeof game !== 'undefined' && !!game && !game.isGameOver;
+    }
+
+    function setTourMusicDucking(ducked) {
+        if (typeof setMusicDucking === 'function') setMusicDucking(ducked);
+    }
+
+    function finishSessionAndResume() {
+        const shouldResume = activeSession.resumeGameOnClose;
+        activeSession = { inGame: false, resumeGameOnClose: false };
+        if (shouldResume
+            && isLiveGameRunning()
+            && typeof isPaused !== 'undefined'
+            && isPaused
+            && typeof window.togglePause === 'function'
+            && !(typeof isStaticMode === 'function' && isStaticMode())) {
+            window.togglePause();
+        }
+    }
     // Stable bubble position per dock panel. Sub-steps within the same panel
     // may move the focus ring, but the text box should remain stationary.
     let panelBubblePositions = {};
@@ -454,8 +479,13 @@ const WelcomeTour = (() => {
 
     function removeExisting() {
         stopStepAudio();
+        setTourMusicDucking(false);
         clearAutoTimer();
         if (renderTimer) { window.clearTimeout(renderTimer); renderTimer = null; }
+        if (welcomeKeydownHandler) {
+            document.removeEventListener('keydown', welcomeKeydownHandler, true);
+            welcomeKeydownHandler = null;
+        }
         clearHighlight();
         closeTourPanels();
         document.querySelectorAll('.welcome-tour-overlay, .welcome-tour-layer, .welcome-tour-dim-layer').forEach(el => el.remove());
@@ -529,13 +559,29 @@ const WelcomeTour = (() => {
         });
         overlay.querySelector('#welcomeStartTourBtn').addEventListener('click', () => startTour('intro'));
         overlay.querySelector('#welcomeStartCampaignBtn').addEventListener('click', () => {
+            const wasInGame = activeSession.inGame;
+            // Start af ny kampagne skal ikke genoptage det gamle spil bagefter.
+            activeSession = { inGame: false, resumeGameOnClose: false };
             closeWelcome();
-            callbacks.onStartCampaign?.();
+            callbacks.onStartCampaign?.({ fromInGame: wasInGame });
         });
         overlay.querySelector('#welcomeNotNowBtn').addEventListener('click', () => {
             closeWelcome();
             callbacks.onSkip?.();
+            finishSessionAndResume();
         });
+
+        // Escape lukker velkomstskærmen og gendanner evt. pause-tilstand fra spillet.
+        welcomeKeydownHandler = (event) => {
+            if (!overlay) return;
+            if (event.key !== 'Escape' || event.altKey || event.ctrlKey || event.metaKey) return;
+            event.preventDefault();
+            event.stopPropagation();
+            closeWelcome();
+            callbacks.onSkip?.();
+            finishSessionAndResume();
+        };
+        document.addEventListener('keydown', welcomeKeydownHandler, true);
     }
 
     function buildTourLayer() {
@@ -669,6 +715,10 @@ const WelcomeTour = (() => {
     }
 
     function closeWelcome() {
+        if (welcomeKeydownHandler) {
+            document.removeEventListener('keydown', welcomeKeydownHandler, true);
+            welcomeKeydownHandler = null;
+        }
         if (overlay) overlay.remove();
         overlay = null;
     }
@@ -694,13 +744,17 @@ const WelcomeTour = (() => {
     }
 
     function stopStepAudio() {
-        if (!currentAudio) return;
+        if (!currentAudio) {
+            setTourMusicDucking(false);
+            return;
+        }
         currentAudio.pause();
         currentAudio.currentTime = 0;
         currentAudio = null;
         audioPausedByUser = false;
         audioProgressUpdatedAt = 0;
         lastAudioCurrentTime = 0;
+        setTourMusicDucking(false);
     }
 
     function getAudioSource(step) {
@@ -730,24 +784,31 @@ const WelcomeTour = (() => {
             audioProgressUpdatedAt = performance.now();
         };
 
-        audio.addEventListener('playing', markAudioProgress);
+        audio.addEventListener('playing', () => {
+            markAudioProgress();
+            setTourMusicDucking(true);
+        });
         audio.addEventListener('timeupdate', markAudioProgress);
         audio.addEventListener('ended', () => {
             if (currentAudio === audio) currentAudio = null;
             audioPausedByUser = false;
+            setTourMusicDucking(false);
             updateTourControls();
             if (!paused && tourLayer?.classList.contains('active')) scheduleAutoAdvance(450);
         });
         audio.addEventListener('error', () => {
             if (currentAudio === audio) currentAudio = null;
             audioPausedByUser = false;
+            setTourMusicDucking(false);
             updateTourControls();
             if (!paused && tourLayer?.classList.contains('active')) scheduleAutoAdvance();
         });
 
+        setTourMusicDucking(true);
         audio.play().catch(() => {
             if (currentAudio === audio) currentAudio = null;
             audioPausedByUser = false;
+            setTourMusicDucking(false);
             updateTourControls();
             if (!paused && tourLayer?.classList.contains('active')) scheduleAutoAdvance();
         });
@@ -951,6 +1012,16 @@ const WelcomeTour = (() => {
         const heroEl = document.getElementById('cgm-hero');
         if (!valueEl || tourCgmDemoState) return;
 
+        // Midt i et aktivt spil må touren ikke overskrive live CGM-, IOB- eller COB-tal.
+        if (activeSession.inGame || isLiveGameRunning()) {
+            tourCgmDemoState = {
+                heroClass: heroEl?.className,
+                livePreserved: true
+            };
+            updateCgmDemoHighlight(false);
+            return;
+        }
+
         tourCgmDemoState = {
             value: valueEl.textContent,
             valueClass: valueEl.className,
@@ -959,7 +1030,8 @@ const WelcomeTour = (() => {
             trendColor: trendEl?.style.color || '',
             iob: iobEl?.textContent,
             cob: cobEl?.textContent,
-            heroClass: heroEl?.className
+            heroClass: heroEl?.className,
+            livePreserved: false
         };
 
         valueEl.textContent = typeof displayBG === 'function' ? displayBG(6.8) : '6.8';
@@ -983,12 +1055,17 @@ const WelcomeTour = (() => {
 
     function clearCgmDemo() {
         if (!tourCgmDemoState) return;
+        const heroEl = document.getElementById('cgm-hero');
+        if (tourCgmDemoState.livePreserved) {
+            if (heroEl) heroEl.className = tourCgmDemoState.heroClass;
+            tourCgmDemoState = null;
+            return;
+        }
         const valueEl = document.getElementById('cgmValueDisplayGraph');
         const unitEl = document.getElementById('cgmUnitLabel');
         const trendEl = document.getElementById('cgm-trend');
         const iobEl = document.getElementById('iobDisplay');
         const cobEl = document.getElementById('cobDisplay');
-        const heroEl = document.getElementById('cgm-hero');
 
         if (valueEl) {
             valueEl.textContent = tourCgmDemoState.value;
@@ -1179,6 +1256,8 @@ const WelcomeTour = (() => {
     }
 
     function startGraphDemo() {
+        // Under et kørende spil må touren aldrig erstatte eller rydde spillerens CGM-kurve.
+        if (activeSession.inGame || isLiveGameRunning()) return;
         if (demoCgmTimer || (typeof cgmDataPoints !== 'undefined' && cgmDataPoints.length > 0)) return;
         stopGraphDemo();
         if (typeof drawGraph !== 'function' || typeof cgmDataPoints === 'undefined') return;
@@ -1871,14 +1950,25 @@ const WelcomeTour = (() => {
         activeSteps = tour.steps;
         panelBubblePositions = {};
 
+        // Hvis touren åbnes mens et spil kører (fx direkte via startTour()),
+        // skal spillet sættes på pause og bevares urørt.
+        if (!activeSession.inGame && isLiveGameRunning()) {
+            activeSession.inGame = true;
+            if (typeof isPaused !== 'undefined' && !isPaused && typeof window.togglePause === 'function'
+                && !(typeof isStaticMode === 'function' && isStaticMode())) {
+                window.togglePause();
+                activeSession.resumeGameOnClose = true;
+            }
+        }
+
         closeWelcome();
         closeBlockingPopupsBeforeTour();
         buildTourLayer();
         tourIndex = 0;
-        // The tour starts as a guided walkthrough: auto-advance and speech are on,
-        // but the player can always turn them off using the toggles below the nav.
+        // Auto-afvikling er slået til som standard. Oplæsning respekterer
+        // brugerens globale lyd-slå-fra indstilling (appSettings.muted).
         paused = false;
-        audioEnabled = true;
+        audioEnabled = !(typeof appSettings !== 'undefined' && appSettings.muted);
         audioPausedByUser = false;
         glideEnabled = false;
         tourLayer.classList.remove('glide');
@@ -1892,6 +1982,7 @@ const WelcomeTour = (() => {
     function endTour() {
         markCompleted();
         stopStepAudio();
+        setTourMusicDucking(false);
         clearAutoTimer();
         if (renderTimer) { window.clearTimeout(renderTimer); renderTimer = null; }
         clearHighlight();
@@ -1901,7 +1992,12 @@ const WelcomeTour = (() => {
         if (tourDim) tourDim.classList.remove('active');
         if (tourLayer) tourLayer.classList.remove('active');
         document.body.classList.remove('welcome-tour-running');
-        show({ force: true });
+
+        if (activeSession.inGame) {
+            finishSessionAndResume();
+        } else {
+            show({ force: true });
+        }
     }
 
     function goBack() {
@@ -1968,8 +2064,10 @@ const WelcomeTour = (() => {
 
         if (currentAudio.paused) {
             audioPausedByUser = false;
+            setTourMusicDucking(true);
             currentAudio.play().catch(() => {
                 currentAudio = null;
+                setTourMusicDucking(false);
                 updateTourControls();
                 if (!paused) scheduleAutoAdvance();
             });
@@ -1977,6 +2075,7 @@ const WelcomeTour = (() => {
         } else {
             currentAudio.pause();
             audioPausedByUser = true;
+            setTourMusicDucking(false);
             clearAutoTimer();
         }
 
@@ -2067,6 +2166,19 @@ const WelcomeTour = (() => {
 
     function show(options = {}) {
         if (!options.force && !shouldShowOnStartup()) return;
+        activeSession = {
+            inGame: !!options.inGame,
+            resumeGameOnClose: !!options.resumeGameOnClose
+        };
+        if (activeSession.inGame
+            && isLiveGameRunning()
+            && typeof isPaused !== 'undefined'
+            && !isPaused
+            && typeof window.togglePause === 'function'
+            && !(typeof isStaticMode === 'function' && isStaticMode())) {
+            window.togglePause();
+            activeSession.resumeGameOnClose = true;
+        }
         buildWelcomeOverlay();
     }
 

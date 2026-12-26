@@ -421,7 +421,7 @@ function resolveCharacterMood(sim, previousMood = 'neutral') {
         : (Number.isFinite(sim.cgmBG) ? sim.cgmBG : null);
 
     const activity = sim.activeAktivitet;
-    const isPhysicalActivity = activity && activity.type !== 'afslapning';
+    const isPhysicalActivity = !!activity;
     const hour = Math.floor(Number(sim.timeInMinutes) || 0) / 60;
     const isNight = hour >= 22 || hour < 7;
     const awakeAtNight = isNight && typeof sim.isNightAwake === 'function'
@@ -466,8 +466,7 @@ function resolveCharacterMood(sim, previousMood = 'neutral') {
             || (previousMood === 'breathless' && heartRate > breathlessStop));
     if (isBreathless && (!activity || isPhysicalActivity)) return 'breathless';
 
-    // Aktiv motion er synlig, medmindre det er spillets rolige
-    // afslapnings-/yogaaktivitet, hvor et energisk sportsansigt ville være forkert.
+    // Aktiv motion vises med det energiske sportsansigt.
     if (isPhysicalActivity) return 'active';
 
     // Efter fysisk aktivitet vinder "forpustet" ovenfor, så længe pulsen er høj.
@@ -480,8 +479,8 @@ function resolveCharacterMood(sim, previousMood = 'neutral') {
     const chronicStress = Number(sim.chronicStressLevel) || 0;
     if (acuteStress >= 0.10 || chronicStress >= 0.12) return 'stress';
 
-    // Et roligt, glad udtryk giver positiv feedback i den samme 5,0-6,0 mmol/L
-    // bonuszone, som updateNormoPoints() belønner med dobbelt point. Mere konkrete
+    // Et roligt, glad udtryk giver positiv feedback i et stabilt midterfelt
+    // omkring 5,0-6,0 mmol/L (humørlogikken er bevaret uændret). Mere konkrete
     // tilstande ovenfor - fx søvn, aktivitet, sygdom, hypo og hyper - vinder altid.
     if (bg !== null && bg >= 5.0 && bg <= 6.0) return 'happy';
 

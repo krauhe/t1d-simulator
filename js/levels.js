@@ -71,9 +71,6 @@
 //     type: 'actionCount'    → player must perform N actions
 //     type: 'survive'        → player must survive the entire level
 //
-//   stars:               Star rating based on TIR% (Time In Range)
-//     Stars grant bonus points (as in Box Challenge)
-//
 //   tutorialTips:        Tips shown ONLY the first time (permanently "seen")
 //     Explain UI elements: "Press here", "Speed up with ⏩"
 //     Max 2-3 per level — never popup spam!
@@ -151,16 +148,6 @@ const CAMPAIGN_LEVELS = [
             },
         ],
 
-        // Star rating (TIR% = time in 4-10 mmol/L)
-        // 70% = clinically recommended target (1 star)
-        // 85% / 95% = ambitious targets
-        // < 70%: 0 stars and "poor pass" illustration
-        stars: {
-            one:   { minTIR: 70 },
-            two:   { minTIR: 85 },
-            three: { minTIR: 95 },
-        },
-
         // Tutorial tips: shown ONLY the first time, explain the UI
         // Max 2-3 per level! Unobtrusive, non-blocking.
         tutorialTips: [
@@ -193,7 +180,7 @@ const CAMPAIGN_LEVELS = [
             {
                 id: 'tip_dag1_no_basal',
                 triggerType: 'time',
-                triggerValue: 480,          // 08:00 — 1 hour after game start
+                triggerValue: 600,          // 10:00 — tættere på udløb af medbragt basaldepot
                 condition: 'noBasalGiven',
                 textKey: 'campaign.level1.tip.noBasal',
                 priority: 2,                  // Core learning objective for this level
@@ -288,8 +275,8 @@ const CAMPAIGN_LEVELS = [
                 // the first basal dose — Lantus/Glargine reaches full effect
                 // only after approximately 2-4 hours.
                 id: 'tip_dag1_basal_onset',
-                triggerType: 'time',
-                triggerValue: 540,            // 09:00
+                triggerType: 'afterAction',
+                afterAction: 'basalInsulin',
                 textKey: 'campaign.level1.tip.basalOnset',
                 cooldownMinutes: 99999,       // Show only once per level play
                 priority: 4,                  // Gameplay hint
@@ -374,14 +361,6 @@ const CAMPAIGN_LEVELS = [
             },
         ],
 
-        // Star rating: 70% = clinically recommended (1 star).
-        // Dawn makes it slightly harder, but requirements are kept consistent across levels.
-        stars: {
-            one:   { minTIR: 70 },
-            two:   { minTIR: 85 },
-            three: { minTIR: 95 },
-        },
-
         tutorialTips: [
             {
                 id: 'tut_dag2_dawn',
@@ -406,6 +385,7 @@ const CAMPAIGN_LEVELS = [
                 triggerType: 'bgAbove',
                 triggerValue: 8.0,
                 timeWindow: { startHour: 5, endHour: 9 },
+                condition: ['hasGivenBasal', 'basalActive', 'noRecentFood'],
                 textKey: 'campaign.level2.tip.dawn',
                 cooldownMinutes: 99999,       // Show only once — player gets it
                 priority: 2,
@@ -511,12 +491,6 @@ const CAMPAIGN_LEVELS = [
                 descriptionKey: 'campaign.level3.obj.food3xPerDay',
             },
         ],
-
-        stars: {
-            one:   { minTIR: 70 },
-            two:   { minTIR: 85 },
-            three: { minTIR: 95 },
-        },
 
         tutorialTips: [
             {
@@ -647,12 +621,6 @@ const CAMPAIGN_LEVELS = [
             },
         ],
 
-        stars: {
-            one:   { minTIR: 70 },
-            two:   { minTIR: 85 },
-            three: { minTIR: 95 },
-        },
-
         tutorialTips: [],
 
         tips: [
@@ -756,12 +724,6 @@ const CAMPAIGN_LEVELS = [
                 descriptionKey: 'campaign.level4.obj.eat',
             },
         ],
-
-        stars: {
-            one:   { minTIR: 70 },
-            two:   { minTIR: 85 },
-            three: { minTIR: 95 },
-        },
 
         tutorialTips: [
             {
@@ -903,12 +865,6 @@ const CAMPAIGN_LEVELS = [
             },
         ],
 
-        stars: {
-            one:   { minTIR: 70 },
-            two:   { minTIR: 85 },
-            three: { minTIR: 95 },
-        },
-
         tutorialTips: [],
 
         tips: [
@@ -984,12 +940,6 @@ const CAMPAIGN_LEVELS = [
             },
         ],
 
-        stars: {
-            one:   { minTIR: 70 },
-            two:   { minTIR: 85 },
-            three: { minTIR: 95 },
-        },
-
         tutorialTips: [],
 
         tips: [
@@ -1003,10 +953,11 @@ const CAMPAIGN_LEVELS = [
                 priority: 2,
             },
             {
-                // Strategic use when BG is mildly elevated (contextual)
+                // Strategic use when BG is mildly elevated (contextual, kun dagtimer)
                 id: 'tip_level7_strategic',
                 triggerType: 'bgAbove',
                 triggerValue: 9.0,
+                timeWindow: { startHour: 7, endHour: 21 },
                 textKey: 'campaign.level7.tip.strategic',
                 cooldownMinutes: 360,
                 priority: 3,
@@ -1108,12 +1059,6 @@ const CAMPAIGN_LEVELS = [
                 descriptionKey: 'campaign.level8.obj.hardExercise',
             },
         ],
-
-        stars: {
-            one:   { minTIR: 70 },
-            two:   { minTIR: 85 },
-            three: { minTIR: 95 },
-        },
 
         tutorialTips: [],
 
@@ -1246,12 +1191,6 @@ const CAMPAIGN_LEVELS = [
                 descriptionKey: 'campaign.level9.obj.eat',
             },
         ],
-
-        stars: {
-            one:   { minTIR: 70 },
-            two:   { minTIR: 85 },
-            three: { minTIR: 95 },
-        },
 
         tutorialTips: [],
 
@@ -1703,19 +1642,13 @@ const CAMPAIGN_LEVELS = [
             },
         ],
 
-        stars: {
-            one:   { minTIR: 70 },
-            two:   { minTIR: 85 },
-            three: { minTIR: 95 },
-        },
-
         tutorialTips: [],
 
         tips: [
             {
                 id: 'tip_level10_event_mode',
                 triggerType: 'time',
-                triggerValue: 10,
+                triggerValue: 450,          // 07:30 — i vågne dagtimer
                 textKey: 'campaign.level10.tip.active',
                 cooldownMinutes: 99999,
                 priority: 2,
@@ -1723,8 +1656,7 @@ const CAMPAIGN_LEVELS = [
             },
             {
                 id: 'tip_level10_cgm_compression',
-                triggerType: 'time',
-                triggerValue: 30,
+                triggerType: 'cgmCompressionActive',
                 textKey: 'campaign.level10.tip.cgmCompression',
                 cooldownMinutes: 99999,
                 priority: 2,
@@ -1732,8 +1664,7 @@ const CAMPAIGN_LEVELS = [
             },
             {
                 id: 'tip_level10_sensor_loss',
-                triggerType: 'time',
-                triggerValue: 360,
+                triggerType: 'cgmSensorLossActive',
                 textKey: 'campaign.level10.tip.sensorLoss',
                 cooldownMinutes: 99999,
                 priority: 2,
@@ -1741,8 +1672,7 @@ const CAMPAIGN_LEVELS = [
             },
             {
                 id: 'tip_level10_sensor_check',
-                triggerType: 'time',
-                triggerValue: 600,
+                triggerType: 'cgmSelfTestActive',
                 textKey: 'campaign.level10.tip.sensorCheck',
                 cooldownMinutes: 99999,
                 priority: 2,
@@ -1750,11 +1680,10 @@ const CAMPAIGN_LEVELS = [
             },
             {
                 id: 'tip_level10_false_alarms',
-                triggerType: 'time',
-                triggerValue: 900,
+                triggerType: 'cgmCompressionActive',
                 textKey: 'campaign.level10.tip.falseAlarms',
                 cooldownMinutes: 99999,
-                priority: 2,
+                priority: 3,
                 eventStyle: true,
             },
             {
@@ -1944,6 +1873,7 @@ const GLOBAL_TIPS = [
         triggerType: 'bgAbove',
         triggerValue: 8.0,
         timeWindow: { startHour: 5, endHour: 9 },
+        condition: ['basalActive', 'noRecentFood'],
         requiresPhysics: 'dawnEffect',  // Skip in levels where dawnEffectEnabled: false
         skipInCampaign: true,           // Level 2 has its own dawn tip — avoid duplication
         textKey: 'tips.dawnEffect',
@@ -2042,7 +1972,7 @@ const GLOBAL_TIPS = [
         priority: 5,               // One-time encouragement
     },
 
-    // --- Point system tips: explains scoring in 3 steps (bonus, zero, stars) ---
+    // --- Point system tips: explains continuous scoring (peak window, taper, hypo) ---
     {
         id: 'global_points_system',
         triggerType: 'time',
@@ -2068,15 +1998,6 @@ const GLOBAL_TIPS = [
         textKey: 'tips.pointsHypoZero',
         cooldownMinutes: 9999,
         priority: 2,
-    },
-    {
-        id: 'global_stars_tir',
-        triggerType: 'time',
-        triggerValue: 3600,        // Day 3 at 12:00 — late in the run
-        condition: 'hasAnyAction',
-        textKey: 'tips.starsTir',
-        cooldownMinutes: 9999,
-        priority: 5,
     },
 
     // --- Ring tips: explains the event icon ring, each focusing on "the opposite" ---

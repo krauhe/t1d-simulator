@@ -21,7 +21,7 @@
 // Fælles headless browser-/module-setup deles med golden-master harnessen.
 // Testfilens egne helpers nedenfor bevares, så eksisterende testadfærd ikke
 // ændres af denne loader-oprydning.
-const { Simulator, FOODS, CARB_TYPES } = require('./harness.js');
+const { Simulator, calculateBGPointRate, FOODS, CARB_TYPES } = require('./harness.js');
 const { createEngine } = require('../js/physiology-engine.js');
 const { HovorkaModel, HOVORKA_STATE_IDX } = require('../js/hovorka.js');
 
@@ -1319,20 +1319,18 @@ test('HAAF recovery: hypoArea decreases when BG > 4.0', () => {
 // TEST 10: ACTIVITY SYSTEM — Four activity types with correct physiology
 // =============================================================================
 //
-// Tests the activity system with 4 types:
+// Tests the activity system with 3 types:
 //   - Cardio: BG drops (GLUT4 + insulin sensitivity)
 //   - Strength training: response depends on intensity and insulin context
 //   - Mixed sport: BG relatively stable (weighted cardio+anaerobic)
-//   - Relaxation: reduces stress, lowers BG slightly
 //
 // Scientific basis:
 //   - Riddell et al. 2017 (Lancet): aerobic -> BG down, mixed -> often more stable
 //   - Young et al. 2023: EGP and non-insulin-mediated uptake both rise during resistance work
 //   - Yardley et al. 2013: resistance exercise produced a smaller fall than aerobic exercise
-//   - PMC10534311: mindfulness reduces stress -> better glycaemic control
 // =============================================================================
 
-console.log('\n--- Test 10: Activity system (4 types) ---');
+console.log('\n--- Test 10: Activity system (3 types) ---');
 
 test('60 min styrke: dateret karakterisering af standardprofil, ikke klinisk target', () => {
     const intensities = [
@@ -1425,39 +1423,12 @@ test('Mixed sport causes less BG change than pure cardio', () => {
         `Mixed BG drop (${blandetDrop.toFixed(2)}) must be less than cardio (${cardioDrop.toFixed(2)})`);
 });
 
-test('Relaxation reduces stress level', () => {
+test('Afslapning/yoga er fjernet fra aktivitetstyperne', () => {
     const sim = createCleanSimulator();
-    // Add some stress first
-    sim.acuteStressLevel = 0.2;
-    sim.chronicStressLevel = 0.1;
-
-    sim.startAktivitet('afslapning', 'Medium', 30);
-    simulateMinutes(sim, 30);
-
-    assert(sim.acuteStressLevel < 0.15,
-        `Acute stress after relaxation (${sim.acuteStressLevel.toFixed(3)}) must be reduced (<0.15)`);
-});
-
-test('Relaxation gives only a small active GLUT4 effect during yoga/stretching', () => {
-    const simRelax = createCleanSimulator();
-    simRelax.startAktivitet('afslapning', 'Medium', 30);
-    simulateMinutes(simRelax, 20);
-    const e1Relax = simRelax.hovorka.state[11]; // E1: active muscle glucose uptake
-
-    const simQuiet = createCleanSimulator();
-    simQuiet.startAktivitet('afslapning', 'Lav', 30);
-    simulateMinutes(simQuiet, 20);
-    const e1Quiet = simQuiet.hovorka.state[11];
-
-    const simCardio = createCleanSimulator();
-    simCardio.startAktivitet('cardio', 'Medium', 30);
-    simulateMinutes(simCardio, 20);
-    const e1Cardio = simCardio.hovorka.state[11];
-
-    assert(e1Relax > e1Quiet + 0.0001,
-        `Medium relaxation E1 (${e1Relax.toFixed(4)}) must be slightly above quiet relaxation (${e1Quiet.toFixed(4)})`);
-    assert(e1Relax < e1Cardio * 0.05,
-        `Medium relaxation E1 (${e1Relax.toFixed(4)}) must stay <5% of cardio E1 (${e1Cardio.toFixed(4)})`);
+    assert(sim.startAktivitet('afslapning', 'Lav', 30) === false,
+        'startAktivitet skal afvise den fjernede type afslapning');
+    assert(sim.engine.startActivity({ type: 'afslapning', intensity: 'Lav', durationMin: 30 }) === false,
+        'startActivity skal afvise den fjernede type afslapning');
 });
 
 test('Stop function works — post-exercise effects begin', () => {
@@ -1775,9 +1746,7 @@ test('Ablation: optagelse, leverrespons, følsomhed og glykogen kan slås fra hv
         glycogenUseScaling: 0,
         hepaticDriveRate: { Medium: 0 },
         hepaticDriveCeiling: { Medium: 0 },
-        kcalPerMin: { Medium: 7 },
-        stressReduction: 0,
-        vasodilatation: 0
+        kcalPerMin: { Medium: 7 }
     };
     const variants = {
         uptake: { ...baseType, contractionUptakeScaling: 1 },
@@ -2012,13 +1981,15 @@ test('Estimated liver reserve recovers via gluconeogenesis + high-BG food proxy'
     sim.stopAktivitet();
     const depletedGrams = sim.liverGlycogenGrams;
 
-    // Normalise BG (simulate a meal) and let glycogen recover
+    // Normalise BG and simulate active portal meal absorption (~0.5 g/min) so glycogen recovers
     sim.hovorka.state[4] = 8.0 * sim.hovorka.V_G;
     sim.trueBG = 8.0;
     sim.acuteStressLevel = 0;
-    for (let i = 0; i < 180; i++) { // 3 hours at BG=8.0
+    sim.hovorka._lastUG = 0.5 / 0.180;
+    for (let i = 0; i < 180; i++) { // 3 hours at BG=8.0 with portal meal absorption
         sim.updateStressHormones(1.0);
     }
+    sim.hovorka._lastUG = 0;
 
     assert(sim.liverGlycogenGrams > depletedGrams + 10,
         `Hepatic glycogen must rise significantly at BG=8.0 (was ${sim.liverGlycogenGrams.toFixed(1)}g, depleted: ${depletedGrams.toFixed(1)}g)`);
@@ -2768,41 +2739,62 @@ function seedBgHistoryForDay(sim, day, inRangeFraction) {
     }
 }
 
-test('awardLevelBonus: 95% TIR giver 3 stjerner og +15 bonus', () => {
-    global.cgmDataPoints = [];
-    global.trueBgPoints = [];
-    global.isPaused = false;
+test('calculateBGPointRate: top-vindue 5.5-6.5 og kontinuert asymmetrisk fald', () => {
+    assert(calculateBGPointRate(3.0) === 0, 'BG 3.0 skal give 0');
+    assert(calculateBGPointRate(4.0) === 0, 'BG 4.0 skal give 0');
+    assert(calculateBGPointRate(14.0) === 0, 'BG 14.0 skal give 0');
+    assert(calculateBGPointRate(18.0) === 0, 'BG 18.0 skal give 0');
 
-    const sim = new Simulator({}, 'boxchallenge');
-    sim.activeLongInsulin = [];
-    sim.bgHistoryForStats = [];
+    // Top-vindue 5.5–6.5 giver 2.0 point/time
+    assert(calculateBGPointRate(5.5) === 2.0, 'BG 5.5 skal give 2.0');
+    assert(calculateBGPointRate(6.0) === 2.0, 'BG 6.0 skal give 2.0');
+    assert(calculateBGPointRate(6.5) === 2.0, 'BG 6.5 skal give 2.0');
 
-    sim.dayStartPoints = 0;
-    sim.normoPoints = 30;
-    seedBgHistoryForDay(sim, 1, 0.96); // 96% TIR → ≥95% tærskel → 3 stjerner
-    const expected = sim.normoPoints + 15.0;
-    sim.awardLevelBonus(1);
-    assert(Math.abs(sim.normoPoints - expected) < 0.01,
-        `≥95% TIR bør give +15.0 bonus (forventet ${expected.toFixed(1)}, fik ${sim.normoPoints.toFixed(1)})`);
-    assert(sim.levelBonusAwarded === true, `levelBonusAwarded bør være true`);
+    // Stejl smoothstep fra 4.0 til 5.5
+    assert(calculateBGPointRate(4.25) < 0.2, `BG 4.25 skal være stejl og tæt på 0, fik ${calculateBGPointRate(4.25)}`);
+    assert(calculateBGPointRate(4.5) < 0.6, `BG 4.5 skal være under 0.6, fik ${calculateBGPointRate(4.5)}`);
+    assert(calculateBGPointRate(4.5) < calculateBGPointRate(5.0), 'kurven skal stige monotont fra 4.5 til 5.0');
+    assert(calculateBGPointRate(5.0) < calculateBGPointRate(5.5), 'kurven skal stige monotont fra 5.0 til 5.5');
+
+    // Blød smoothstep fra 6.5 til 10.0
+    assert(calculateBGPointRate(6.5) > calculateBGPointRate(8.0), 'kurven skal falde fra 6.5 til 8.0');
+    assert(calculateBGPointRate(8.0) > calculateBGPointRate(10.0), 'kurven skal falde fra 8.0 til 10.0');
+    assert(Math.abs(calculateBGPointRate(10.0) - 1.0) < 1e-9, `BG 10.0 skal give 1.0, fik ${calculateBGPointRate(10.0)}`);
+
+    // Kvadratisk fald fra 10.0 til 14.0
+    assert(Math.abs(calculateBGPointRate(12.0) - 0.75) < 1e-9, `BG 12.0 skal give 0.75, fik ${calculateBGPointRate(12.0)}`);
+    assert(Math.abs(calculateBGPointRate(13.0) - 0.4375) < 1e-9, `BG 13.0 skal give 0.4375, fik ${calculateBGPointRate(13.0)}`);
 });
 
-test('awardLevelBonus: 50% TIR giver ingen bonus (under 70% tærskel)', () => {
+test('awardLevelBonus: tilføjer ingen stjernebonus og kalder slutpopup med rene point', () => {
     global.cgmDataPoints = [];
     global.trueBgPoints = [];
     global.isPaused = false;
 
-    const sim = new Simulator({}, 'boxchallenge');
-    sim.activeLongInsulin = [];
-    sim.bgHistoryForStats = [];
+    const origComplete = global.showLevelCompleteAnimation;
+    let captured = null;
+    global.showLevelCompleteAnimation = (day, dayPoints, total, tir) => {
+        captured = { day, dayPoints, total, tir };
+    };
+    try {
+        const sim = new Simulator({}, 'boxchallenge');
+        sim.activeLongInsulin = [];
+        sim.bgHistoryForStats = [];
 
-    sim.dayStartPoints = 0;
-    sim.normoPoints = 30;
-    seedBgHistoryForDay(sim, 1, 0.50); // 50% TIR → under 70% → 0 stjerner
-    const before = sim.normoPoints;
-    sim.awardLevelBonus(1);
-    assert(Math.abs(sim.normoPoints - before) < 0.01,
-        `Under 70% TIR bør give 0 bonus (forventet ${before.toFixed(1)}, fik ${sim.normoPoints.toFixed(1)})`);
+        sim.dayStartPoints = 10;
+        sim.normoPoints = 30;
+        seedBgHistoryForDay(sim, 1, 0.96); // 96% TIR bør stadig ikke give ekstra bonuspoint
+        sim.awardLevelBonus(1);
+        assert(Math.abs(sim.normoPoints - 30) < 0.001,
+            `Ingen stjernebonus må tilføjes (forventet 30.0, fik ${sim.normoPoints.toFixed(1)})`);
+        assert(sim.levelBonusAwarded === true, 'levelBonusAwarded bør være true');
+        assert(captured && captured.day === 1, 'showLevelCompleteAnimation skal kaldes for dag 1');
+        assert(Math.abs(captured.dayPoints - 20) < 0.001, `dayPoints skal være 20, fik ${captured && captured.dayPoints}`);
+        assert(Math.abs(captured.total - 30) < 0.001, `total skal være 30, fik ${captured && captured.total}`);
+        assert(Math.abs(captured.tir - 96) < 0.01, `tir skal være 96, fik ${captured && captured.tir}`);
+    } finally {
+        global.showLevelCompleteAnimation = origComplete;
+    }
 });
 
 
@@ -3433,23 +3425,6 @@ test('Styrke: 24-timers PEIS svarer til cirka 12% større muskel-disposal', () =
         'Styrke-PEIS ved 24 timer skal give cirka 12% større muskel-disposal');
 });
 
-test('Afslapning: PEIS-skalaer 0 giver intet efterfølgende ISF-boost', () => {
-    const sim = createCleanSimulator();
-    setSimulatorBG(sim, 7.0);
-    const baseISF = sim.ISF;
-    const isfBefore = sim.currentISF;
-    sim.startAktivitet('afslapning', 'Medium', 30);
-    simulateMinutes(sim, 30);
-    // Afslapning may give vasodilatation during, but no post-exercise ISF
-    simulateMinutes(sim, 10); // 10 min after
-    const isfAfter = sim.currentISF;
-
-    // Bør være nær baseline, fordi alle tre PEIS-skalaer er 0.
-    const ratio = isfAfter / isfBefore;
-    assert(ratio < 1.05,
-        `Relaxation: post-exercise ISF ratio (${ratio.toFixed(3)}) should be near 1.0 (<1.05, no e2 boost)`);
-});
-
 test('Daily exercise accumulation: two sessions 24h apart give overlapping boost', () => {
     // To simulatorer: én med 2 sessioner, én med kun 1 (den anden)
     const simTwo = createCleanSimulator();
@@ -3526,16 +3501,6 @@ test('Motion tømmer pool (høj cardio hurtigere end lav)', () => {
         `Høj intensitet skal tømme >3× mere end lav (høj=${depletedHoj.toFixed(1)}g, lav=${depletedLav.toFixed(1)}g)`);
     assert(depletedHoj > 50 && depletedHoj < 140,
         `60 min høj cardio skal tømme 50-140g (fik ${depletedHoj.toFixed(1)}g)`);
-});
-
-test('Afslapning tømmer IKKE pool (glycogenUseScaling=0)', () => {
-    const sim = createCleanSimulator();
-    const capBefore = sim.muscleGlycogenGrams;
-    sim.startAktivitet('afslapning', 'Medium', 30);
-    simulateMinutes(sim, 30);
-    const capAfter = sim.muscleGlycogenGrams;
-    assert(Math.abs(capBefore - capAfter) < 0.5,
-        `Afslapning må ikke tømme pool (før=${capBefore.toFixed(1)}, efter=${capAfter.toFixed(1)})`);
 });
 
 test('Pool genopfyldes post-exercise (fast phase + slow phase)', () => {
@@ -4001,14 +3966,9 @@ test('GLUCAGON 8 — Lever-glykogen recovery efter injektion: med mad fyldes poo
         `Lever skal være re-fyldt efter mad: gik fra ${liverAfterGlucagon.toFixed(2)} til ${sim.liverGlycogenGrams.toFixed(2)}`);
 });
 
-test('GLUCAGON 9 — Lever-recovery efter injektion: pool genopfyldes når insulin og BG tillader storage', () => {
-    // Verificerer at lever-poolen RECOVERS efter glucagon-injektionens drain.
-    // Hastigheden afhænger af:
-    //   - GNG-baseline: ~6 g/t (Roden 2001) — altid aktiv ved insulin
-    //   - postprandialStorage: ~22 g/t ved BG=8 — aktiv når BG > 5 og insulin
-    //   - Drain: basal glycogenolysis ~6 g/t + stress
-    // Uden insulin er insulinSynthGate=0 → ingen storage → ingen recovery.
-    // I dette test simulerer vi post-hypo med basal insulin tilbage on board.
+test('GLUCAGON 9 — Uden mad genopfyldes lever-glykogen IKKE kunstigt under faste', () => {
+    // Fysiologisk (Rothman 1991, P-10): euglykæmisk faste uden kulhydratindtag
+    // fylder ikke leverens glykogenlager op igen efter glukagon.
     const sim = createCleanSimulator();
     sim.liverGlycogenGrams = 90;
     setSimulatorBG(sim, 2.5);
@@ -4017,19 +3977,15 @@ test('GLUCAGON 9 — Lever-recovery efter injektion: pool genopfyldes når insul
     for (let i = 0; i < 50; i++) simulateMinutes(sim, 1);
     const liverAfterGlucagon = sim.liverGlycogenGrams;
 
-    // Tilføj basal insulin og lad BG normalisere
+    // Tilføj basal insulin og lad BG ligge i normal fastezone (5.5 mmol/L) uden mad
     sim.addLongInsulin(10);
     setSimulatorBG(sim, 5.5);
-    // Vent 6 t uden mad
     for (let i = 0; i < 6 * 60; i++) simulateMinutes(sim, 1);
 
-    const recovered = sim.liverGlycogenGrams - liverAfterGlucagon;
-    // Verificér at recovery faktisk skete (netto positiv)
-    assert(recovered > 0,
-        `Lever-pool skal genoprette efter injektion, fik kun ${recovered.toFixed(2)} g`);
-    // Cap ved fysiologisk max
-    assert(sim.liverGlycogenGrams <= 120,
-        `Pool må ikke overstige LIVER_GLYCOGEN_MAX=120 g, fik ${sim.liverGlycogenGrams.toFixed(2)}`);
+    assert(sim.liverGlycogenGrams <= liverAfterGlucagon,
+        `Faste uden mad må ikke genopfylde lever-glykogen (efter glukagon=${liverAfterGlucagon.toFixed(2)} g, efter 6 t faste=${sim.liverGlycogenGrams.toFixed(2)} g)`);
+    assert(sim.liverGlycogenGrams >= 0 && sim.liverGlycogenGrams <= 120,
+        `Pool skal blive inden for [0, 120] g, fik ${sim.liverGlycogenGrams.toFixed(2)}`);
 });
 
 test('GLUCAGON 7 — Klinisk scenarie med IOB (insulin-induceret hypo): BG-stigning matcher Carstensen 1994 (+3-8 mmol/L)', () => {

@@ -1387,6 +1387,9 @@ function initializeApp() {
         // karaktervælger, så samme kort, lagring og visuelle mønster bruges overalt.
         showProfilePopup({
             onSave: () => showDisclaimerBeforeGameStart('campaign', () => {
+                // Hvis spilleren starter kampagne fra velkomstskærmen midt i et spil,
+                // nulstilles det gamle spil først, så ingen gammel tilstand hænger ved.
+                if (game && typeof resetGame === 'function') resetGame();
                 // campaignEngine is constructed at load time in campaign.js.
                 campaignEngine.loadLevel(0);
                 startGame('campaign');

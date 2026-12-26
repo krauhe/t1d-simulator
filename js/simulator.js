@@ -37,8 +37,47 @@
 //   cgmDataPoints, trueBgPoints, MAX_GRAPH_POINTS_PER_DAY,
 //   KCAL_PER_KG_WEIGHT, various DOM element references
 //
-// Exports (global): Simulator class
+// Exports (global): Simulator class, BG_POINT_WINDOW, calculateBGPointRate
 // =============================================================================
+
+// =============================================================================
+// KONTINUERT POINTKURVE — Fælles kilde til pointrate og graffarver
+// =============================================================================
+//
+// Alle pointberegninger og farveovergangen på grafen bruger denne ene funktion.
+// Kurven er bevidst asymmetrisk:
+//   - Top-vindue: 5,5–6,5 mmol/L giver 2,0 point/time (samler både raske
+//     voksnes døgngennemsnit omkring 5,4–5,5 mmol/L og en lille sikkerhedsbuffer)
+//   - Ned mod hypo (4,0–5,5 mmol/L): glat, stejl smoothstep ned til 0,0 ved 4,0
+//   - Øvre målområde (6,5–10,0 mmol/L): blød smoothstep ned til 1,0 ved 10,0
+//   - Forhøjet område (10,0–14,0 mmol/L): kvadratisk fald ned til 0,0 ved 14,0
+//   - Uden for 4,0–14,0 mmol/L: 0,0 point/time
+const BG_POINT_WINDOW = Object.freeze({
+    HYPO: 4.0,
+    PEAK_LOW: 5.5,
+    PEAK_HIGH: 6.5,
+    TARGET_HIGH: 10.0,
+    HYPER: 14.0,
+});
+
+function calculateBGPointRate(bg) {
+    if (!Number.isFinite(bg) || bg <= BG_POINT_WINDOW.HYPO || bg >= BG_POINT_WINDOW.HYPER) {
+        return 0;
+    }
+    if (bg >= BG_POINT_WINDOW.PEAK_LOW && bg <= BG_POINT_WINDOW.PEAK_HIGH) {
+        return 2.0;
+    }
+    if (bg < BG_POINT_WINDOW.PEAK_LOW) {
+        const u = (bg - BG_POINT_WINDOW.HYPO) / (BG_POINT_WINDOW.PEAK_LOW - BG_POINT_WINDOW.HYPO);
+        return 2.0 * u * u * (3 - 2 * u);
+    }
+    if (bg <= BG_POINT_WINDOW.TARGET_HIGH) {
+        const v = (bg - BG_POINT_WINDOW.PEAK_HIGH) / (BG_POINT_WINDOW.TARGET_HIGH - BG_POINT_WINDOW.PEAK_HIGH);
+        return 2.0 - (v * v * (3 - 2 * v));
+    }
+    const w = (bg - BG_POINT_WINDOW.TARGET_HIGH) / (BG_POINT_WINDOW.HYPER - BG_POINT_WINDOW.TARGET_HIGH);
+    return 1.0 - w * w;
+}
 
 // =============================================================================
 // AKTIVITETSTYPER — Data-driven definition of all activity types
@@ -63,15 +102,12 @@
 //                    Loft for ny opbygning. En større rest fra tidligere
 //                    aktivitet aftager fortsat med 30 minutters halveringstid.
 //   kcalPerMin:      Calorie expenditure per minute
-//   stressReduction: Stress reduction per simulation minute (relaxation activities only)
-//   vasodilatation:  Temporary ISF improvement during activity (relaxation activities only)
 //   farve:           Color for graph bands and UI elements
 //
 // Scientific basis:
 //   - Cardio: Riddell et al. 2017 (Lancet), Resalat et al. 2020 (E1/E2 model)
 //   - Strength training: Yardley et al. 2013 (Diabetes Care), Bally et al. 2015 (HIIT)
 //   - Mixed sport: Riddell 2017 ("mixed = glucose stability"), PMC6768890 (football)
-//   - Relaxation: PMC10534311 (mindfulness meta-analysis), PMC8798588 (yoga+HPA axis)
 // =============================================================================
 // Weight game-over: the limit is a fraction of STARTING WEIGHT (proportional), so it is
 // fair for both children and adults. 0.07 = 7% ≈ 4.9 kg for a 70 kg person and ~2.1 kg
@@ -96,8 +132,6 @@ const AKTIVITETSTYPER = {
         hepaticDriveRate: { Lav: 0, Medium: 0, Høj: 0.005 },
         hepaticDriveCeiling: { Lav: 0, Medium: 0, Høj: 0.40 },
         kcalPerMin: { Lav: 4, Medium: 7, Høj: 10 },
-        stressReduction: 0,
-        vasodilatation: 0,
         farve: "#10b981",      // Green
     },
     styrke: {
@@ -128,8 +162,6 @@ const AKTIVITETSTYPER = {
         hepaticDriveRate: { Lav: 0.010, Medium: 0.020, Høj: 0.03125 },
         hepaticDriveCeiling: { Lav: 0.3125, Medium: 0.75, Høj: 1.25 },
         kcalPerMin: { Lav: 3, Medium: 5, Høj: 8 },
-        stressReduction: 0,
-        vasodilatation: 0,
         farve: "#ef4444",      // Red
     },
     blandet: {
@@ -150,32 +182,7 @@ const AKTIVITETSTYPER = {
         hepaticDriveRate: { Lav: 0.003, Medium: 0.006, Høj: 0.012 },
         hepaticDriveCeiling: { Lav: 0.20, Medium: 0.40, Høj: 0.65 },
         kcalPerMin: { Lav: 5, Medium: 8, Høj: 12 },
-        stressReduction: 0,
-        vasodilatation: 0,
         farve: "#f59e0b",      // Orange
-    },
-    afslapning: {
-        navn: "Afslapning",
-        icon: "assets/icons/app/activity-yoga.png",
-        eksempler: "Yoga, meditation, udstrækning",
-        // Umbrella category: low = quiet meditation, medium/high = yoga or stretching
-        hrTarget: { Lav: 58, Medium: 65, Høj: 75 },
-        contractionUptakeScaling: 0.01, // Weak effect during yoga/stretching
-        fastSensitivityScaling: 0.0,
-        earlySensitivityScaling: 0.0,
-        lateSensitivityScaling: 0.0,
-        insulinSensitivityOnsetHalfMin: 0,
-        glycogenUseScaling: 0.0,
-        hepaticDriveRate: { Lav: 0, Medium: 0, Høj: 0 },
-        hepaticDriveCeiling: { Lav: 0, Medium: 0, Høj: 0 },
-        kcalPerMin: { Lav: 1.5, Medium: 2, Høj: 2.5 },
-        // REDUCES stress — parasympathetic activation suppresses HPA axis
-        // PMC10534311: mindfulness improves glycemic control via stress reduction
-        stressReduction: { Lav: 0.005, Medium: 0.01, Høj: 0.015 },
-        // Peripheral vasodilation → mild ISF improvement during activity
-        // AHA: insulin-mediated vasodilation is functionally coupled to glucose uptake
-        vasodilatation: { Lav: 0.02, Medium: 0.03, Høj: 0.05 },
-        farve: "#8b5cf6",      // Purple
     }
 };
 
@@ -715,7 +722,7 @@ class Simulator {
         // Higher values mean insulin is less effective (ISF is divided by this).
         // --- Zone sound tracking ---
         // Tracks whether BG is in specific zones so sounds are only played on transitions (not every tick).
-        this.isInBonusRange = true;       // 5.0-6.0 mmol/L → star shower (true at start so sound doesn't trigger)
+        this.isInBonusRange = true;       // 5,5-6,5 mmol/L → stjernedrys (true ved start så lyden ikke udløses med det samme)
         this.isInRange = true;            // 4.0-10.0 mmol/L → positive sound (true at start)
         this.isInHyperZone = false;       // > 10.0 → "too high" sound
 
@@ -1912,23 +1919,45 @@ class Simulator {
     // =========================================================================
     //
     // Points are earned for time spent in target BG ranges:
-    //   - Bonus range (5.0-6.0 mmol/L): 2.0 points per hour (tight control!)
-    //   - Normal range (4.0-10.0 mmol/L): 1.0 point per hour
-    //   - Elevated hyper (10.0-14.0 mmol/L): 0.5 points per hour (orange zone)
-    //   - Hypo (<4.0) or high hyper (>14.0): 0 points per hour
+    // Kontinuert pointberegning via calculateBGPointRate(bg):
+    //   - 5,5-6,5 mmol/L: 2,0 point/time (top-vindue)
+    //   - 4,0-5,5 mmol/L: glat, stejl smoothstep fra 0,0 ved 4,0 til 2,0 ved 5,5
+    //   - 6,5-10,0 mmol/L: blød smoothstep fra 2,0 ved 6,5 til 1,0 ved 10,0
+    //   - 10,0-14,0 mmol/L: kvadratisk fald fra 1,0 ved 10,0 til 0,0 ved 14,0
+    //   - <=4,0 eller >=14,0 mmol/L: 0,0 point/time
     //
-    // The asymmetry reflects that hypoglycemia is acutely dangerous (seizures, loss of
-    // consciousness), whereas moderate hyperglycemia (10-14) causes long-term harm but
-    // is not immediately dangerous. Based on International Consensus on TIR (Battelino 2019):
-    //   TAR Level 1: 10.1-13.9 mmol/L — target <25% of time
-    //   TAR Level 2: >13.9 mmol/L — target <5% of time
+    // Den asymmetriske form afspejler, at hypoglykæmi kræver hurtig handling og
+    // straffes stejlt under 5,5, mens moderat forhøjet blodsukker aftager blødere.
+    // Baseret på International Consensus on TIR (Battelino 2019) og reference-
+    // niveauer hos raske (Shah 2019: gennemsnit ~5,4-5,5 mmol/L).
     //
     // @param {number} minutesPassed - Simulated minutes elapsed this tick
     // =========================================================================
     updateNormoPoints(minutesPassed) {
-        // Check for entering bonus range (triggers stjernedrys-lyd)
-        const inBonusNow = this.trueBG >= 5.0 && this.trueBG <= 6.0;
-        if(inBonusNow && !this.isInBonusRange) {
+        // Selve pointoptjeningen i baggrunden regnes altid retfærdigt ud fra sandt BG,
+        // men live-feedback (pointvægt, badgefarve og zonelyde) må IKKE afsløre skjult
+        // trueBG før CGM'en eller under sensorudfald (U-16).
+        const trueWeight = calculateBGPointRate(this.trueBG);
+        this.normoPoints += (minutesPassed / 60) * trueWeight;
+
+        const cgmActive = typeof this.getCgmSensorStatus === 'function'
+            ? this.getCgmSensorStatus() === 'active'
+            : true;
+        const pointsBadge = normoPointsWeighting && normoPointsWeighting.closest
+            ? normoPointsWeighting.closest('.status-badge') : null;
+
+        if (!cgmActive) {
+            normoPointsWeighting.textContent = '';
+            if (pointsBadge) {
+                pointsBadge.classList.remove('pts-off', 'pts-half', 'pts-on', 'pts-bonus');
+            }
+            return;
+        }
+
+        // Brug synlig CGM-værdi til både zonelyde og live badge-visning.
+        const visibleBG = this.cgmBG;
+        const inBonusNow = visibleBG >= BG_POINT_WINDOW.PEAK_LOW && visibleBG <= BG_POINT_WINDOW.PEAK_HIGH;
+        if (inBonusNow && !this.isInBonusRange) {
             playSound('bonus');
         }
         this.isInBonusRange = inBonusNow;
@@ -1937,49 +1966,29 @@ class Simulator {
         // cgm-low-alarm. Pointberegning må ikke bruge en separat alarmgrænse
         // eller en faldtest, hvis referenceværdi allerede er opdateret.
 
-        // In-range sound: positive sound when BG returns to green zone (4.0-10.0)
-        // from either hypo (<4) or hyper (>10). Played only on the inbound transition.
-        const inRangeNow = this.trueBG >= 4.0 && this.trueBG <= 10.0;
+        // Positiv lyd når synlig CGM vender tilbage til grøn zone (4,0-10,0 mmol/L).
+        const inRangeNow = visibleBG >= 4.0 && visibleBG <= 10.0;
         if (inRangeNow && !this.isInRange) {
             playSound('inRange');
         }
         this.isInRange = inRangeNow;
 
-        // Hyper-zone sound: plays when BG crosses above 10.0.
-        // Less dramatic than hypo — a brief negative tone signalling that
-        // the player has exited the target zone upward.
-        const inHyperNow = this.trueBG > 10.0;
+        // Kort advarselslyd når synlig CGM krydser over 10,0 mmol/L.
+        const inHyperNow = visibleBG > 10.0;
         if (inHyperNow && !this.isInHyperZone) {
             playSound('hyperWarn');
         }
         this.isInHyperZone = inHyperNow;
 
-        // Determine point weight based on current BG
-        let bgWeight = 0;
-        if (inBonusNow) {
-            bgWeight = 2;         // Tight control bonus: 2x points
-        } else if (this.trueBG >= 4.0 && this.trueBG <= 10.0) {
-            bgWeight = 1;         // In range: normal points
-        } else if (this.trueBG > 10.0 && this.trueBG <= 14.0) {
-            bgWeight = 0.5;       // Elevated hyper (orange zone): halve points
-        } else {
-            bgWeight = 0;         // Hypo (<4) or high hyper (>14): no points
-        }
+        // Opdatér synlig pointvægt og badgefarve ud fra CGM.
+        const visibleWeight = calculateBGPointRate(visibleBG);
+        normoPointsWeighting.textContent = `(x${visibleWeight.toFixed(1)})`;
 
-        // Accumulate points (converted from minutes to hours)
-        this.normoPoints += (minutesPassed / 60) * bgWeight;
-
-        // Update the UI display showing current point weight
-        normoPointsWeighting.textContent = `(x${bgWeight.toFixed(1)})`;
-
-        // Update visual feedback on the points badge based on weight
-        const pointsBadge = normoPointsWeighting && normoPointsWeighting.closest
-            ? normoPointsWeighting.closest('.status-badge') : null;
         if (pointsBadge) {
             pointsBadge.classList.remove('pts-off', 'pts-half', 'pts-on', 'pts-bonus');
-            if (bgWeight === 0) pointsBadge.classList.add('pts-off');
-            else if (bgWeight === 0.5) pointsBadge.classList.add('pts-half');
-            else if (bgWeight >= 2) pointsBadge.classList.add('pts-bonus');
+            if (visibleWeight <= 0) pointsBadge.classList.add('pts-off');
+            else if (visibleWeight < 1.0) pointsBadge.classList.add('pts-half');
+            else if (visibleWeight >= 1.9) pointsBadge.classList.add('pts-bonus');
             else pointsBadge.classList.add('pts-on');
         }
     }
@@ -2709,20 +2718,19 @@ class Simulator {
     // ACTIVITY — Start an activity session
     // =========================================================================
     //
-    // Starts an activity based on type (cardio/styrke/blandet/afslapning),
+    // Starts an activity based on type (cardio/styrke/blandet),
     // intensity (Lav/Medium/Høj), and optional duration (15/30/60/null=open).
     //
     // Only one activity can run at a time. The activity affects BG through:
     //   - E1-kontraktionsoptagelse i Hovorka-modellen
     //   - En separat, forsinket ændring af insulinmedieret følsomhed
     //   - Exercise-specific hepatic drive (catecholamines for strength/mixed)
-    //   - Stress reduction (parasympathetic activation for relaxation)
     //   - pulsFaktor (faster insulin absorption at elevated heart rate)
     //
     // Motionsfølsomheden oprettes ved start og udvikles kontinuerligt. Stop fryser
     // kun den faktiske varighed; det skaber ikke en ny fysiologisk effekt.
     //
-    // @param {string} type          - "cardio", "styrke", "blandet", "afslapning"
+    // @param {string} type          - "cardio", "styrke", "blandet"
     // @param {string} intensitet    - "Lav", "Medium", "Høj"
     // @param {number|null} varighed - Duration in minutes (15/30/60), or null=open-ended
     // =========================================================================
@@ -3436,11 +3444,11 @@ class Simulator {
                 });
             }
 
-            // Best possible rate: bonus zone > green zone > nothing
-            if (!this._isRangeFullyCovered(5.0, 6.0, activeRanges)) {
-                totalPoints += 2.0 / 60;  // Bonus zone available
-            } else if (!this._isRangeFullyCovered(4.0, 10.0, activeRanges)) {
-                totalPoints += 1.0 / 60;  // Green zone available (but not bonus)
+            // Best possible rate: peak window (5.5-6.5) > green zone > nothing
+            if (!this._isRangeFullyCovered(BG_POINT_WINDOW.PEAK_LOW, BG_POINT_WINDOW.PEAK_HIGH, activeRanges)) {
+                totalPoints += 2.0 / 60;  // Top-vindue tilgængeligt
+            } else if (!this._isRangeFullyCovered(BG_POINT_WINDOW.HYPO, BG_POINT_WINDOW.TARGET_HIGH, activeRanges)) {
+                totalPoints += 1.0 / 60;  // Målområde tilgængeligt (uden top-vindue)
             }
             // Otherwise: 0 — entire green zone is blocked
         }
@@ -4083,24 +4091,16 @@ class Simulator {
     }
 
     /**
-     * awardLevelBonus — Award bonus points for a completed day (Box Challenge).
+     * awardLevelBonus — Afslut dagens Box Challenge-opsummering uden stjerner
+     * eller ekstra TIR-bonus.
      *
-     * Calculates the player's daily points as a percentage of the theoretical
-     * maximum (24.0) and awards bonus points at high percentages:
-     *   ≥85% → +5.0p (perfect control)
-     *   ≥75% → +3.0p (well done)
-     *   ≥50% → +1.0p (passing)
-     *   <50% → no bonus
+     * Spillet bruger kun ét score-system: løbende point fra
+     * calculateBGPointRate(). TIR beregnes fortsat til karakterhumør og
+     * fanfare-niveau i slutpopuppen.
      *
-     * Triggers a celebration animation with bling effects.
-     *
-     * @param {number} completedDay — Sim-day that just completed
+     * @param {number} completedDay — Simuleret dag der netop er afsluttet
      */
     awardLevelBonus(completedDay) {
-        // TIR-based star system — harmonised with campaign (70/85/95).
-        // Uses TIR (Time In Range, 4-10 mmol/L) over the just-completed day
-        // instead of "% of day's points max" as before. This matches
-        // campaign's calculateStars() and the clinical 70% TIR target for T1D.
         const dayStartTime = (completedDay - 1) * 1440;
         const dayEndTime = completedDay * 1440;
         const dayData = (this.bgHistoryForStats || []).filter(
@@ -4112,28 +4112,13 @@ class Simulator {
             tir = (inRange / dayData.length) * 100;
         }
 
-        let bonus = 0;
-        let stars = 0;
-        // Same thresholds as campaign: 70/85/95% TIR
-        // Bonus points: 5/10/15 (unchanged scheme, just new star boundaries)
-        if (tir >= 95) { stars = 3; bonus = 15.0; }
-        else if (tir >= 85) { stars = 2; bonus = 10.0; }
-        else if (tir >= 70) { stars = 1; bonus = 5.0; }
-
-        // Today's points WITHOUT bonus = earned through TIR time during the day.
-        // Used in the popup's breakdown ("Today: X.X" + "⭐×N: +bonus" = Total).
+        // Dagens optjente point (ingen ekstra stjerne- eller TIR-bonus).
         const dayPoints = this.normoPoints - this.dayStartPoints;
-
-        if (bonus > 0) {
-            this.normoPoints += bonus;
-            logEvent(t('boxchallenge.bonus', {bonus: bonus.toFixed(1)}), 'bonus');
-        }
-
         this.levelBonusAwarded = true;
 
-        // Trigger celebration animation in the UI — shows TIR% below the title
+        // Vis afslutningsskærm med rene point (dag + total).
         if (typeof showLevelCompleteAnimation === 'function') {
-            showLevelCompleteAnimation(completedDay, stars, bonus, tir, dayPoints, this.normoPoints);
+            showLevelCompleteAnimation(completedDay, dayPoints, this.normoPoints, tir);
         }
     }
 
@@ -4177,7 +4162,7 @@ class Simulator {
      *
      * I kampagne bruges hele banens forløbne vindue fra banestart (levelStartSimTime),
      * så procenten undervejs gradvist vokser til hele banen og stemmer præcis med
-     * CampaignCore.calculateTIR() / calculateStars(). I Sandkasse og Box Challenge
+     * CampaignCore.calculateTIR(). I Sandkasse og Box Challenge
      * beholdes et rullende 24-timers vindue.
      *
      * Returnerer null ved færre end 10 målepunkter (samme minimumsgrænse som stjernerne).
@@ -4388,5 +4373,5 @@ for (const _n of SIMULATOR_ENGINE_READWRITE) {
     });
 }
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { Simulator };
+    module.exports = { Simulator, BG_POINT_WINDOW, calculateBGPointRate };
 }

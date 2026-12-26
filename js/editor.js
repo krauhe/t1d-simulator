@@ -502,7 +502,6 @@ const Editor = (function () {
       cardio: 'activity.cardio',
       styrke: 'activity.strength',
       blandet: 'activity.mixed',
-      afslapning: 'activity.relaxation',
     };
     if (keyMap[actType] && typeof t === 'function') return t(keyMap[actType]);
     const td = (typeof AKTIVITETSTYPER !== 'undefined') ? AKTIVITETSTYPER[actType] : null;
