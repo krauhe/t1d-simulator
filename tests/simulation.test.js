@@ -3984,8 +3984,8 @@ test('GLUCAGON 9 — Uden mad genopfyldes lever-glykogen IKKE kunstigt under fas
 
     assert(sim.liverGlycogenGrams <= liverAfterGlucagon,
         `Faste uden mad må ikke genopfylde lever-glykogen (efter glukagon=${liverAfterGlucagon.toFixed(2)} g, efter 6 t faste=${sim.liverGlycogenGrams.toFixed(2)} g)`);
-    assert(sim.liverGlycogenGrams >= 0 && sim.liverGlycogenGrams <= 120,
-        `Pool skal blive inden for [0, 120] g, fik ${sim.liverGlycogenGrams.toFixed(2)}`);
+    assert(sim.liverGlycogenGrams >= 0 && sim.liverGlycogenGrams <= sim.engine.LIVER_GLYCOGEN_MAX,
+        `Pool skal blive inden for [0, ${sim.engine.LIVER_GLYCOGEN_MAX.toFixed(1)}] g, fik ${sim.liverGlycogenGrams.toFixed(2)}`);
 });
 
 test('GLUCAGON 7 — Klinisk scenarie med IOB (insulin-induceret hypo): BG-stigning matcher Carstensen 1994 (+3-8 mmol/L)', () => {

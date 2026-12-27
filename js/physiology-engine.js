@@ -600,8 +600,9 @@ class PhysiologyEngine {
         this.GLUCOTOX_HILL_N = 1.5;             // Sigmoid steepness (softer than Hill n=2)
         this.HAAF_DAMAGE_SCALE = 30;            // Scale for hypo damage [mmol·min/L]
         this.HAAF_RECOVERY_HALFLIFE = 3 * 24 * 60; // Recovery t½ [sim-min] (3 days)
-        this.LIVER_GLYCOGEN_MAX = 120;          // Liver glycogen maximum capacity [g]
-        this.GLYCOGEN_STRESS_THRESHOLD = 15;    // Below this grams, stress EGP is attenuated [g]
+        const liverWeightScale = this.weight / 70;
+        this.LIVER_GLYCOGEN_MAX = 120 * liverWeightScale;       // ~1,71 g/kg (120 g ved 70 kg; ~69 g ved 40 kg; ~171 g ved 100 kg)
+        this.GLYCOGEN_STRESS_THRESHOLD = 15 * liverWeightScale; // Under dette niveau svækkes glykogenolyse (15 g ved 70 kg)
 
         // --- Weight and calorie state ---
         // The calorie accumulators are physiological state; the game-over threshold and
@@ -649,8 +650,8 @@ class PhysiologyEngine {
         this._muscleGlycogenResynthRate = 0;
         this._muscleGlycogenConsumptionRate = 0;
 
-        // --- Estimated liver-glycogen capacity state ---
-        this.liverGlycogenGrams = 90;
+        // --- Estimated liver-glycogen capacity state (vægtskaleret omkring 70 kg) ---
+        this.liverGlycogenGrams = 90 * liverWeightScale;
         this.glycogenReserve = 1.0;
 
         // --- Stress, insulin resistance, glucotoxicity, and HAAF state ---
@@ -1454,12 +1455,12 @@ class PhysiologyEngine {
             // + gngBaseline (50% GNG + compensatory up-regulation when glycogen is depleted)
             // + effective acute stress (60% glycogenolysis component falls with glycogen, 40% GNG component survives)
             // + chronic stress + dawn cortisol.
-            // Ved langvarig faste stiger glukoneogenesen mod ~90-96 % af EGP (Rothman 1991;
-            // BG-SCIENCE.md §2). Basal EGP falder derfor kun ~10 % (0,5 + 0,40 = 0,90) ved
+            // Ved langvarig faste stiger glukoneogenesen mod ~95-96 % af EGP (Rothman 1991;
+            // BG-SCIENCE.md §2). Basal EGP falder derfor kun ~5 % (0,5 + 0,45 = 0,95) ved
             // tomt glykogenlager, mens akut stress-glykogenolyse, protein-glukagon og
             // nød-glukagon fortsat svækkes markant.
             const glycogenBaseline = 0.5 * this.glycogenReserve;
-            const gngCompensation = (1 - this.glycogenReserve) * 0.40;
+            const gngCompensation = (1 - this.glycogenReserve) * 0.45;
             const gngBaseline = 0.5 + gngCompensation;
             // S9.12: scale the acute + chronic HGP stress terms by the module scalar
             // (× 1.0 at default → bit-identical). The ISF-side stress effect
@@ -2399,7 +2400,7 @@ class PhysiologyEngine {
         // In the postabsorptive state ~50% of hepatic EGP comes from glycogenolysis.
         // This rate is proportional to EGP_0 and independent of stress.
         // For 70 kg: 1.127 × 0.5 × 0.180 = 0.101 g/min ≈ 6 g/h.
-        // NOTE: Only active when glycogen IS present. With an empty pool: basal EGP falls to ~90%
+        // NOTE: Only active when glycogen IS present. With an empty pool: basal EGP falls to ~95%
         // (gngCompensation offsets most lost basal glycogenolysis, while acute stress/glucagon responses drop markedly).
         const basalGlycogenolysis_gPerMin = this.hovorka.EGP_0 * 0.5 * ENGINE_GLUCOSE_G_PER_MMOL;
 
@@ -3630,10 +3631,9 @@ class PhysiologyEngine {
     // The 24 h cooldown (game mechanic) stays on the facade.
     useGlucagon() {
         this.registerNightIntervention(); // night-time glucagon costs sleep (S9.8)
-        // Target: 35 g (clinical typical for 1 mg glucagon at a full liver).
-        // Actual: limited to what IS available in the pool (floor emerges from
-        // real pool values after exercise/fasting).
-        const GLUCAGON_TARGET_RELEASE_G = 35;
+        // Måldosis: 35 g ved 70 kg, skaleret proportionalt med kropsvægt.
+        // Den faktiske frigivelse begrænses af den aktuelle glykogenpool.
+        const GLUCAGON_TARGET_RELEASE_G = 35 * (this.weight / 70);
         const availableGlycogen_g = Math.max(0, this.liverGlycogenGrams);
         const actualRelease_g = Math.min(GLUCAGON_TARGET_RELEASE_G, availableGlycogen_g);
 
@@ -3649,7 +3649,7 @@ class PhysiologyEngine {
         };
 
         this.emitEvent('glucagon-used', { totalRelease_g: actualRelease_g });
-        if (actualRelease_g < 15) {
+        if (actualRelease_g < this.GLYCOGEN_STRESS_THRESHOLD) {
             this.emitEvent('glucagon-reduced-effect', { availableGlycogen: actualRelease_g });
         }
         return actualRelease_g;

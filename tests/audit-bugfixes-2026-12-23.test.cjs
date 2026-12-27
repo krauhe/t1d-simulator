@@ -1045,7 +1045,20 @@ test('P-12: tips match active physiology (dawn, level 1 basal, level 7 daytime w
     }
 });
 
-test('P-10: fasting depletes liver glycogen without artificial refill, and BG 4.0 transition is smooth', () => {
+test('P-10: liver glycogen scales with body weight, depletes during fasting without foodless refill, and scales glucagon', () => {
+    const child = ctx.createEngine({ weight: 40, isf: 4.0, icr: 15 }, { seed: 42, steadyState: true });
+    const adult = ctx.createEngine({ weight: 70, isf: 3.0, icr: 10 }, { seed: 42, steadyState: true });
+    const large = ctx.createEngine({ weight: 100, isf: 2.0, icr: 7 }, { seed: 42, steadyState: true });
+
+    assert.ok(Math.abs(adult.liverGlycogenGrams - 90) < 1e-6, 'adult starts at 90 g');
+    assert.ok(Math.abs(child.liverGlycogenGrams - (90 * 40 / 70)) < 1e-6, 'child scales proportionally');
+    assert.ok(Math.abs(large.liverGlycogenGrams - (90 * 100 / 70)) < 1e-6, 'large scales proportionally');
+    assert.ok(Math.abs(child.LIVER_GLYCOGEN_MAX - (120 * 40 / 70)) < 1e-6, 'child max scales proportionally');
+    assert.ok(Math.abs(large.LIVER_GLYCOGEN_MAX - (120 * 100 / 70)) < 1e-6, 'large max scales proportionally');
+    assert.strictEqual(child.useGlucagon(), 35 * 40 / 70, 'child glucagon scales to weight');
+    assert.strictEqual(adult.useGlucagon(), 35, 'adult glucagon target is 35 g');
+    assert.strictEqual(large.useGlucagon(), 35 * 100 / 70, 'large glucagon scales to weight');
+
     const fasting = ctx.createEngine({ weight: 70, isf: 3.0, icr: 10 }, { seed: 42, steadyState: true });
     fasting.liverGlycogenGrams = 90;
     fasting.glycogenReserve = 1.0;
@@ -1115,6 +1128,8 @@ test('2A & D-08: afslapning/yoga removed everywhere, i18n DA/EN parity intact, H
     assert.ok(html.includes('three activity types (cardio, strength, mixed)'), 'EN Help must list 3 activity types');
     assert.ok(!html.includes('0–100 g'), 'Help must not contain stale 0–100 g liver glycogen range');
     assert.ok(html.includes('0–120 g'), 'Help must show 0–120 g liver glycogen range');
+    assert.ok(html.includes('0–120 g ved 70 kg'), 'DA Help must note weight-scaled liver glycogen at 70 kg');
+    assert.ok(html.includes('0–120 g at 70 kg'), 'EN Help must note weight-scaled liver glycogen at 70 kg');
 });
 
 console.log(`\n========================================`);

@@ -62,7 +62,6 @@ Codex skal behandle denne fil som den primære arbejdsaftale for fremtidige sess
 - Brug konkrete filstier og linjer når du forklarer kode.
 - Forklar almindelige programmeringsbegreber kort, når de er relevante, da projektets ejer ikke er professionel udvikler.
 - Vær direkte om risici, især fysiologiske modeller, medicinsk framing, børnevenlig tone og tests.
-- Når en opgave er færdig, afspil en kort, lav afslutningstone på 250 Hz i 2 sekunder.
 
 ---
 
@@ -91,6 +90,14 @@ Codex skal behandle denne fil som den primære arbejdsaftale for fremtidige sess
 - **Afslut aldrig en igangværende drøftelse ensidigt.** At brugeren beder om en vurdering eller anbefaling er ikke et "go". Fortsæt drøftelsen indtil brugeren tydeligt bekræfter valget.
 - **"Go" betyder ikke commit/push.** Ord som "go", "yes go", "gør det" og "implementer" betyder kun: lav ændringen lokalt og kør relevant verifikation. De må ALDRIG tolkes som tilladelse til at committe, pushe, publicere eller sende ændringer til GitHub. Commit/push må kun ske når brugeren eksplicit skriver fx "commit og push", "publicér", "send til GitHub", "lav en sikker version", eller på anden måde tydeligt beder om Git-publicering. Hvis et checkpoint virker klogt, foreslå det og vent på svar.
 - **Ingen bagudkompatibilitet.** Simulatoren har ingen eksterne brugere eller gemt state der skal bevares på tværs af versioner. Når nye features implementeres eller eksisterende ændres: skriv den bedste implementering direkte, slet gammel kode, ret alle kald-steder. Brug IKKE tid på migrations-stier, feature flags, gamle API-skins eller "legacy"-varianter. Tilsvarende: campaign-levels, highscore-formater og localStorage-nøgler må gerne brækkes — ret dem bare samtidig.
+
+### Hårde erfaringer fra fejlslagent forsøg (2026-12-26/27 — læs før UI-/banearbejde)
+Natten 26.–27. december blev et sværm-forsøg på korte begynderbaner og nyt startflow rullet helt tilbage. Gentag ALDRIG disse fejl:
+- **Byg ALDRIG en ny graf, ny font, nye ikoner eller et separat fuldskærms-overlay oven på simulatoren.** Vi lavede et selvstændigt mini-UI (`beginner-track`) med eget `<canvas>`, anden font og fremmede/emoji-ikoner i stedet for at bruge den rigtige simulator. Brug ALTID den eksisterende graf (`#bg-graph` / `js/graph-renderer.js`), eksisterende fonte (`Orbitron`/`Inter`), eksisterende PNG-ikoner (`assets/icons/food/*.png`, `assets/icons/app/*.png`), den eksisterende dock og Erik-panelet. Skjul overflødige knapper og tilpas grafens tidsudsnit i stedet for at bygge en parallel udgave. (Skån ikke gamle baner/tests med omveje — jf. *Ingen bagudkompatibilitet* ovenfor.)
+- **Klask ALDRIG flere skærme sammen på én overfyldt startskærm.** Vi pressede formålsboks, `Forstået`, separat `Fortsæt`-bjælke, 2 store kort, `1/3 døgn`-vælger, 3 sekundærknapper, `Vis ved opstart`, `Luk`, `DA|EN` og build-linje ind i ét vindue (`12–13` klikbare elementer). En startskærm skal være rolig og enkel — vis kun de 2–3 nødvendige valg, og gem resten væk eller fordel det rent.
+- **Spørg FØR du opfinder nyt UI eller ændrer noget der ikke er aftalt.** Antag ikke, at brugeren vil have ekstra bokse, nye tilstande eller et alternativt layout. Spørg kort først og spar brugerens tid.
+- **Opdatér ALLE startindgange samlet.** Når et nyt startflow indføres, må topbarens `Start`-knap ikke stadig pege på et gammelt startflow, når brugeren tidligere har slået `Vis ved opstart` fra.
+- **Beståede tests og klikstørrelser beviser IKKE godt design.** En sværm og Playwright kan melde "0 fejl, ≥44 px, ingen klipning" på et grimt og fremmed UI. Ved visuel selvkontrol skal du altid vurdere helheden ærligt: *"Ligner dette stadig den rigtige T1D Simulator, og virker det roligt for en nydiagnosticeret?"*
 
 ### Developer input
 - Mappen `developer input/` i projektroden bruges til at dele screenshots, videoer og andre filer med Codex.

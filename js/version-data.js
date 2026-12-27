@@ -17,9 +17,21 @@
 // =============================================================================
 
 const APP_VERSION_INFO = {
-    version: '0.9.133-beta',
-    date: '2026-12-26',
+    version: '0.9.134-beta',
+    date: '2026-12-27',
     history: [
+        {
+            version: '0.9.134-beta',
+            date: '2026-12-27',
+            fixes: {
+                da: [
+                    'Leverens glykogenlager og glukagon-respons skaleres nu efter karakterens kropsvægt, så børn og større voksne reagerer mere realistisk under faste og lavt blodsukker.'
+                ],
+                en: [
+                    'Liver glycogen storage and glucagon response now scale with the character\'s body weight, so children and larger adults respond more realistically during fasting and low blood glucose.'
+                ]
+            }
+        },
         {
             version: '0.9.133-beta',
             date: '2026-12-26',
@@ -53,11 +65,10 @@ const APP_VERSION_INFO = {
             }
         },
         {
-            version: '0.9.131-beta',
-            date: '2026-12-18',
-            features: {
-                da: ['Du kan nu vælge banan i små portioner på 30 g for voksne og 20 g for børn.'],
-                en: ['You can now choose banana in small portions of 30 g for adults and 20 g for children.']
+            month: '2026-12',
+            summary: {
+                da: 'Du kan nu vælge banan i små portioner på 30 g for voksne og 20 g for børn.',
+                en: 'You can now choose banana in small portions of 30 g for adults and 20 g for children.'
             }
         },
         {
