@@ -1666,7 +1666,6 @@ class CampaignCore {
             // Genbrug de samme enhedsafhængige BG-grænser som grafens pointsystem,
             // så introen viser 5-6 mmol/L eller de tilsvarende mg/dL-værdier.
             textVars: Object.assign(bgVars(), {
-                icr: Math.round((game && game.ICR) || 10),
                 characterName: character.name,
             }),
         };

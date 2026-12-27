@@ -1,4 +1,4 @@
-const personas = [
+const basePersonas = [
   [1, 'Maja', 10, 'Har for nylig fået type 1-diabetes. Kan lidt om sin egen hverdag, men genkender kun få fagord. Kan godt lide korte spil.'],
   [2, 'Noah', 11, 'En ven har type 1-diabetes. Vil vide, hvordan vennen har det. Læser korte beskeder og prøver sig frem.'],
   [3, 'Asta', 10, 'Kender ingen med diabetes. Læser hverdagssprog og plejer at prøve en synlig knap for at komme videre.'],
@@ -11,7 +11,20 @@ const personas = [
   id: `p${String(number).padStart(2, '0')}`, name, label: `${name}, ${age} år`, age, description,
 }));
 
+const extraPersonas = [
+  [9, 'Kasper', 21, 'Nydiagnosticeret studerende. Utålmodig, skimmer eller springer lange tekster over og klikker hurtigt på tydelige knapper.'],
+  [10, 'Hanne', 52, 'Klasselærer og kollega uden sundhedsfaglig baggrund eller forhåndsviden om T1D. Forsigtig og bekymret for at trykke forkert.'],
+].map(([number, name, age, description]) => ({
+  id: `p${String(number).padStart(2, '0')}`, name, label: `${name}, ${age} år`, age, description,
+}));
+
+export const personas10 = [...basePersonas, ...extraPersonas];
+
 export const matrix = [
-  ...personas.map(persona => ({ persona, attempt: 1 })),
-  ...[personas[0], personas[5]].map(persona => ({ persona, attempt: 2 })),
+  ...basePersonas.map(persona => ({ persona, attempt: 1 })),
+  ...[basePersonas[0], basePersonas[5]].map(persona => ({ persona, attempt: 2 })),
 ].map(test => ({ ...test, id: `${test.persona.id}-${test.attempt}` }));
+
+export const personas10Matrix = personas10
+  .map(persona => ({ persona, attempt: 1 }))
+  .map(test => ({ ...test, id: `${test.persona.id}-${test.attempt}` }));

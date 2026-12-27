@@ -1941,19 +1941,31 @@ function initializeApp() {
         if (countEl) countEl.textContent = '0 rækker';
     });
 
-    // "Clear all local data" — deletes everything stored in localStorage for the T1D simulator
+    // "Clear all local data" — sletter alle kendte localStorage-nøgler for T1D Simulator (desktop og mobil)
     document.getElementById('debugClearAll').addEventListener('click', () => {
         if (!confirm(t('debug.clearAll.confirm'))) return;
-        // Delete all known keys
-        localStorage.removeItem('t1dSimSettings');
-        localStorage.removeItem('t1dSimHighscores');
-        localStorage.removeItem('diabetesDystenProfile');
-        localStorage.removeItem('disclaimerAccepted');
-        localStorage.removeItem('t1dSimCampaignProgress');
-        localStorage.removeItem('t1d_viewportNoticeShown');
-        localStorage.removeItem('t1dWelcomeTourShowOnStartup');
-        localStorage.removeItem('t1dWelcomeTourCompleted');
-        // Reload the page so everything starts from scratch
+        const keysToClear = [
+            't1dSimSettings',
+            't1dSimHighscores',
+            't1dSimHighscores_boxchallenge',
+            't1dSimHighscores_campaign',
+            'ddPlayerSignature',
+            'diabetesDystenProfile',
+            'disclaimerAccepted',
+            't1dSimCampaignProgress',
+            't1d_viewportNoticeShown',
+            't1d_platform',
+            't1dWelcomeTourShowOnStartup',
+            't1dWelcomeTourCompleted',
+            'vfxEnabled',
+            'physiologyEnabled',
+            't1dMobileOnboarded',
+            't1dMobileShowWelcome',
+            't1dMobileDisclaimerSeen',
+            't1dMobileFoodRecents',
+        ];
+        keysToClear.forEach((key) => localStorage.removeItem(key));
+        // Genindlæs siden, så alt starter helt forfra
         location.reload();
     });
 

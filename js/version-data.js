@@ -17,18 +17,20 @@
 // =============================================================================
 
 const APP_VERSION_INFO = {
-    version: '0.9.134-beta',
+    version: '0.9.135-beta',
     date: '2026-12-27',
     history: [
         {
-            version: '0.9.134-beta',
+            version: '0.9.135-beta',
             date: '2026-12-27',
             fixes: {
                 da: [
-                    'Leverens glykogenlager og glukagon-respons skaleres nu efter karakterens kropsvægt, så børn og større voksne reagerer mere realistisk under faste og lavt blodsukker.'
+                    'Leverens glykogenlager og glukagon-respons skaleres nu efter karakterens kropsvægt, så børn og større voksne reagerer mere realistisk under faste og lavt blodsukker.',
+                    'Når du gennemfører hele intro-touren, fortsætter du nu direkte til spilstart i stedet for at vende tilbage til velkomstvinduet.'
                 ],
                 en: [
-                    'Liver glycogen storage and glucagon response now scale with the character\'s body weight, so children and larger adults respond more realistically during fasting and low blood glucose.'
+                    'Liver glycogen storage and glucagon response now scale with the character\'s body weight, so children and larger adults respond more realistically during fasting and low blood glucose.',
+                    'Completing the full intro tour now takes you straight to starting the game instead of reopening the welcome window.'
                 ]
             }
         },

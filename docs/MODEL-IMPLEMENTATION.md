@@ -1,4 +1,4 @@
-<!-- doc-version: 2026-12-18-v3 -->
+<!-- doc-version: 2026-12-27-v1 -->
 # Physiological Model — T1D Simulator
 
 *This page is the technical documentation of the simulator's physiological engine.
@@ -37,7 +37,7 @@ validated predictor of an individual's response.
 
 ---
 
-<a name="overview"></a>
+<a id="overview"></a>
 ## 1. Overview — What do we simulate?
 
 T1D Simulator simulates the glucose-insulin dynamics in a person with type 1 diabetes (T1D).
@@ -255,7 +255,7 @@ define the current separate gastric and downstream transport.
 | 9 | **x3** | EGP suppression | Insulin-mediated suppression of hepatic glucose production | — | [§4 Insulin](#insulin) |
 | 10 | **C** | CGM reading | Interstitial glucose — what the sensor shows (~10 min delay) | mmol/L | [§12 CGM](#cgm) |
 | 11 | **E1** | Exercise (short) | GLUT4-mediated direct muscle glucose uptake | — | [§6 Activity](#activity) |
-| 12 | **E2** | Exercise (long) | Long-lasting enhancement of insulin sensitivity | — | [§6 Activity](#activity) |
+| 12 | **E2** | Exercise (long) | Retained diagnostic telemetry only (detached from glucose flux and sensitivity; see `js/hovorka.js:784`) | — | [§6 Activity](#activity) |
 | 13 | **S1b** | Basal SC depot 1 | Basal insulin under the skin (shadow cascade) | mU | [§4 Insulin](#insulin) |
 | 14 | **S2b** | Basal SC depot 2 | Basal insulin moving toward absorption (shadow cascade) | mU | [§4 Insulin](#insulin) |
 | 15 | **Ib** | Basal plasma insulin | Plasma insulin concentration from basal source (shadow) | mU/L | [§4 Insulin](#insulin) |
@@ -268,7 +268,7 @@ realistic and educational experience:
 
 | Extension | What it does | Key mechanism | Details |
 |-----------|-------------|---------------|:-------:|
-| **Fat compartment** | Fat delays carb absorption ("pizza effect") | τ_G = 40 + 18·ln(1 + fat/10) min | [§5 Food](#food) |
+| **Fat & carb kinetics** | Sugar/fiber/form and fat delay gastric emptying ("pizza effect") | `τ_G = (carbBase × fiberMod × retentionMod + fatDelay) × hyperMod × exerciseGEMod` | [§5 Food](#food) |
 | **Protein → glucagon** | Protein raises BG via liver stimulation | Amino acids → Hill function → ↑ HGP | [§5 Food](#food) |
 | **Acute stress** | Hypo/exercise → adrenaline → rapid liver response | t½ = 60 min, cap at 0.4 | [§7 Stress](#stress-hormones) |
 | **Chronic stress** | Sleep loss/illness → cortisol → sustained resistance | t½ = 12 hours | [§7 Stress](#stress-hormones) |
@@ -280,15 +280,16 @@ realistic and educational experience:
 | **Sleep disruption** | Nighttime interventions increase chronic stress | +12% dawn amplitude per lost hour | [§9 Sleep](#sleep) |
 | **HAAF** | Repeated hypos blunt counterregulation | Exponential response to accumulated glucose deficit, floor = 0.3 | [§10 HAAF](#haaf) |
 | **FFA insulin resistance** | Dietary fat → delayed ISF reduction | Hill function on FFA pool, maximum resistance multiplier 1.42 (29.6% ISF reduction) | [§5 Food](#ffa-resistance) |
+| **Glucotoxicity** | Sustained BG > 10 mmol/L → reversible ISF reduction | Quadratic load, `t½ = 24 h`, Hill `EC50 = 50`, `n = 1.5`, ceiling `1.40` (28.6% ISF reduction) | [§5 Food](#glucotoxicity) |
 | **Ketone model (FFA-driven)** | Low plasma insulin → lipolysis → CPT-1 → BHB accumulation | Two Hill gates (lipolysis + CPT-1), Michaelis-Menten clearance | [§11 Ketones](#ketones) |
-| **CGM noise & drift** | Realistic sensor inaccuracy | Gaussian σ = 0.3 mmol/L, drift ±0.5 | [§12 CGM](#cgm) |
+| **CGM noise & drift** | Realistic sensor inaccuracy | Proportional noise `2.5–4.0% × interstitialBG`, drift `±0.3–0.7 mmol/L` | [§12 CGM](#cgm) |
 | **Basal/rapid separation** | Shadow cascade for exact insulin source attribution | S1b→S2b→Ib (baseTauI=55), IOB = rapid-only | [§4 Insulin](#insulin) |
 | **Insulin variability** | Each injection absorbs slightly differently | Bioavailability fixed 78%, τ_I CV ~25% | [§13 Variability](#variability) |
 | **Weight model** | Calorie balance → body weight changes | BMR = 31.4 kcal/kg/day | [§14 Weight](#weight) |
 
 ---
 
-<a name="core-model"></a>
+<a id="core-model"></a>
 ## 2. The Core Model: Hovorka 2004 (The Cambridge Model)
 
 ### Why this particular model?
@@ -330,7 +331,7 @@ integration method alone does not establish physiological accuracy.
 
 ---
 
-<a name="glucose"></a>
+<a id="glucose"></a>
 ## 3. Glucose — Distribution and Utilization
 
 > 📊 **[Compartment diagram: Glucose Subsystem](diagrams/glucose-subsystem/glucose-subsystem-diagram.html)** — Q1/Q2 pools, EGP from liver, renal excretion, and insulin-driven transport.
@@ -403,12 +404,13 @@ production is less suppressed. Insulin-independent uptake continues.
 
 ---
 
-<a name="insulin"></a>
+<a id="insulin"></a>
 ## 4. Insulin — Absorption and Action
 
 > 📊 **[Compartment diagram: Insulin PK](diagrams/insulin-pk/insulin-pk-diagram.html)** — rapid/basal SC cascades (S1/S2/S1b/S2b), plasma insulin pool, pulseFactor, and clearance.
 > 📊 **[Compartment diagram: Insulin Action + EGP](diagrams/insulin-action-egp/insulin-action-egp-diagram.html)** — x1/x2/x3 effect compartments, stress multiplier, and hepatic glucose production.
 
+<a id="insulin-action"></a>
 ### How does insulin work in the model?
 
 When insulin is injected under the simulated character's skin, it must first be transported to the blood
@@ -469,6 +471,7 @@ The *steady-state* relationship between plasma insulin and these effects is non-
 muscle (x1, x2) and linear for liver (x3) — see
 [Non-linear insulin dose-response](#nonlinear-insulin) below.
 
+<a id="egp-formula"></a>
 ### The EGP formula — net hepatic glucose output
 
 Endogenous glucose production (EGP) is one of the model's primary BG drivers. It is
@@ -511,7 +514,7 @@ How strongly insulin affects the three processes is determined by three sensitiv
 |-----------|----------------|---------------|
 | SIT | Insulin's effect on transport | 51.2 * 10^-4 L/min/mU |
 | SID | Insulin's effect on muscle disposal | 8.2 * 10^-4 L/min/mU |
-| SIE | Insulin's effect on liver suppression | 520 * 10^-4 1/mU |
+| SIE | Insulin's effect on liver suppression | 520 * 10^-4 L/mU |
 
 All three parameters are scaled with the simulated character's ISF (Insulin Sensitivity Factor).
 A higher ISF means insulin works more potently — all three parameters
@@ -526,7 +529,7 @@ default parameters produce. So a character profile with ISF = 3.0 gets a scaling
 of 0.80 (slightly less sensitive than average), and a character profile with ISF = 5.0
 gets 1.33 (more sensitive).
 
-<a name="nonlinear-insulin"></a>
+<a id="nonlinear-insulin"></a>
 ### Non-linear insulin dose-response — implemented functions and calibration limits
 
 Insulin's glucose-lowering action is not proportional to dose: it follows a saturable,
@@ -579,6 +582,7 @@ exercise section). The bolus and clamp responses therefore require joint calibra
 Chapter K of `tests/model-validation.html` reports control-adjusted bolus effects,
 the rest-versus-post-cardio comparison, and the unresolved clamp discrepancy.
 
+<a id="insulin-cascades"></a>
 ### Rapid-acting vs. long-acting insulin — separate cascades
 
 The simulator uses two parallel subcutaneous cascades to track rapid and basal
@@ -634,9 +638,9 @@ insulin comes from rapid vs. basal) without estimation or heuristics.
 dI = (U_I + U_Ib) / V_I - k_e × I
 ```
 
-where `U_I = S2 / tau_I × pulseFactor` (rapid absorption) and
-`U_Ib = S2b / baseTauI × pulseFactor` (basal absorption).
+where `U_I` is the exact sum of per-bolus absorption flows `s2_j / tauI_j × pulseFactor` across all active rapid-acting injections (each injection keeps its own `(s1, s2, tauI)` pair rather than averaging `tau_I`), and `U_Ib = S2b / baseTauI × pulseFactor` (basal absorption).
 
+<a id="iob"></a>
 ### IOB — Insulin On Board
 
 IOB (active insulin in the body) is calculated from the rapid-only compartments,
@@ -689,7 +693,7 @@ Understanding insulin pharmacokinetics is crucial for good blood glucose managem
 
 ---
 
-<a name="food"></a>
+<a id="food"></a>
 ## 5. Food — From Plate to Bloodstream
 
 The diagram below shows the three parallel food absorption pathways, including
@@ -700,6 +704,7 @@ output targets (plasma glucose, liver HGP, and insulin sensitivity).
 
 > **Historical diagram:** [Carbohydrate Absorption](diagrams/carb-absorption/carb-absorption-diagram.html) and the digestion overview above predate the 2026-10-25 separation. They do not show the new profile-specific downstream pools; use the equations below for the current implementation.
 
+<a id="carbohydrate-absorption"></a>
 ### Carbohydrate absorption
 
 The local implementation separates a shared gastric-transfer time
@@ -862,12 +867,15 @@ Each component captures one physiological mechanism:
   higher than the formula's actual output at BG ≥ 12.)*
 
   The half-saturation point of 6 mmol/L above threshold (i.e. BG = 14) and
-  the +60% asymptote are calibrated to Schvarcz et al. (1997)'s clamp study
-  in n = 8 healthy + n = 9 IDDM subjects: liquid-meal t½ +77% in healthy and
-  +42% in IDDM at clamped 8 mmol/L versus 4 mmol/L. For solid/mixed meals
-  (the primary simulator scenario), Halland & Bharucha (2016) pool severe-
-  hyperglycemia data (16–20 mmol/L) showing +17–31 min t½ delay (n = 18 across
-  two studies). The simulator's BG = 20 → ×1.40 sits within this range.
+  the +60% asymptote are **model heuristics** motivated by qualitative
+  hyperglycaemic gastric-emptying slowing reported in Schvarcz et al. (1997;
+  n = 8 healthy + n = 9 IDDM: liquid-meal t½ +77% healthy, +42% IDDM at clamped
+  8 vs. 4 mmol/L). Note that because `hyperExcess = max(0, BG - 8)`, the
+  implemented formula yields `×1.00` (**0% difference**) at both 4 and 8 mmol/L;
+  Schvarcz (1997) is therefore physiological motivation, not a quantitative fit
+  at 8 mmol/L. For solid/mixed meals (the primary simulator scenario), Halland &
+  Bharucha (2016) pool severe-hyperglycemia data (16–20 mmol/L) showing +17–31 min
+  t½ delay (n = 18 across two studies).
 
   **Evidence quality: moderate.** The mechanism is well-established. The
   quantitative dose-response rests on small studies with large inter-individual
@@ -880,29 +888,29 @@ Each component captures one physiological mechanism:
   This negative feedback loop — hyperglycemia → slower emptying → prolonged
   but lower-amplitude glucose appearance → sustained hyperglycemia — is
   physiologically important for understanding correction-bolus underperformance.
-- **`exerciseGEMod`** — exercise-mediated gastric emptying delay. High-intensity
-  exercise (>~60% VO2max) slows gastric emptying via sympathetic pyloric
-  constriction and splanchnic blood flow redistribution. The effect is modeled
-  as a linear ramp based on relative heart rate increase (`hrFrac`):
+- **`exerciseGEMod`** — `[model heuristic]` exercise-mediated gastric emptying
+  delay. High-intensity exercise (>~60% VO2max) may slow gastric emptying via
+  sympathetic pyloric constriction and splanchnic blood flow redistribution.
+  The effect is modeled as a linear ramp based on relative heart rate increase
+  (`hrFrac`):
     - hrFrac ≤ 1.0 (~Cardio Low) → ×1.00 (no effect)
     - hrFrac = 1.3 (~Cardio Medium-High) → ×1.18
     - hrFrac ≥ 1.6 (~Cardio High) → ×1.35 (max +35%)
 
-  Calibrated against Leiper et al. (2001): +20–50% delay at >70% VO2max.
+  The `+35%` ceiling is an inherited manual model heuristic informed qualitatively
+  by Leiper et al. (2001), not a directly fitted clinical dose-response curve.
   `hrFrac = (heartRate - HR_base) / HR_base` is the same metric used
   elsewhere in the exercise subsystem.
 
-#### Exercise-mediated intestinal absorption reduction (splanchnic steal)
+#### Exercise-mediated intestinal absorption reduction (`splanchnicAbsorbMod`)
 
-During exercise, cardiac output is redistributed from the splanchnic vascular
-bed to working skeletal muscle. At rest, splanchnic organs receive ~25–30% of
-cardiac output; at 70% VO2max this falls to ~10% (Qamar & Read, 1987). This
-directly impairs intestinal glucose absorption: glucose accumulates in
-enterocytes when basolateral clearance is insufficient, slowing SGLT1/GLUT2
-transport.
-
-The model applies a `splanchnicAbsorbMod` factor (0–1) to the gut absorption
-rate U_G in the Hovorka ODE:
+`[model heuristic]` During intense exercise, cardiac output is redistributed
+from the splanchnic vascular bed to working skeletal muscle. In healthy adults,
+Qamar & Read (1987, PMID `3596339`) measured a ~43% reduction in Doppler
+superior mesenteric artery blood flow after exercise — they did **not** directly
+measure intestinal glucose absorption flux. Treating reduced splanchnic flow as
+a quadratic reduction in systemic appearance rate (`splanchnicAbsorbMod`) is
+therefore an explicit simulator heuristic, consistent with [BG-SCIENCE §5](BG-SCIENCE.md#carbohydrates):
 
 ```
 U_G = A_G / 0.18016 × Σ_p(intestinalGrams_p / appearanceTauMin_p) × splanchnicAbsorbMod
@@ -921,15 +929,14 @@ steeper reduction at high intensity:
 | Cardio Medium | 1.17   | 0.83                | −17%              |
 | Cardio High   | 1.67   | 0.48                | −52%              |
 
-Combined with exerciseGEMod on τG, exercise produces a "double delay": both
-gastric emptying and intestinal absorption are impaired simultaneously. A
-pre-exercise snack therefore produces a delayed, flattened glucose appearance
-curve — clinically important for T1D bolus timing.
+Combined with exerciseGEMod on τG, exercise delays both modeled gastric
+transfer and downstream appearance. A pre-exercise snack therefore produces a
+delayed, flattened glucose appearance curve in the simulation.
 
-Sources: [Qamar & Read, 1987](https://pubmed.ncbi.nlm.nih.gov/3678950/),
-[Leiper et al., 2001](https://pubmed.ncbi.nlm.nih.gov/11310927/).
-See [BG-SCIENCE §5](BG-SCIENCE.md#carbohydrates) for full physiological
-background.
+Sources: Qamar MI & Read AE (1987), *Gut* (PMID `3596339`, Doppler superior
+mesenteric artery blood flow, not direct glucose-absorption flux); Leiper JB
+et al. (2001), *Sports Med* / gastric emptying review. See [BG-SCIENCE §5](BG-SCIENCE.md#carbohydrates)
+for full physiological background and caveats.
 
 **Limitations:**
 - Post-exercise splanchnic hyperaemia (rebound overshoot of +10–30% for
@@ -1111,6 +1118,7 @@ the following limitations apply when interpreting the output:
    model has no explicit or fractional first-pass loss of ingested carbohydrate.
    The selected appearance mapping does not represent all intestinal and hepatic metabolism.
 
+<a id="protein-glucagon"></a>
 ### Protein effect — glucagon-driven hepatic glucose production
 
 > 📊 **[Compartment diagram: Protein–Glucagon](diagrams/protein-glucagon/protein-glucagon-diagram.html)** — three-compartment protein absorption, Hill-function glucagon dose-response, glycogen gating, and EGP integration.
@@ -1173,9 +1181,11 @@ The sigmoid shape means:
 - **Large doses** (75 g+) push into the saturation region → the curve flattens and
   additional protein has diminishing returns.
 
-This matches the non-linear dose-response observed by Paterson et al. (2016), where
-doses below 75 g had no significant BG-raising effect when consumed without insulin,
-while ≥ 75 g produced a clear, sustained excursion.
+This sigmoid shape is motivated by the non-linear dose-response reported by
+Paterson et al. (2016), where doses below 75 g produced smaller excursions
+without insulin while ≥ 75 g produced a clearer late rise. However, as
+quantified in the time-course comparison below, the implemented model misses
+the early 60–120 min decrease and overstates the 240–300 min excursion.
 
 #### Glycogen dependency
 
@@ -1251,7 +1261,7 @@ It cannot establish agreement with those interval means.
 | AA clearance rate | AA_DECAY_RATE | ln(2)/60 | min⁻¹ | Half-life ~60 min. Amino acids cleared via oxidation, protein synthesis, renal excretion. |
 | Hill EC50 | AA_EC50 | 8 | g (AA equivalent) | Half-maximal glucagon stimulation. Calibrated so that small snacks (<10 g protein) produce minimal response. |
 | Hill coefficient | AA_HILL_N | 2 | dimensionless | Moderate sigmoid steepness. Produces threshold behavior without knife-edge switching. |
-| Max glucagon contribution | PROTEIN_GLUCAGON_MAX | 0.25 | dimensionless (added to stressMultiplier) | Calibrated against Paterson 2016: 75 g protein → ~+1.7 mmol/L. Represents ~25% increase in HGP at saturation. |
+| Max glucagon contribution | PROTEIN_GLUCAGON_MAX | 0.25 | dimensionless (added to stressMultiplier) | Model heuristic (~25% HGP increment at saturation); motivated by Paterson 2016, but exceeds the observed 240–300 min excursion in the evening protocol check above. |
 | Gastric emptying | τG | ~40 | min | Shared with carbohydrate model. Modulated by fat content in stomach. |
 
 #### References
@@ -1266,7 +1276,8 @@ It cannot establish agreement with those interval means.
 - **Fromentin C et al. (2013).** "Dietary proteins contribute little to glucose
   production, even under optimal gluconeogenic conditions in healthy humans."
   *Diabetes*, 62(5):1435-1442. — Isotope tracer evidence that direct gluconeogenesis
-  from protein is modest (~17%).
+  from ingested protein is modest (~3.9 g / 23 g ingested protein mass over 8 h,
+  approx. 17% of ingested protein mass and ~7.7% of total EGP, with no rise in total EGP).
 - **Gannon MC, Nuttall FQ (2001/2013).** Multiple studies on amino acid metabolism
   and gluconeogenesis — quantified the actual glucose yield from protein.
 - **Bell KJ et al. (2015/2020).** "Impact of fat, protein, and glycemic index on
@@ -1282,7 +1293,7 @@ It cannot establish agreement with those interval means.
 - Timing of insulin relative to the meal is crucial: too early carries
   risk of hypo before the food reaches the blood, too late produces an unnecessarily high peak
 
-<a name="ffa-resistance"></a>
+<a id="ffa-resistance"></a>
 ### FFA-Induced Insulin Resistance — The "Second Wave"
 
 > 📊 **[Compartment diagram: FFA-Induced Insulin Resistance](diagrams/ffa-resistance/ffa-resistance-diagram.html)** — dietary fat → intestinal FFA pool → Hill-function resistance → ISF reduction ("second wave").
@@ -1386,8 +1397,9 @@ during insulin deficiency).
 
 - **Wolpert HA et al.** (2013). "Dietary fat acutely increases glucose
   concentrations and insulin requirements in patients with type 1 diabetes."
-  *Diabetes Care*, 36(4):810-816. — Primary calibration source: 60 g fat → 42%
-  more insulin.
+  *Diabetes Care*, 36(4):810-816. — Motivating meal-level endpoint (60 g vs. 10 g fat
+  increased mean insulin requirement by 42%); does not isolate FFA resistance or
+  identify the model's onset, peak or clearance constants.
 - **Roden M et al.** (1996). "Mechanism of free fatty acid-induced insulin
   resistance in humans." *Journal of Clinical Investigation*, 97(12):2859-2865.
   — FFA → DAG → PKC-θ → IRS-1 pathway.
@@ -1401,9 +1413,49 @@ during insulin deficiency).
 
 > 📖 **Scientific background:** See [Carbohydrates — from mouth to blood glucose](BG-SCIENCE.md#carbohydrates) and [Fat and protein — the forgotten macronutrients](BG-SCIENCE.md#fat-and-protein) in BG-SCIENCE for the underlying physiology and research.
 
+<a id="glucotoxicity"></a>
+### Glucotoxicity — Sustained Hyperglycaemia-Induced Insulin Resistance
+
+Sustained hyperglycaemia (`trueBG > 10.0 mmol/L`) reduces insulin sensitivity
+via oxidative stress, hexosamine pathway flux, PKC activation and GLUT4
+down-regulation (Brownlee 2001). The engine tracks a reversible
+`glucotoxicLoad` state inside the substep loop (`updateGlucotoxicity()` in
+`js/physiology-engine.js`), converted via a Hill function to the ISF divisor
+`glucotoxicResistanceFactor`:
+
+```text
+if trueBG > 10.0:
+    excess = trueBG - 10.0
+    glucotoxicLoad += GLUCOTOX_RATE × excess² × dt
+else if glucotoxicLoad > 0:
+    glucotoxicLoad *= exp(-ln(2) / GLUCOTOX_RECOVERY_HALF × dt)
+
+glucotoxicResistanceFactor = 1.0 + GLUCOTOX_MAX_RESIST × load^n / (EC50^n + load^n)
+```
+
+| Parameter | Symbol | Value | Unit | Notes |
+|-----------|--------|------:|------|-------|
+| Threshold | `GLUCOTOX_BG_THRESHOLD` | 10.0 | mmol/L | Above this, load accumulates quadratically |
+| Accumulation rate | `GLUCOTOX_RATE` | 0.0004 | units/min/(mmol/L)² | Model heuristic |
+| Recovery half-life | `GLUCOTOX_RECOVERY_HALF` | 1440 (24 h) | min | Exponential decay when BG ≤ 10.0 |
+| Max resistance increment | `GLUCOTOX_MAX_RESIST` | 0.40 | — | Divisor ceiling `1.40` (`28.6%` max ISF reduction) |
+| Hill half-saturation | `GLUCOTOX_EC50` | 50 | units | `load = 50` → factor `1.20` |
+| Hill exponent | `GLUCOTOX_HILL_N` | 1.5 | — | Softer than `n = 2` |
+
+At constant `BG = 20 mmol/L` for 24 h (`excess = 10`, `load = 57.6`), the
+equation produces `glucotoxicResistanceFactor ≈ 1.221` (`~18.1%` ISF reduction).
+The module scales linearly toward neutral via `modules.glucotoxicity` (`0..1`)
+and enters `combinedResistance = min(2.5, stressResist × ffaResist × glucotoxResist)`
+together with chronic stress and dietary FFA resistance.
+
+**Evidence boundaries:** The threshold, quadratic accumulation, 24 h recovery
+half-life and Hill ceiling are phenomenological model heuristics rather than
+directly fitted human T1D muscle-clamp parameters; see [BG-SCIENCE §26](BG-SCIENCE.md#glucotoxicity)
+for the underlying cellular and clinical limitations.
+
 ---
 
-<a name="activity"></a>
+<a id="activity"></a>
 ## 6. Activity — Four Activity Types with Different Physiology
 
 > 📊 **[Compartment diagram: Exercise Model](diagrams/exercise/exercise-diagram.html)** — contraction-mediated uptake, activity-specific hepatic drive, delayed insulin sensitivity, pulseFactor, and muscle-glycogen coupling.
@@ -1431,6 +1483,7 @@ different physiological system: stress reduction and parasympathetic activation.
 The exercise implementation intentionally keeps mechanisms separate so that one
 parameter cannot silently compensate for another:
 
+<a id="exercise-e1-e2"></a>
 1. **Contraction-mediated glucose uptake (E1).** The activity profile supplies
    a normalized contraction input. E1 follows the Resalat first-order equation
    with `τ = 5 min`. A separate net uptake removes glucose from Q1 rather
@@ -1471,6 +1524,7 @@ parameter cannot silently compensate for another:
    record](reviews/2026-10-04_exercise-transport-revision.md) for source appraisal,
    candidate comparison and tests.
 
+<a id="exercise-hepatic-drive"></a>
 2. **Exercise-specific hepatic glucose production.** A separate bounded state
    (`exerciseHepaticDrive`) represents catecholamine- and substrate-linked
    hepatic output during exercise. It is not stored in `acuteStressLevel`,
@@ -1714,6 +1768,7 @@ current stress level is already elevated.
 
 ---
 
+<a id="heart-rate-model"></a>
 ### Heart rate model
 
 Heart rate rises and falls gradually via exponential smoothing:
@@ -1733,6 +1788,7 @@ Literature-linked activity checks are defined in
 TESTABLE separately; missing protocol states are not averaged into a single
 validation score.
 
+<a id="post-exercise-insulin-sensitivity"></a>
 ### Exercise insulin sensitivity — smooth-onset three-component model
 
 Insulin-mediated sensitivity can improve both **during** and **after** exercise
@@ -1880,11 +1936,14 @@ The muscle glycogen reserve is not a derived parameter; it is an explicit
 gram-labelled capacity state (`muscleGlycogenGrams`) that drains during exercise and
 replenishes after exercise. It serves two roles:
 
-1. **Substrate for exercise.** Consumption scales with intensity (Romijn 1993:
-   low intensity 30%, medium 50%, high 75% of exercise kcal from glycogen),
-   activity type (`glycogenUseScaling`: cardio 1.0, strength 0.9, mixed 0.85,
-   relaxation 0)
-   and current pool fraction (a near-empty pool cannot sustain peak rates).
+1. **Substrate for exercise.** `[model heuristic]` Consumption scales with
+   intensity (`30%`, `50%`, `75%` of exercise kcal from glycogen — an adaptation
+   informed by total carbohydrate-oxidation rates in `n = 5` endurance-trained
+   healthy men in Romijn et al., 1993, *Am J Physiol* 265:E380–E391, **not**
+   direct muscle-glycogen utilization in T1D; at ~25% VO₂max most oxidized
+   carbohydrate derives from plasma glucose `Rd`), activity type
+   (`glycogenUseScaling`: cardio 1.0, strength 0.9, mixed 0.85) and current pool
+   fraction (a near-empty pool cannot sustain peak rates).
 2. **Permissive condition for the early-PEIS component.** The early ISF boost
    scales with `1 - muscleGlycogenReserve` (Wojtaszewski 2000) — a full pool
    has no boost, an empty pool has full boost. Refilling the pool
@@ -2006,7 +2065,7 @@ days; the bound prevents inactive session objects accumulating indefinitely.
 
 ---
 
-<a name="stress-hormones"></a>
+<a id="stress-hormones"></a>
 ## 7. Stress Hormones — Counterregulation and Hepatic Glucose Output
 
 > 📊 **[Compartment diagram: Stress Hormones](diagrams/stress-hormones/stress-hormones-diagram.html)** — acute/chronic stress, liver glycogen pool, stressMultiplier decomposition, and HAAF gate.
@@ -2018,6 +2077,7 @@ counteract insulin's effect by stimulating the liver's glucose production.
 This is a vital protective mechanism against low blood glucose —
 but it also complicates blood glucose management for T1D patients.
 
+<a id="two-layer-stress"></a>
 ### Two-layer stress system
 
 The model distinguishes between two types of stress with vastly different time horizons:
@@ -2050,6 +2110,7 @@ effectiveAcuteStress  = acuteStress × (0.6 × glycogenReserve + 0.4)
 
 stressMultiplier = glycogenBaseline + gngBaseline
                  + effectiveAcuteStress
+                 + effectiveExerciseHepaticDrive
                  + chronicStress + circadianCortisol
                  + effectiveProteinGlucagon
 ```
@@ -2130,6 +2191,7 @@ clipped to zero — and any counterregulatory signal was fully suppressed. This
 meant that counterregulation was ineffective during hypoglycemia, which does
 not correspond to reality.
 
+<a id="counterregulation"></a>
 ### Counterregulation phenotype represented by the model
 
 The engine represents impaired glucose counterregulation, not a universal T1D
@@ -2179,9 +2241,9 @@ glycogenolysis irrespective of the autoimmune-disrupted intra-islet signal.
 
 The simulator exposes `useGlucagon()` as a player tool. The injection mobilizes
 glucose from `liverGlycogenGrams` over a triangular release profile rather
-than as an instantaneous bolus — this reflects the real onset (5–10 min),
-peak (15–25 min), and offset (60–120 min) kinetics described by Carstensen
-1994 and Pearson 2008.
+than as an instantaneous bolus — a model parameterization representing typical
+onset (5–10 min), peak (15–25 min) and offset (45–60 min) kinetics of
+exogenous rescue glucagon (Pearson 2008).
 
 ```
 release_rate(t) = peak_rate × shape(t),
@@ -2198,7 +2260,7 @@ under the triangle equals `totalRelease_g`.
 The amount actually released is bounded by what is in the liver pool:
 
 ```
-target           = 35 g           (typical mobilization from 1 mg glucagon)
+target           = 35 g × (weight / 70 kg)   (adult 70 kg reference dose scaling)
 availablePool    = liverGlycogenGrams
 actualRelease_g  = min(target, availablePool)
 ```
@@ -2220,18 +2282,17 @@ also limits the exogenous injection.
 
 #### Behavior across liver states
 
-| Scenario | `liverGlycogenGrams` | Released | Net BG rise (no IOB) | Net BG rise (with IOB, Carstensen-like) |
-|----------|----------------------|----------|----------------------|------------------------------------------|
+| Scenario | `liverGlycogenGrams` | Released | Net BG rise (no IOB) | Net BG rise (with IOB) |
+|----------|----------------------|----------|----------------------|------------------------|
 | Normal, post-meal | ~90 g | ~35 g | +8–18 mmol/L | +3–8 mmol/L |
 | Post-exercise depleted | ~15 g | ~12 g | +3–6 mmol/L | +1–3 mmol/L |
 | Prolonged fasting / alcohol-suppressed | ~5 g | ~5 g | +1–3 mmol/L | <1 mmol/L |
 
-The dependence on hepatic glycogen reserves matches the clinical observation
-that glucagon emergency injections fail or work poorly during alcohol-induced
-or prolonged fasting hypoglycemia (Rasmussen 2014, Sherwin 2019). With these
-hypos the liver glycogen reserves are already depleted, and gluconeogenesis
-is the only meaningful glucose source — but glucagon stimulates primarily
-glycogenolysis, not gluconeogenesis.
+The dependence on hepatic glycogen reserves is qualitatively consistent with
+the clinical observation that exogenous glucagon works poorly during prolonged
+fasting or alcohol-induced hypoglycaemia (Arky, Abramson & Freinkel, 1968,
+PMID `5724171`), when liver glycogen stores are already depleted and
+gluconeogenesis dominates hepatic glucose output.
 
 #### Game-mechanical cooldown vs. physiological recovery
 
@@ -2255,16 +2316,18 @@ mobilized.
 
 | Parameter | Variable | Value | Source / rationale |
 |-----------|----------|-------|--------------------|
-| Peak release time | `peakMin` | 12 min | Carstensen 1994: peak BG rise at 20–30 min post-injection; with downstream Q1 → BG dynamics, peak release at 12 min produces peak BG at ~20 min. |
-| Total duration | `duration_min` | 45 min | Pearson 2008: BG response largely complete at 45–60 min post-injection. |
-| Target mobilization | `GLUCAGON_TARGET_RELEASE_G` | 35 g | Carstensen 1994 (1 mg glucagon → 25–40 g hepatic mobilization). Capped by `liverGlycogenGrams` at runtime. |
+| Peak release time | `peakMin` | 12 min | Model parameterization: with downstream Q1 → BG dynamics, peak release at 12 min produces peak BG around ~20 min post-injection. |
+| Total duration | `duration_min` | 45 min | Model parameterization informed by Pearson 2008 (BG response largely complete within 45–60 min). |
+| Target mobilization | `GLUCAGON_TARGET_RELEASE_G` | 35 g (at 70 kg) | Weight-scaled model parameter (`35 × weight / 70`), capped by `liverGlycogenGrams` at runtime. |
 | Game cooldown | (hardcoded) | 24 h | One emergency pen per day — practical kit reality, not a physiological time constant. |
 
 #### Clinical caveats and limitations
 
-- **Single dose magnitude:** The 35 g target represents 1 mg IM/SC adult dose.
-  Pediatric mini-dose protocols (Haymond 2005: 20–150 µg) and nasal glucagon
-  (Baqsimi, 3 mg powder) produce different dose-response curves not modeled here.
+- **Single dose magnitude:** The 35 g target represents a 70 kg adult reference
+  rescue dose (scaled linearly by `weight / 70`). Pediatric mini-dose protocols
+  (Haymond MW & Schreiner B, 2001, *Diabetes Care* 24:643, PMID `11315823`:
+  20–150 µg) and nasal glucagon (3 mg powder) produce different dose-response
+  curves not modeled here.
 - **No rebound modeling:** Some patients show post-glucagon rebound
   hyperglycemia due to overshoot in counterregulation. The simulator does
   not model this rebound explicitly; rebound emerges implicitly from the
@@ -2292,7 +2355,7 @@ mobilized.
 
 ---
 
-<a name="dawn"></a>
+<a id="dawn"></a>
 ## 8. The Dawn Phenomenon and Circadian Insulin Sensitivity
 
 > 📊 **[Compartment diagram: Dawn Phenomenon](diagrams/dawn-phenomenon/dawn-phenomenon-diagram.html)** — cortisol HGP curve, circadian ISF, sleep/stress amplification, and feedback into stressMultiplier.
@@ -2441,8 +2504,7 @@ combined with input from personal experience as a T1D patient:
   synthetic construct validated on virtual patients — circular evidence
 - The chosen amplitude (50% of Toffanin) and the split between HGP/ISF is
   based on clinical intuition and experience with ~40% extra morning insulin
-- Sohag 2022 (n=93 T1D children) showed ~50% morning/evening difference in real-life
-  correction doses, which supports the order of magnitude
+- Hegab AM (2022; *Front Pediatr* 10:854972, PMID `35350271`, n=93 T1D children) showed ~50% morning/evening difference in real-life correction doses, which supports the order of magnitude
 
 **The model should be updated** if better quantitative data for circadian
 insulin sensitivity in T1D become available. Until then, it is an
@@ -2463,7 +2525,7 @@ stress, and natural random variation means the dawn effect is never exactly the 
 
 ---
 
-<a name="sleep"></a>
+<a id="sleep"></a>
 ## 9. Sleep Disruption — Nighttime Interventions Come at a Cost
 
 > 📊 **[Compartment diagram: Sleep Disruption](diagrams/sleep-disruption/sleep-disruption-diagram.html)** — nighttime interventions, sleep-loss accumulation, morning chronic-stress conversion, dawn amplification, and insulin-resistance effect.
@@ -2540,7 +2602,7 @@ morning's hepatic dawn amplitude directly (section 8).
 
 ---
 
-<a name="haaf"></a>
+<a id="haaf"></a>
 ## 10. Hypoglycemia Unawareness (HAAF)
 
 > 📊 **[Compartment diagram: HAAF](diagrams/haaf/haaf-diagram.html)** — hypoArea accumulation/decay, exponential attenuation of the acute response, and blunted acute stress response.
@@ -2597,7 +2659,7 @@ The examples isolate the function from changes in glucose and other hormones.
 
 ---
 
-<a name="ketones"></a>
+<a id="ketones"></a>
 ## 11. Ketones and Ketoacidosis (DKA)
 
 The diagram below shows the complete ketone production and clearance cascade,
@@ -2622,6 +2684,7 @@ at least 3.0 mmol/L meets the ketone criterion for diabetic ketoacidosis
 acidosis. The simulator does not measure pH or bicarbonate. Its BHB display
 cannot diagnose or exclude DKA or determine an insulin dose.
 
+<a id="ketones-model"></a>
 ### How is it modeled?
 
 The ketone model uses plasma insulin from the Hovorka model to regulate
@@ -2836,6 +2899,7 @@ on clearance.
 | Renal Km | BHB_RENAL_KM | 2.0 | mmol/L | Half-saturation for renal clearance |
 | BHB clamp range | — | 0.0 – 20.0 | mmol/L | DKA can reach 20+ in extreme cases |
 
+<a id="dka-acidosis"></a>
 ### DKA as a game over condition — acidosis load model
 
 The game uses `updateAcidosisLoad()` to accumulate an arbitrary score.
@@ -2912,7 +2976,7 @@ include acid–base evidence in addition to ketones and the diabetes or glucose 
 
 ---
 
-<a name="cgm"></a>
+<a id="cgm"></a>
 ## 12. CGM Simulation — The Sensor's Limitations
 
 > 📊 **[Compartment diagram: CGM](diagrams/cgm/cgm-diagram.html)** — interstitial compartment delay, sensor noise, systematic drift, and fingerstick comparison.
@@ -3022,7 +3086,7 @@ measurement uncertainty.
 
 ---
 
-<a name="variability"></a>
+<a id="variability"></a>
 ## 13. Variability — Why Doesn't It Work the Same Every Time?
 
 One of the most frustrating aspects of T1D is that **the same thing never works the same way twice**. Repeating the same insulin dose, food, and timing can still produce a different blood glucose profile. The simulator deliberately models this variability because it is a central part of the T1D experience.
@@ -3055,14 +3119,16 @@ A tauFactor of 0.7 gives a peak after ~38 min instead of ~55 min. A tauFactor of
 | Factor | Effect on absorption | Source |
 |--------|---------------------|--------|
 | Injection depth | IM = much faster; 8mm needle gives >10x higher risk of IM vs. 4mm | Gradel 2018 |
-| Injection site | Abdomen fastest (reference), arm 30% slower, thigh **86% slower** | [Koivisto 1980](https://pubmed.ncbi.nlm.nih.gov/7042427/) |
-| Local blood flow | Heat/exercise increases; sauna: absorption **110% faster** | [Koivisto 1981](https://pubmed.ncbi.nlm.nih.gov/7000239/) |
+| Injection site | Abdomen fastest (reference), arm **23% slower** (abdomen 30% higher, `1.30×`), thigh **46% slower** (abdomen 86% higher, `1.86×`) | Koivisto & Felig 1980 (PMID `6444267`) |
+| Local blood flow | Heat/exercise increases; sauna: absorption **110% faster** | [Koivisto 1980](https://pubmed.ncbi.nlm.nih.gov/7000239/) |
 | Lipodystrophy | Cmax **25% lower**, AUC **22-46% lower**, BG ~40% higher for 5+ hours | [Tian 2023](https://journals.sagepub.com/doi/10.1177/19322968231187661) |
 | Dose size | Larger depot = slower absorption (lower surface:volume ratio) | Heinemann 2002 |
-| Temperature | 35°C vs. 20°C: insulin absorption **50-60% faster** in heat | [Sindelka 1994](https://pubmed.ncbi.nlm.nih.gov/7010077/) |
+| Temperature | 35°C vs. 20°C: insulin absorption **50-60% faster** in heat | Sindelka et al. 1994 (*Diabetologia*) |
 | Smoking | Nicotine → cutaneous vasoconstriction → reduced absorption + increased insulin resistance | [Bergman 2012](https://pmc.ncbi.nlm.nih.gov/articles/PMC3501865/) |
 
-When multiple injections are active simultaneously, tau_I is calculated as a weighted average of all active injections' tauFactor.
+When multiple rapid-acting injections are active simultaneously, each injection
+retains its own `(s1, s2, tauI)` depot pair and `tauFactor`; their absorption
+flows are summed exactly into `rapidU_I` rather than averaging `tau_I`.
 
 > **Implementation:** [`js/physiology-engine.js` — `_prepInsulinRates()` and `_runSubstepLoop()`](https://github.com/krauhe/t1d-simulator/blob/main/js/physiology-engine.js) and [`js/hovorka.js` — S1/S2 differential equations](https://github.com/krauhe/t1d-simulator/blob/main/js/hovorka.js)
 
@@ -3083,7 +3149,7 @@ pulseFactor = 1 + max(0, (heartRate - restingHeartRate) / restingHeartRate) × 0
 
 This effect applies to **all insulin in the depot** — both bolus and basal. This is an important reason why exercise can produce unexpectedly strong BG drops.
 
-> **Implementation:** [`js/hovorka.js` — pulseFactor in derivatives()](https://github.com/krauhe/t1d-simulator/blob/main/js/hovorka.js)
+> **Implementation:** [`js/hovorka.js` — `pulseFactor` in `step()`](https://github.com/krauhe/t1d-simulator/blob/main/js/hovorka.js)
 
 Note the enormous difference between insulin types — Tresiba (degludec) is markedly
 more predictable than Lantus (glargine), which has dramatic variability after 8 hours:
@@ -3181,20 +3247,20 @@ The total random CV of ~27% matches Heinemann 2002's reported intra-individual v
 > - Heise T, et al. (2017). "Insulin degludec vs insulin glargine U300: day-to-day variability." *Diabetes Obes Metab*, 19(7):1032-1039. [PubMed](https://pubmed.ncbi.nlm.nih.gov/28295934/)
 >
 > *Injection site and absorption:*
-> - Koivisto VA, Felig P. (1980). "Alterations in insulin absorption and blood glucose control associated with varying insulin injection sites." *Ann Intern Med*. [PubMed](https://pubmed.ncbi.nlm.nih.gov/7042427/)
-> - Koivisto VA. (1981). "Sauna-induced acceleration in insulin absorption from subcutaneous injection site." *BMJ*. [PubMed](https://pubmed.ncbi.nlm.nih.gov/7000239/)
-> - Sindelka G, et al. (1994). "Effect of temperature on insulin absorption." *Diabetologia*. [PubMed](https://pubmed.ncbi.nlm.nih.gov/7010077/)
-> - McCarthy O, et al. (2020). "Factors Influencing Subcutaneous Insulin Absorption Around Exercise in T1D." *Front Endocrinol*. [PMC7609903](https://pmc.ncbi.nlm.nih.gov/articles/PMC7609903/)
+> - Koivisto VA, Felig P. (1980). "Alterations in insulin absorption and blood glucose control associated with varying insulin injection sites." *Ann Intern Med*, 92(1):59-61. PMID `6444267` (abdominal ¹²⁵I-insulin disappearance 86% higher than thigh and 30% higher than arm → thigh 46% slower, arm 23% slower).
+> - Koivisto VA. (1980). "Sauna-induced acceleration in insulin absorption from subcutaneous injection site." *BMJ*, 280(6229):1411-1413. [PubMed](https://pubmed.ncbi.nlm.nih.gov/7000239/)
+> - Sindelka G, et al. (1994). "Effect of temperature on insulin absorption." *Diabetologia*. (Earlier reference link removed because it pointed to Koivisto 1981, PMID `7010077`.)
+> - Pitt JP, McCarthy OM, et al. (2020). "Factors Influencing Subcutaneous Insulin Absorption Around Exercise in T1D." *Front Endocrinol*. [PMC7609903](https://pmc.ncbi.nlm.nih.gov/articles/PMC7609903/)
 > - Tian T, et al. (2023). "Lipohypertrophy and insulin: update from DTS." *J Diabetes Sci Technol*. [Sagepub](https://journals.sagepub.com/doi/10.1177/19322968231187661)
 >
 > *CGM accuracy:*
 > - Alva S, et al. (2022). "Accuracy of a 14-day factory-calibrated CGM." *J Diabetes Sci Technol*. [PubMed](https://pubmed.ncbi.nlm.nih.gov/32954812/)
-> - Shah VN, et al. (2022). "Accuracy and safety of Dexcom G7 in adults." *Diabetes Technol Ther*. [PMC9208857](https://pmc.ncbi.nlm.nih.gov/articles/PMC9208857/)
-> - Helton KL, et al. (2019). "Fibrotic encapsulation is the dominant source of CGM delays." *Diabetes*, 68(10):1892. [Diabetes](https://diabetesjournals.org/diabetes/article/68/10/1892/35372/)
+> - Garg SK, Kipnes M, Castorino K, et al. (2022). "Accuracy and safety of Dexcom G7 in adults." *Diabetes Technol Ther*. [PMC9208857](https://pmc.ncbi.nlm.nih.gov/articles/PMC9208857/) (PMID `35157505`)
+> - McClatchey PM, McClain ES, Williams IM, et al. (2019). *Diabetes*, 68(10):1892. DOI `10.2337/db19-0229` (PMID `31399432`).
 > - Basu A, et al. (2013). "Time lag of glucose from intravascular to interstitial compartment." *Diabetes*. [PMC3837059](https://pmc.ncbi.nlm.nih.gov/articles/PMC3837059/)
 >
 > *Carbohydrate bioavailability:*
-> - Livesey G. (2005). "Low-glycaemic diets and health." *Br J Nutr*. [PubMed](https://pubmed.ncbi.nlm.nih.gov/16115326/)
+> - Livesey G. (2005). "Low-glycaemic diets and health." *Br J Nutr*. (Earlier PMID `16115326` belonged to Englyst & Englyst 2005 and has been removed.)
 >
 > *Simulation models:*
 > - Hovorka R, et al. (2004). "Nonlinear model predictive control of glucose concentration in subjects with type 1 diabetes." *Physiol Meas*, 25(4):905-920.
@@ -3204,7 +3270,7 @@ The total random CV of ~27% matches Heinemann 2002's reported intra-individual v
 
 ---
 
-<a name="weight"></a>
+<a id="weight"></a>
 ## 14. Weight and Calorie Balance
 
 ### The basic idea
@@ -3227,10 +3293,10 @@ Calculated proportionally to body weight:
 
 ### Exercise expenditure
 
-Extra calorie burn from exercise:
-- Low intensity: 4 kcal/min
-- Medium intensity: 7 kcal/min
-- High intensity: 10 kcal/min
+Extra calorie burn from exercise (kcal/min by activity type and intensity):
+- **Cardio:** Low 4, Medium 7, High 10 kcal/min
+- **Strength:** Low 3, Medium 5, High 8 kcal/min
+- **Mixed:** Low 5, Medium 8, High 12 kcal/min
 
 ### Why is this important to understand?
 
@@ -3241,7 +3307,7 @@ weight loss. The simulator gives game over at +/-7% of starting body weight
 
 ---
 
-<a name="scoring"></a>
+<a id="scoring"></a>
 ## 15. Scoring and Game Over
 
 ### Clinical background: Time in Range (Battelino et al. 2019)
@@ -3286,9 +3352,11 @@ The game ends in four scenarios:
 
 1. **Severe hypoglycemia (neuroglycopenia):** Progressive brain energy deficit model.
    Deficit accumulates when BG < 2.5 mmol/L at a rate proportional to the shortfall
-   (`F01 × (1 - BG/2.5)`). Game over when accumulated deficit reaches 8.0 mmol
-   (~1.4 g brain glycogen reserve, Oz 2007). Recovery with t½ = 45 min when BG
-   normalizes. Calibration: BG 2.0 → game over in ~59 min, BG 1.0 → ~20 min.
+   (`F01 × (1 - BG/2.5)`). Game over when accumulated deficit reaches **8.0 mmol**
+   (an explicit model/game threshold — **not** equivalent to brain glycogen store
+   mass, which is only ~3.5 µmol/g ≈ 4.9 mmol total and largely unavailable during
+   hypoglycaemia). Recovery with t½ = 45 min when BG normalizes. Calibration:
+   BG 2.0 → game over in ~59 min, BG 1.0 → ~20 min.
 2. **Extreme weight change:** More than 7% gain or loss relative to starting body weight
 3. **Diabetic ketoacidosis (DKA):** Acidosis load accumulates when BHB > 3.0 mmol/L
    AND plasma insulin is insufficient (insulinSuppression > 0.3). Game over at
@@ -3297,7 +3365,7 @@ The game ends in four scenarios:
 
 ---
 
-<a name="limitations"></a>
+<a id="limitations"></a>
 ## 16. Limitations and Caveats
 
 The public T1D Simulator is an educational game about general blood glucose phenomena,
@@ -3358,8 +3426,10 @@ a diamond rather than a flux arrow, and the five-row display is not a complete f
    and lung diseases — but rare enough not to prioritize in the simulator.
 
 7. **Ketone model:** The FFA-driven ketone model (lipolysis → CPT-1 → BHB)
-   correctly captures the primary driver of ketogenesis (insulin deficiency) and
-   is calibrated to literature-derived BHB ranges across fixed scenarios from normal to DKA.
+   captures the primary directional driver of ketogenesis (insulin deficiency)
+   with qualitative/heuristic scenario responses across basal-supported and
+   insulin-deficient states; it is **not** clinically calibrated to quantitative
+   human BHB kinetics or acid–base data (see §11 for scope and parameter limits).
    However, it does not model pH changes directly, dehydration, electrolyte
    disturbances, or the DKA-induced insulin resistance feedback loop. The DKA
    game-over condition uses an acidosis load accumulation model (BHB-dependent,
@@ -3387,7 +3457,7 @@ boundary and permitted use.
 
 ---
 
-<a name="references"></a>
+<a id="references"></a>
 ## 17. Scientific References
 
 ### Primary sources
@@ -3406,33 +3476,41 @@ boundary and permitted use.
 
 3. **Dalla Man C, Rizza RA, Cobelli C.** (2007). "Meal Simulation Model of the
    Glucose-Insulin System." *IEEE Transactions on Biomedical Engineering*, 54(10):1740-1749.
-   - The UVA/Padova model — FDA-approved as a substitute for animal trials in
-     insulin pump trials
+   - Meal simulation model fitted on 204 people without diabetes and 14 with T2D
+     (note: FDA preclinical acceptance applied specifically to the later T1D
+     UVA/Padova S2008/S2013 simulators, not this 2007 meal paper itself)
 
-4. **Dalla Man C et al.** (2025). "Simulation of High-Fat High-Protein Meals Using
-   the UVA/Padova T1D Simulator." *IFAC-PapersOnLine*.
-   - Mixed meals with fat and protein effects on glucose absorption
+4. **Dalla Man C, Micheletto F, Lv D, Breton M, Kovatchev B, Cobelli C.** (2014).
+   "The UVA/PADOVA Type 1 Diabetes Simulator: New Features." *Journal of Diabetes
+   Science and Technology*, 8(1):26-34. (`PMC4454102`)
+   - Describes the S2013 T1D simulator extensions (hypoglycaemia utilization and
+     glucagon subsystem); replaces an earlier unverifiable 2025 citation.
 
 ### Secondary sources
 
-5. **Kudva YC, et al.** (2021). "Exercise effect on insulin-dependent and
-   insulin-independent glucose utilization in healthy individuals and individuals
-   with type 1 diabetes." *American Journal of Physiology — Endocrinology and
-   Metabolism*, 321(2):E230-E237.
+5. **Romeres D, Schiavon M, Basu A, Cobelli C, Basu R, Dalla Man C.** (2021).
+   "Exercise effect on insulin-dependent and insulin-independent glucose
+   utilization in healthy individuals and individuals with type 1 diabetes."
+   *American Journal of Physiology — Endocrinology and Metabolism*, 321(1):E122-E129.
+   (PMID `33998292`)
    - Insulin-dependent vs. insulin-independent glucose uptake during exercise
    - [PMC8321821](https://pmc.ncbi.nlm.nih.gov/articles/PMC8321821/)
 
-6. **Agianniotis A, et al.** (2021). "Modelling glucose dynamics during moderate
-   exercise in individuals with type 1 diabetes." *PLOS ONE*, 16(3):e0248280.
+6. **Alkhateeb H, El Fathi A, Ghanbari M, Haidar A.** (2021). "Modelling glucose
+   dynamics during moderate exercise in individuals with type 1 diabetes."
+   *PLOS ONE*, 16(3):e0248280. (Local file: `docs/references/PLOS_Exercise_T1D_2021.html`)
    - Detailed model of glucose dynamics during moderate exercise
 
-7. **Ajmera I, et al.** (2021). "A comparison among three maximal mathematical
-   models of the glucose-insulin system." *PLOS ONE*, 16(9):e0257789.
+7. **Pompa M, Panunzi S, Borri A, De Gaetano A.** (2021). "A comparison among
+   three maximal mathematical models of the glucose-insulin system."
+   *PLOS ONE*, 16(9):e0257789. (Local file: `docs/references/Pompa_2021_ThreeMaximalModels.xml`)
    - Comparison of the Hovorka, UVA/Padova, and Sorensen models
 
-8. **Donga E, et al.** (2010). "A single night of partial sleep deprivation
-   induces insulin resistance in multiple metabolic pathways in healthy subjects."
-   *Diabetes Care*.
+8. **Donga E, van Dijk M, van Dijk JG, Biermasz NR, Lammers GJ, van Kralingen K,
+   Hoogma RP, Corssmit EP, Romijn JA.** (2010). "Partial sleep restriction
+   decreases insulin sensitivity in type 1 diabetes." *Diabetes Care*, 33(7):1573-1577.
+   (PMID `20357381`; note: the separate healthy-subject study was published in
+   *J Clin Endocrinol Metab*, 95(6):2963-2968, PMID `20371663`.)
    - Sleep restriction and insulin resistance
 
 9. **Dagogo-Jack SE, Craft S, Cryer PE.** (1993). "Hypoglycemia-associated
@@ -3460,12 +3538,14 @@ boundary and permitted use.
     - International consensus on Time in Range (TIR), TAR, and TBR
 
 14. **Bengtsen MB, Moller N.** (2021). "Mini-review: Glucagon responses in type 1
-    diabetes — a matter of complexity." *Physiological Reports*.
-    - Glucagon response in T1D (loss of response after 1-5 years)
+    diabetes — a matter of complexity." *Physiological Reports*, 9(14):e15009.
+    (DOI `10.14814/phy2.15009`)
+    - Mini-review of glucagon responses in T1D across stimuli and residual
+      beta-cell function (no fixed 1–5 year cutoff).
 
 ---
 
-<a name="open-source"></a>
+<a id="open-source"></a>
 ## 18. Open Source Software Used
 
 ### Direct implementations

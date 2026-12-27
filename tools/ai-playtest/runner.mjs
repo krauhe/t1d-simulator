@@ -3,11 +3,11 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { matrix } from './personas.mjs';
+import { matrix, personas10Matrix } from './personas.mjs';
 import { createScripted, createVertex } from './model.mjs';
 import { createCodex } from './codex.mjs';
 import { createHandoff } from './handoff.mjs';
-import { allowedAsset, servePreview } from './serve.mjs';
+import { allowedAsset, resolveEntry, servePreview } from './serve.mjs';
 
 const viewport = { width: 1280, height: 800 };
 const journeyDepthDefault = 10;
@@ -130,15 +130,26 @@ async function interactionState(page, action) {
       : type === 'key' ? document.activeElement : null;
     const control = indicated?.closest('button, a[href], input, select, textarea, [role=button], label');
     const actionable = control?.control ?? control;
+    const mainClock = [
+      document.querySelector('#dayDisplay')?.textContent,
+      document.querySelector('#timeDisplay')?.textContent,
+      document.querySelector('#simTime')?.textContent,
+    ].filter(Boolean).join(' ');
+    const clock = document.querySelector('#clock')?.textContent ?? mainClock;
+    const popupText = Array.from(document.querySelectorAll('.popup-overlay'), el => el.textContent?.trim() ?? '');
     return {
       controlHit: Boolean(actionable && !actionable.matches(':disabled,[aria-disabled="true"]')),
-      clock: document.querySelector('#clock')?.textContent ?? '',
+      clock,
       state: [
         document.querySelector('#level-number')?.textContent,
+        document.querySelector('#capsuleLevelLabel')?.textContent,
+        document.querySelector('#cgmValue')?.textContent,
+        document.querySelector('#cgmValueDisplayGraph')?.textContent,
         document.querySelector('#feedback')?.textContent,
         document.querySelector('#actions')?.textContent,
         document.querySelector('#speed')?.textContent,
         document.querySelector('#pause')?.textContent,
+        ...popupText,
         ...Array.from(document.querySelectorAll('input, select'), input => [input.value, input.checked]),
       ],
     };
@@ -227,6 +238,11 @@ export async function playCase(browser, driver, scenario, options) {
   try {
     await context.route('**/*', route => isolatedRoute(route, options.target));
     await context.routeWebSocket('**/*', socket => socket.close());
+    if (options.target.pathname === '/index.html') {
+      await context.addInitScript(() => {
+        try { localStorage.setItem('t1d_platform', 'desktop'); } catch {}
+      });
+    }
     const page = await context.newPage();
     context.on('page', other => {
       if (other !== page) void other.close().catch(() => {});
@@ -406,6 +422,8 @@ async function main() {
   const { values } = parseArgs({
     options: {
       target: { type: 'string' }, serve: { type: 'boolean' },
+      app: { type: 'string', default: 'preview' },
+      suite: { type: 'string', default: 'default' },
       output: { type: 'string' }, mode: { type: 'string', default: 'scripted' },
       model: { type: 'string' }, cases: { type: 'string' },
       steps: { type: 'string' }, 'seconds-per-case': { type: 'string' },
@@ -418,10 +436,13 @@ async function main() {
     },
   });
   if (values.help) {
-    console.log(`node tools/ai-playtest/runner.mjs --output <new directory> [--serve | --target http://127.0.0.1:8765/beginner-preview.html] [--mode scripted|ai|codex|handoff] [--mailbox <new directory>] [--model <model id>] [--start-level 1] [--through-level 16] [--cases p01-1,p06-1] [--steps 24] [--seconds-per-case 240] [--fixed-clock] [--batch [--batch-depth 1..3] | --journey [--batch-depth 1..${journeyDepthMaximum}]]`);
+    console.log(`node tools/ai-playtest/runner.mjs --output <new directory> [--serve | --target http://127.0.0.1:8765/beginner-preview.html] [--app preview|main] [--suite default|personas10] [--mode scripted|ai|codex|handoff] [--mailbox <new directory>] [--model <model id>] [--start-level 1] [--through-level 16] [--cases p01-1,p06-1] [--steps 24] [--seconds-per-case 240] [--fixed-clock] [--batch [--batch-depth 1..3] | --journey [--batch-depth 1..${journeyDepthMaximum}]]`);
     return;
   }
   if (!values.output || !['scripted', 'ai', 'codex', 'handoff'].includes(values.mode)) throw new Error('Specify --output and a valid --mode.');
+  if (!['default', 'personas10'].includes(values.suite)) throw new Error('Specify --suite default or --suite personas10.');
+  const entryInfo = resolveEntry(values.app);
+  const maxLevels = entryInfo.levelCount;
   if ((values.mode === 'handoff') !== Boolean(values.mailbox)) throw new Error('--mode handoff requires --mailbox.');
   if (values.target && values.serve) throw new Error('Use --serve or --target.');
   const journey = Boolean(values.journey);
@@ -441,14 +462,17 @@ async function main() {
     throw new Error(`--batch-depth requires --batch or --journey and an integer from 1 to ${maxDepth}.`);
   }
   const startLevel = Number(values['start-level']);
-  const throughLevel = values['through-level'] === undefined ? (journey ? 16 : batch ? startLevel : undefined) : Number(values['through-level']);
-  if (!inRange(startLevel, 1, 16) || (throughLevel !== undefined && !inRange(throughLevel, startLevel, 16))) {
-    throw new Error('Choose start/through levels between 1 and 16.');
+  const throughLevel = values['through-level'] === undefined ? (journey ? maxLevels : batch ? startLevel : undefined) : Number(values['through-level']);
+  if (!inRange(startLevel, 1, maxLevels) || (throughLevel !== undefined && !inRange(throughLevel, startLevel, maxLevels))) {
+    throw new Error(`Choose start/through levels between 1 and ${maxLevels}.`);
   }
-  if (journey && (startLevel !== 1 || throughLevel !== 16)) throw new Error('--journey starts at level 1 and continues through level 16.');
+  if (journey && (startLevel !== 1 || throughLevel !== maxLevels)) {
+    throw new Error(`--journey starts at level 1 and continues through level ${maxLevels}.`);
+  }
   if (startLevel > 1 && values.target) throw new Error('Use the built-in blind server with --start-level.');
+  const activeMatrix = values.suite === 'personas10' ? personas10Matrix : matrix;
   const cases = values.cases?.split(',').map(id => id.trim());
-  const scenarios = cases ? matrix.filter(test => cases.includes(test.id)) : matrix;
+  const scenarios = cases ? activeMatrix.filter(test => cases.includes(test.id)) : activeMatrix;
   if (!scenarios.length || (cases && scenarios.length !== cases.length)) throw new Error('Unknown or duplicate test case.');
   const script = values.script
     ? JSON.parse(await readFile(values.script, 'utf8'))
@@ -464,15 +488,16 @@ async function main() {
   const tests = scenarios.map(scenario => ({
     scenario, driver: adapters[values.mode]({ model, persona: scenario.persona, caseId: scenario.id, mailbox }),
   }));
-  const server = values.target ? null : await servePreview(startLevel);
+  const server = values.target ? null : await servePreview(startLevel, { app: entryInfo.app });
   const target = server?.target ?? parseTarget(values.target);
   try {
     const report = {
       schemaVersion: 1, mode: values.mode === 'scripted' ? 'scripted' : 'ai', adapter: values.mode,
+      app: entryInfo.app, suite: values.suite,
       createdAt: new Date().toISOString(), target: target.href,
       isolation: values.mode === 'codex' ? 'ephemeral-codex-with-machine-user-instructions'
         : values.mode === 'handoff' ? 'operator-relay-screenshot-only' : 'direct-screenshot-input',
-      levels: Array.from({ length: 16 }, (_, index) => index + 1), startLevel, throughLevel,
+      levels: Array.from({ length: maxLevels }, (_, index) => index + 1), startLevel, throughLevel,
       batch, journey,
       batchDepth,
       stepsPerCase: steps, secondsPerCase: seconds, clock: fixedClock ? 'controlled' : 'real-time', runs: [],

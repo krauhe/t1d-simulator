@@ -692,15 +692,18 @@ class Simulator {
         //   Recovery:    t½ ~24 hours (acute component, GLUT4 re-expression)
         //
         // Implementation: rolling "glucotoxic load" accumulates when BG > threshold,
-        // and drives an ISF divisor via sigmoidal saturation.
+        // and drives an ISF divisor via Hill saturation (n = 1.5, EC50 = 50,
+        // GLUCOTOX_MAX_RESIST = 0.40 → maks. divisor 1.40, dvs. maks. 28.6 % ISF-reduktion).
         // Separate from (but interacting with) FFA resistance and stress resistance.
         //
         // Calibration against Vuorinen-Markkola 1992:
         //   24h at 20 mmol/L → ~26% ISF reduction (literature target)
         //   rate = 0.0004/min × (BG - 10)² when BG > 10
         //   24h × 60min × 0.0004 × (20-10)² = 0.0004 × 100 × 1440 = 57.6 load
-        //   sigmoid: 57.6 / (57.6 + 50) = 0.535 → 0.535 × 0.40 = 0.214 → factor 1.21
-        //   Model reaches ~21% — deliberately undershot relative to the 26% target.
+        //   Hill (n = 1.5): 57.6^1.5 / (57.6^1.5 + 50^1.5) = 0.5529
+        //   faktor = 1 + 0.40 × 0.5529 = 1.2211 → 18.1 % ISF-reduktion (1 - 1 / 1.2211)
+        //   Modellen ligger bevidst under 26 %-målet for at give plads til kombineret
+        //   FFA- og stressresistens under loftet combinedResistance <= 2.5.
         //
         // CALIBRATION CHOICE (review C-A6.a 2026-04-30):
         // GLUCOTOX_MAX_RESIST = 0.40 is deliberately capped below Vuorinen-Markkola's

@@ -309,8 +309,7 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
 - **Fil:** `js/ui.js:3102, 3170, 3303-3315, 4103, 4273`, `js/welcome-tour.js:945-1006, 1181-1217, 1869-1935`, `js/main.js:2467`.
 - **Problem:** (1) Klik på *"Start intro-tour"* i Hjælp fjerner blot Hjælp-overlayet, lader `showCgmDemo()` overskrive aktivt `#cgm-hero` i DOM og åbner ved `endTour()` velkomstskærmen hen over det igangværende spil (hvor *"Start bane 1"* kalder `startGame('campaign')` uden `resetGame()`). (2) Lukning af Hjælp/Highscore unpauser et manuelt pauset spil. (3) `Escape` virker ikke på velkomstpopuppen (`.welcome-tour-overlay`). (4) `startTour()` sætter `audioEnabled = true` på tværs af `appSettings.muted` og dæmper ikke baggrundsmusikken `_musicAudio`.
 - **Evidens:** Kodegennemgang af ovennævnte linjer i `js/ui.js`, `js/welcome-tour.js` og `js/main.js`.
-- **Forslag:** Gem og gendan `#cgm-hero`-tilstand (eller kræv/udfør rent spilstop før tour), vend tilbage til Hjælp/spillet ved `endTour()` når et spil allerede er aktivt, respekter `appSettings.muted` + duck `_musicAudio`, og tillad `Escape` på velkomstskærmen.
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ⚠️ DELVIST (lokalt 2026-12-27 — `endTour()`-sløjfen ved gennemført trin 21 er rettet i `js/welcome-tour.js`, så `completed` starter kampagneflowet via `onStartCampaign` i stedet for at genåbne velkomstpopuppen; midt-spil `#cgm-hero`/pause/lyd-konflikt resterer)
 
 #### U-09 [ADVARSEL] — `CampaignCore.loadLevel()` rydder aldrig `this.pendingDelayedTips`
 - **Fil:** `js/campaign-core.js:632, 687-732, 960-1007, 1167, 1182`.
@@ -410,20 +409,17 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
 #### U-23 [NOTE] — Forældede `"Phase 1: engine is NOT wired yet"`-kommentarer i `mobile/index.html` og `mobile/mobile.js`
 - **Fil:** `mobile/index.html:26-34`, `mobile/mobile.js:15-17, 22-23`.
 - **Problem & Evidens:** Topkommentarerne beskriver stadig mobilklienten som en statisk dansk-only mockup med placeholder-graf, selvom motor, kampagne, `FOODS` og DA/EN nu er fuldt tilkoblet.
-- **Forslag:** Opdatér filhovederne i `mobile/index.html` og `mobile/mobile.js`.
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ⚠️ DELVIST (lokalt 2026-12-27 — forældet topkommentar i `mobile/mobile.js` opdateret; `mobile/index.html:26-34` afventer koordinatorens samlede opdatering)
 
 #### U-24 [NOTE] — Ubrugte rå `{icr}`- og `{isf}`-parametre i `bgVars()` og `buildIntroDescriptor()`
 - **Fil:** `js/i18n.js:2108-2109`, `js/campaign-core.js:1601`.
 - **Problem & Evidens:** Ingen aktive i18n-strenge interpolerer `{icr}` eller `{isf}`, men variablerne injiceres fortsat globalt i alle tekstkald.
-- **Forslag:** Fjern `{icr}` og `{isf}` fra `bgVars()` og `buildIntroDescriptor()`.
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ✅ FIKSET (lokalt 2026-12-27 — ubrugte `{icr}`/`{isf}` fjernet fra `bgVars()` og `buildIntroDescriptor()`)
 
 #### U-25 [NOTE] — Død `updateGlucagonCooldownUI()`, ufuldstændig `"Ryd al lokal data"` og løse PNG-/`tmp`-filer i arbejdsmapperne
 - **Fil:** `js/ui.js:541-568`, `js/main.js:1901-1914`, projektroden og `mobile/`.
 - **Problem & Evidens:** `updateGlucagonCooldownUI()` refererer til fjernede DOM-id'er (`#sosCooldownOverlay` m.fl.); `debugClearAll` glemmer `'t1dSimHighscores_boxchallenge'`, `'ddPlayerSignature'`, `'vfxEnabled'`, `'t1d_platform'` og `'t1dMobile*'`; og i roden/`mobile/` ligger 5 løse PNG-filer samt `mobile/mobile.css.tmp.16424.97030f7abf61`.
-- **Forslag:** Slet den døde helper, udvid `debugClearAll` til alle aktuelle `localStorage`-nøgler, og flyt/fjern løse PNG- og `.tmp`-filer.
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ✅ FIKSET (lokalt 2026-12-27 — død `updateGlucagonCooldownUI()` fjernet fra `js/ui.js` og `debugClearAll` udvidet i `js/main.js`; filoprydning håndteret i Pakke 2a)
 
 ---
 
@@ -442,7 +438,7 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
   6. `linje 3395-3397` (Ref #4): `"Dalla Man C et al. (2025)... IFAC-PapersOnLine"` kan hverken genfindes i PubMed, Europe PMC, Crossref eller `docs/references/` og mangler bind, sidetal og DOI.
   7. `linje 3445-3447` (Ref #14): Annoterer Bisgaard Bengtsen & Møller (2021) med `"(loss of response after 1-5 years)"`, i direkte modstrid med `docs/MODEL-IMPLEMENTATION.md:2124-2125` og `docs/BG-SCIENCE.md:337, 989, 1171`, hvor en fast 5-års grænse blev fjernet som udokumenteret.
 - **Forslag:** Ret samtlige syv referencer i `docs/MODEL-IMPLEMENTATION.md` §17 til de verificerede forfattere, tidsskrifter, årgange og afgrænsninger, og fjern ikke-verificerbare kilder.
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ✅ FIKSET (lokalt 2026-12-27 — §17 opdateret med Dalla Man 2007/2014, Romeres 2021, Alkhateeb 2021, Pompa 2021, Donga 2010 og Bengtsen & Møller 2021)
 
 ---
 
@@ -453,7 +449,7 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
   1. `linje 929-931` linker `[Qamar & Read, 1987]` til **PMID `3678950`** (*Cummings et al., 1987*, tyktarms-SCFA i *Gut*; korrekt Qamar & Read 1987 er **PMID `3596339`**) og `[Leiper et al., 2001]` til **PMID `11310927`** (*Cuisinier et al., 2001*, maraton-taurin i *Amino Acids*).
   2. `linje 891, 898-902` fastholder kalibreringspåstande (`+20–50% delay at >70% VO2max`, splanchnisk cardiac output `~25–30% -> ~10%` der direkte hæmmer glukoseabsorption) og henviser til `BG-SCIENCE §5`, selvom `docs/BG-SCIENCE.md:514, 526-528` eksplicit har trukket netop disse tal tilbage, fordi Qamar & Read (1987) kun målte Doppler-flow i *a. mesenterica superior* (`-43 %`), ikke intestinal glukoseabsorption.
 - **Forslag:** Ret PMID'erne og omskriv §5-begrundelsen til en ærlig modelantagelse (`[model heuristic]`) i tråd med `docs/BG-SCIENCE.md` §5.
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ✅ FIKSET (lokalt 2026-12-27 — PMID `3596339` og `[model heuristic]` for `exerciseGEMod`/`splanchnicAbsorbMod` indført)
 
 ---
 
@@ -469,7 +465,7 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
   6. `linje 3176`: `10.2337/db19-0229` (PMID `31399432`) citeres som `"Helton KL, et al. (2019)"` — forfatterne er **McClatchey PM, McClain ES, Williams IM, et al. (2019)**.
   7. `linje 3180`: `"Livesey G. (2005)"` linkes til **PMID `16115326`**, som er **Englyst KN & Englyst HN (2005)**.
 - **Forslag:** Ret alle syv PMID-/forfatterkoblinger og ret reciprok-procenten til `46 %` (lår) og `23 %` (arm).
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ✅ FIKSET (lokalt 2026-12-27 — alle 7 koblinger og reciprok-procenterne `46 %`/`23 %` rettet i §13)
 
 ---
 
@@ -483,7 +479,7 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
   4. `linje 2253`: `"Haymond 2005"` for pædiatrisk mini-dosis glukagon (`20–150 µg`) — korrekt årstal er **2001** (*Haymond MW & Schreiner B, 2001*, *Diabetes Care* 24:643, PMID `11315823`).
   5. `linje 3273-3274`: Forklarer `brainEnergyDeficit = 8.0 mmol` som `"(~1.4 g brain glycogen reserve, Oz 2007)"` (`8,0 × 0,18016 = 1,44 g`), hvilket forveksler hjernens **vægt (~1,4 kg)** med hjernens glykogenindhold (`~3,5 µmol/g ≈ 4,9 mmol ≈ 0,8 g`, hvoraf kun ~15 % mobiliseres under hypo) og direkte modsiger `docs/BG-SCIENCE.md:323-325`.
 - **Forslag:** Udskift `"Sohag 2022"` med `Hegab 2022`, fjern de ikke-eksisterende `Carstensen 1994`/`Rasmussen 2014`/`Sherwin 2019`-citater til fordel for verificerede glukagonkilder (se **S-13** pkt. 5), ret `Haymond 2001`, og omskriv `8.0 mmol`-tærsklen på linje 3273 til en eksplicit spil-/modelheuristik uden falsk ækvivalens med hjerneglykogen.
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ✅ FIKSET (lokalt 2026-12-27 — `Hegab AM 2022`, `Arky 1968`, `Haymond & Schreiner 2001`, vægtskaleret glukagon og eksplicit `8.0 mmol` spilheuristik)
 
 ---
 
@@ -491,8 +487,8 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
 
 - **Fil:** `docs/BG-SCIENCE.md:2417` vs. `docs/MODEL-IMPLEMENTATION.md:75, 269-288, 572, 1330-1344` og `js/physiology-engine.js:2305-2348, 2776`.
 - **Problem & Evidens *(forener `SA-08` og strukturelle dele af `F12.4`)*:** `docs/BG-SCIENCE.md:2417` linker til `MODEL-IMPLEMENTATION.md#glucotoxicity`, men `MODEL-IMPLEMENTATION.md` har hverken `<a name="glucotoxicity">`, et dedikeret afsnit om glukotoksicitet eller en række i §1-udvidelsestabellen (`linje 269-288`), selvom `glucotoxicLoad` og `glucotoxicResistanceFactor` er aktivt implementeret i `js/physiology-engine.js`.
-- **Forslag:** Skriv et dedikeret glukotoksicitetsafsnit med `<a name="glucotoxicity"></a>` i `docs/MODEL-IMPLEMENTATION.md` (ligninger, akkumulering over `BG > 10 mmol/L`, `t½ = 24 t`, Hill `n = 1,5`, loft `1,40` og evidensgrænser) og tilføj modulet i §1-oversigtstabellen.
-- **STATUS:** ❌ ÅBEN
+- **Forslag:** Skriv et dedikeret glukotoksicitetsafsnit med `<a id="glucotoxicity"></a>` i `docs/MODEL-IMPLEMENTATION.md` (ligninger, akkumulering over `BG > 10 mmol/L`, `t½ = 24 t`, Hill `n = 1,5`, loft `1,40` og evidensgrænser) og tilføj modulet i §1-oversigtstabellen.
+- **STATUS:** ✅ FIKSET (lokalt 2026-12-27 — `<a id="glucotoxicity"></a>`-afsnit og §1-oversigtsrække tilføjet)
 
 ---
 
@@ -508,7 +504,7 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
   6. **Manglende `exerciseHepaticDrive` i §7 (`linje 2036`):** `stressMultiplier`-ligningen medtager kun `acuteStressLevel` og udelader `+ exerciseHepaticDrive`.
   7. **Mindre tabel-/linkfejl (`linje 271, 3069, 3212-3216`):** §1 viser gammel lineær `τ_G = 40 + ...`; linje 3069 linker til ikke-eksisterende `derivatives()` i `hovorka.js`; §14 nævner kun Cardio (`4/7/10 kcal/min`).
 - **Forslag:** Opdatér de syv formel-/tabelsteder i `docs/MODEL-IMPLEMENTATION.md` og ret regneeksemplet i `js/simulator.js:693-702`.
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ✅ FIKSET (lokalt 2026-12-27 — alle 7 steder i `MODEL-IMPLEMENTATION.md` og Hill `n=1,5`-regneeksemplet i `js/simulator.js:694-706` rettet)
 
 ---
 
@@ -521,7 +517,7 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
   3. **Romijn 1993 endepunktsforveksling (`linje 1870-1900`):** Citerer total kulhydratoxidation hos `n = 5` udholdenhedstrænede raske mænd (`30 % / 50 % / 75 %`) som direkte muskelglykogenforbrug i T1D (ved 25 % V̇O₂max stammer størstedelen fra plasma-glukose `Rd`), og udelader `Romijn 1993`, `Jensen 2011`, `Ivy 1988` og `Jentjens 2003` fra referencelisterne.
   4. **Tvetydig nævner for Fromentin 2013 (`linje 1269`):** `"~17%"` mangler præcisering (`3,9 g / 23 g` indtaget proteinmasse over 8 t, men kun `~7,7 %` af samlet EGP, uden stigning i total EGP).
 - **Forslag:** Omskriv ovenstående steder fra `"calibrated against"` til ærlig beskrivelse af heuristik og protokolafstand.
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ✅ FIKSET (lokalt 2026-12-27 — `hyperMod`, `Paterson`/`Fromentin`/`Wolpert`, `Romijn 1993` og §16-ketoner omskrevet til ærlig heuristik-/evidensafgrænsning)
 
 ---
 
@@ -530,7 +526,7 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
 - **Fil:** `index.html:1258, 1412` vs. `js/physiology-engine.js:619`, `index.html:525`, `physiology-dashboard.html:625`.
 - **Problem & Evidens:** Punkt 7 i Hjælp-popuppens liste over modeludvidelser (både dansk linje 1258 og engelsk linje 1412) angiver `0–100 g` leverglykogen, mens `LIVER_GLYCOGEN_MAX` i motoren, debugpanelet og dashboardet er `120 g` (`0–120 g`).
 - **Forslag:** Ret `0–100 g` til `0–120 g` i både den engelske og danske Hjælp-template i `index.html` (og hold engelske/danske versionsmarkører synkroniserede).
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ✅ FIKSET (commit `d70c7d9`, `index.html:1260, 1414` viser nu `0–120 g ved 70 kg` / `0–120 g at 70 kg`)
 
 ---
 
@@ -539,7 +535,7 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
 - **Fil:** `docs/MODEL-API.md:147-166, 203-210, 239-255`, `js/physiology-engine.js:3380-3438`.
 - **Problem & Evidens:** (1) `startActivity()` accepterer kun danske intensitetsstrenge (`'Lav' | 'Medium' | 'Høj'`) og indbyggede typer (`'cardio' | 'styrke' | 'blandet' | 'afslapning'`) og returnerer tavst `false` ved engelske navne som `'Low'`/`'High'`. (2) Pipelinediagrammet (`linje 147-166`) omtaler stadig slettet `hovorka.carbRate` / `D1/D2`-overlap og placering af `stopActivity()` før substep-løkken og udelader `_accrueAwakeSleepLoss`, `_updateWeightChange`, `_processSleepCrossings` og `_assertFiniteCoreState`. (3) Metodetabellen (`linje 203-210`) mangler `addAcuteStress`, `addChronicStress`, `startCgmSelfTest` og `startCgmSensorLoss`.
 - **Forslag:** Opdatér `docs/MODEL-API.md` så metodeoversigt, enum-værdier og `step()`-rækkefølge matcher `js/physiology-engine.js`.
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ✅ FIKSET (lokalt 2026-12-27 — `step()`-pipeline, danske `'Lav'|'Medium'|'Høj'` + `'cardio'|'styrke'|'blandet'` samt de 4 manglende metoder dokumenteret)
 
 ---
 
@@ -548,7 +544,7 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
 - **Fil:** `index.html:440-585`, `physiology-dashboard.html:214-316`, `docs/MODEL-IMPLEMENTATION.md`.
 - **Problem & Evidens:** Programmatisk kontrol viser, at alle 29 korte ankre i `index.html` (`#glucose`, `#cgm`, `#food`, `#ketones`, `#insulin`, `#core-model`, `#activity`, `#stress-hormones`, `#dawn`, `#haaf`, `#sleep`, `#scoring`) samt gamle overskrifts-slugs i `physiology-dashboard.html` (bl.a. de ordret citerede HTML-ankre `"#3-glucose--the-bodys-fuel"`, `"#the-egp-formula--tug-of-war-between-insulin-and-stress-hormones"` og `"#the-exercise-model-e1-and-e2"`) ikke findes som gyldige målankre i `docs/MODEL-IMPLEMENTATION.md`.
 - **Forslag:** Indsæt eksplicitte, stabile `<a id="..."></a>`-ankre ved hvert hovedafsnit i `docs/MODEL-IMPLEMENTATION.md` og opdatér `physiology-dashboard.html` til de samme korte id'er.
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ✅ FIKSET (lokalt 2026-12-27 — 35 `<a id="..."></a>`-ankre i `MODEL-IMPLEMENTATION.md`; Node-kontrol bekræfter 0 manglende på tværs af `index.html`, `physiology-dashboard.html` og `docs/BG-SCIENCE.md`)
 
 ---
 
@@ -563,7 +559,7 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
   1. **Anakronisme (glargin U300 og M1):** `linje 738, 773` tilskriver glargin U300 steady state (~4 døgn) og M1-metabolitten til `Evans et al., 2011` (PMID `21410860`). Glargin U300 blev først godkendt i 2015, hverken U300 eller M1 nævnes i artiklen, og Evans 2011 skriver eksplicit (`linje 1458`), at der ikke fandtes publicerede steady-state-studier i populationen.
   2. **Forkert population og opdigtet lispro-vs-aspart-sammenligning:** `linje 771` angiver pædiatriske T1D-data med `"onset ~2× faster than aspart"` fra Evans 2011, men artiklen omhandler udelukkende **voksne med T2D** og skriver direkte (`linje 1452`), at analog-mod-analog- og T2D-mod-T1D-sammenligninger ikke indgår.
 - **Forslag:** Udskift Evans 2011 på `linje 738, 773` med primære T1D-studier (fx Becker et al., 2015, *Diabetes Care* 38:637, PMID `25150159` for U300; Lucidi et al., 2011 / Bolli et al., 2012 for M1) og på `linje 771` med verificerede T1D-farmakokinetiske data (fx `Heise_2017_FasterAspartVsAspartT1D.pdf`).
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ✅ FIKSET (lokalt 2026-12-27)
 
 ---
 
@@ -572,7 +568,7 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
 - **Fil:** `docs/BG-SCIENCE.md:2027`.
 - **Problem & Evidens:** Sætningen `"During insulin deficiency, AMPK-mediated phosphoinositide signalling suppresses acetyl-CoA carboxylase activity..."` sammenblander to modsat rettede signalveje: fosfoinositid-signalering (PI3K -> PIP3 -> PDK1/Akt) aktiveres af **insulin**, ikke af insulinmangel, mens AMPK hæmmer ACC direkte ved Ser/Thr-fosforylering uden fosfoinositider — sammen med glukagon–cAMP–PKA-fosforylering og tab af insulin-medieret defosforylering/citrat-aktivering (og McGarry & Foster 1980 ligger før identifikationen af AMPK's ACC-fosforyleringssted).
 - **Forslag:** Omskriv mekanismen til direkte cAMP–PKA- og AMPK-medieret serin-fosforylering af ACC samt bortfald af insulin-stimuleret defosforylering og allosterisk citrat-aktivering.
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ✅ FIKSET (lokalt 2026-12-27)
 
 ---
 
@@ -581,7 +577,7 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
 - **Fil:** `docs/BG-SCIENCE.md:1669`.
 - **Problem & Evidens:** Referencen `"Apperley LJ, Ng SM. (2019). Pediatric T1D and infection-related morbidity literature. [PubMed search](https://pubmed.ncbi.nlm.nih.gov/?term=Apperley+Ng+type+1+diabetes)"` er en ikke-eksisterende pladsholdertitel med en søge-URL, citeres ikke i brødteksten, og forfatternes eneste 2019-artikel (PMID `30641751`) omhandler overvægt, ikke infektioner.
 - **Forslag:** Slet linje 1669 fra §17's litteraturliste.
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ✅ FIKSET (lokalt 2026-12-27)
 
 ---
 
@@ -646,7 +642,7 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
 - **Fil:** `docs/BG-SCIENCE.md:2510, 2530, 2536, 2540, 2542, 2562, 2593, 2613, 2635, 2646, 2670, 2674`.
 - **Problem & Evidens:** Obsidian/Pandoc `==highlight==`-syntaks understøttes ikke i GitHub Flavored Markdown og vises som rå `==`-tegn 13 steder i §§28–29.
 - **Forslag:** Fjern `==`-markeringerne (brug almindelig tekst eller kursiv).
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ✅ FIKSET (lokalt 2026-12-27 — 13/13 `==...==`-markeringer fjernet i §§28–29)
 
 ---
 
@@ -697,7 +693,7 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
 - **Fil:** `docs/BG-SCIENCE.md:1260, 1284, 1321, 1346`.
 - **Problem & Evidens:** `linje 1260, 1284` bruger uescapede parenteser `(20)` inde i URL'en til *Carroll and Schade, 2005* (`.../S1530-891X(20)39957-2/fulltext`), hvilket bryder standard Markdown-linkparsning; `linje 1321, 1346` bruger et tysk nationalbiblioteks-redirect (`d-nb.info/1373067012/34`) for *González-Vidal et al., 2025* uden DOI-ledsagetekst (`10.1007/s42000-025-00680-0`).
 - **Forslag:** URL-enkod parenteserne som `%2820%29` og angiv primær DOI ved González-Vidal 2025.
-- **STATUS:** ❌ ÅBEN
+- **STATUS:** ✅ FIKSET (lokalt 2026-12-27)
 
 ---
 
@@ -736,8 +732,8 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
 |---|---|---|---|---|---|
 | **P-01** | `F01` | `KRITISK` | `js/physiology-engine.js:863`, `js/simulator.js:927, 3788` | 25–28 t basaldepot divideres med øjeblikkelig `circadianISF(t)` (`-16,7 %` cold-start; `1,71×` Box respawn-lotteri -> hypo `3,47 mmol/L`) | ✅ FIKSET (lokalt 2026-12-23) |
 | **P-02** | `F02` | `KRITISK` | `js/simulator.js:3589-3806`, `js/physiology-engine.js:2517, 2946` | `_resetToStableBG` efterlader aktiv `activeGlucagon` (`19,71 mmol/L`) og `cgmLowAlarmArmed = false` ved `safeBG < 4,5` | ✅ FIKSET (lokalt 2026-12-23) |
-| **P-03** | `F03` + `UI-2.3` | `KRITISK` | `js/simulator.js:2124-2214`, `js/editor.js:212-321`, `js/levels.js:1342-1662` | `Hvad Nu Hvis` fejler ved `startTimeMinutes >= 30`, afbryder ved Box `loseLife` og taber Bane 10 stress/sygdom/kompressions-søvntab | ⚠️ DELVIST (lokalt 2026-12-23) |
-| **P-04** | `F04` + `UI-4.1.4/5.5.1` | `KRITISK` | `js/physiology-engine.js:3003, 3066`, `physiology-dashboard.html:591-640` | Dashboard viser `Plasma (mU/L)` `119,0×` for lavt (70 kg), død `exerciseFactor = 1,0` trods `2,5×` PEIS, passiv `E2`, afklippet stress og kun `mmol/L` | ⚠️ DELVIST (lokalt 2026-12-23) |
+| **P-03** | `F03` + `UI-2.3` | `KRITISK` | `js/simulator.js:2124-2214`, `js/editor.js:212-321`, `js/levels.js:1342-1662` | `Hvad Nu Hvis` fejler ved `startTimeMinutes >= 30`, afbryder ved Box `loseLife` og taber Bane 10 stress/sygdom/kompressions-søvntab | ✅ FIKSET (lokalt 2026-12-23; del b -> `TODO #55`) |
+| **P-04** | `F04` + `UI-4.1.4/5.5.1` | `KRITISK` | `js/physiology-engine.js:3003, 3066`, `physiology-dashboard.html:591-640` | Dashboard viser `Plasma (mU/L)` `119,0×` for lavt (70 kg), død `exerciseFactor = 1,0` trods `2,5×` PEIS, passiv `E2`, afklippet stress og kun `mmol/L` | ✅ FIKSET (lokalt 2026-12-23) |
 | **P-05** | `F05` | `ADVARSEL` | `js/simulator.js:1364-1391, 1740-1745`, `js/game.js:81` | `1440x` + lav FPS (`dt = 0,5 s`) giver `42/73` duplikerede CGM-tidsstempler og ikke-normaliserede falske `steepDropWarning` | ✅ FIKSET (lokalt 2026-12-23) |
 | **P-06** | `F06` + `UI-2.8.3` | `ADVARSEL` | `js/campaign-core.js:2340-2346`, `js/physiology-engine.js:1637`, `js/levels.js:658` | `basalLow`-tippet viser `{hoursSinceBasal} = "?"` ved tomt `activeLongInsulin` og mangler på Bane 4 | ✅ FIKSET (lokalt 2026-12-23) |
 | **P-07** | `F07` | `ADVARSEL` | `js/physiology-engine.js:3792-3805, 3858-3871` | `exportState`/`importState` udelader `steadyStateBasalRate`, `_amplitudeMod`, `_peisMuscleFactor` og `_lastEGP`/`_lastF01c` | ✅ FIKSET (lokalt 2026-12-23) |
@@ -746,7 +742,7 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
 | **P-10** | `F10` | `ADVARSEL` | `js/physiology-engine.js:1447, 2245-2315, 2380, 2481-2510` | Leverglykogen fyldes til `120 g` under 72 t faste (`BG > 5,0`), kollapser over diskontinuert trin ved `BG = 4,0` og mangler sultketose | ❌ ÅBEN |
 | **P-11** | `F11` | `ADVARSEL` | `js/physiology-engine.js:3108-3146` | `_computeBGForces()` mangler modulskalering for FFA/glukotoksicitet/stress og mærker sygdomsstress som `'sleep'` | ✅ FIKSET (lokalt 2026-12-23) |
 | **P-12** | `F14` + `UI-4.2` | `ADVARSEL` | `js/levels.js:225, 405, 1007, 1686, 1915`, `js/campaign-core.js:2180` | Tip-vs-fysik: Bane 2/Sandbox dawn uden basal, Bane 10 nattips uden sensorhændelse, Bane 1 `basal_onset` uden handling, Bane 7 natgåtur | ❌ ÅBEN |
-| **P-13** | `F15` + `UI-4.1.3/5` | `NOTE` | `js/physiology-engine.js:2017, 2774-2786, 3056-3068` | `combinedResistance <= 2,5` vs. `circadianISF`, manglende `sleepResistanceFactor` i snapshot og forældet IOB-ketonkommentar | ⚠️ DELVIST |
+| **P-13** | `F15` + `UI-4.1.3/5` | `NOTE` | `js/physiology-engine.js:2017, 2774-2786, 3056-3068` | `combinedResistance <= 2,5` vs. `circadianISF`, manglende `sleepResistanceFactor` i snapshot og forældet IOB-ketonkommentar | ✅ FIKSET (lokalt 2026-12-23) |
 | **U-01** | `UI-1.1` | `KRITISK` | `js/main.js:1649, 2476, 2496`, `js/ui.js:3170, 4273`, `js/game.js:96` | `TypeError: game.update is not a function` i `Hvad Nu Hvis` ved `Space`, `ArrowRight` eller lukning af Hjælp/Highscore | ✅ FIKSET (lokalt 2026-12-23) |
 | **U-02** | `UI-1.2` | `KRITISK` | `js/main.js:2484-2491`, `js/ui.js:3194, 3704`, `js/game.js:538` | Global `Escape` fjerner obligatoriske slutskærme, sletter skjult popup under Spilguiden og efterlader `insights-confirm-open` | ✅ FIKSET (lokalt 2026-12-23) |
 | **U-03** | `UI-1.3` | `KRITISK` | `mobile/mobile.js:50, 137, 1735-1772` | Mobil `startCampaign()` nulstiller aldrig `trainingModeUsedThisSession` -> permanent blokering af stjerner/rekorder | ✅ FIKSET (lokalt 2026-12-23) |
@@ -754,48 +750,48 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
 | **U-05** | `UI-2.2` | `KRITISK` | `style.css:6482`, `mobile/mobile.css:555`, `js/campaign.js:116-188` | `.campaign-disabled` sætter kun `pointer-events: none` -> `Tab`+`Enter`/`Space` aktiverer låste knapper på desktop og mobil | ✅ FIKSET (lokalt 2026-12-23) |
 | **U-06** | `UI-3.1` | `KRITISK` | `mobile/mobile.js:182-218, 731-810` | Mobil viser frossent CGM-tal i 3 t under sensorudfald og tegner hverken fingerprik eller `floatingLabels` på grafen | ✅ FIKSET (lokalt 2026-12-23) |
 | **U-07** | `UI-3.2` | `KRITISK` | `mobile/mobile.js:219` vs. `js/ui.js:278` | Mobil viser rå `game.iob` (~78 %) i stedet for `game.displayIOB` (`4,0 E` bolus viser straks `3,1 E`) | ✅ FIKSET (lokalt 2026-12-23) |
-| **U-08** | `UI-1.4` | `ADVARSEL` | `js/ui.js:3170, 3305, 4273`, `js/welcome-tour.js:945, 1881, 1924` | `Intro-tour` midt i spil overskriver `#cgm-hero`, unpauser manuel pause ved Hjælp-luk, ignorerer `muted` og kolliderer med musik | ❌ ÅBEN |
+| **U-08** | `UI-1.4` | `ADVARSEL` | `js/ui.js:3170, 3305, 4273`, `js/welcome-tour.js:945, 1881, 1924` | `Intro-tour` midt i spil overskriver `#cgm-hero`, unpauser manuel pause ved Hjælp-luk, ignorerer `muted` og kolliderer med musik | ⚠️ DELVIST (lokalt 2026-12-27 — `endTour()`-sløjfe rettet) |
 | **U-09** | `UI-2.4` | `ADVARSEL` | `js/campaign-core.js:632, 687-732` | `CampaignCore.loadLevel()` rydder aldrig `this.pendingDelayedTips` (Bane 10 CGM-tips lækker til andre baner) | ✅ FIKSET (lokalt 2026-12-23) |
 | **U-10** | `UI-2.5` | `ADVARSEL` | `js/levels.js:878`, `index.html:759`, `js/i18n.js:538` | `"Lav selv"` (`custom`) er spærret i alle 10 kampagnebaner trods opfordring i Bane 6 (`Buffet`) | ✅ FIKSET (lokalt 2026-12-23) |
 | **U-11** | `UI-2.6` | `ADVARSEL` | `js/campaign.js:124-132` | `desktopApplyDockGating` dæmper Basal-overskrift og skillelinje ud fra `!fastAllowed` i stedet for `!basalAllowed` | ✅ FIKSET (lokalt 2026-12-23) |
-| **U-12** | `UI-2.7` + `2.8.1..2` | `ADVARSEL` | `js/campaign-core.js:1094-1105`, `js/levels.js:1411-1599` | Bane 10 `autoFood` viser popup ved `ate === false`, afviger fra `FOODS.lagkage`/børneportioner og har skæve markørvarigheder | ⚠️ DELVIST (lokalt 2026-12-23) |
-| **U-13** | `UI-3.3` | `ADVARSEL` | `mobile/index.html:280-284`, `mobile/mobile.js:2502` | Mobil mangler aktivitetstypen `Afslapning` trods Bane 7-tips om yoga/vejrtrækning | ❌ ÅBEN |
+| **U-12** | `UI-2.7` + `2.8.1..2` | `ADVARSEL` | `js/campaign-core.js:1094-1105`, `js/levels.js:1411-1599` | Bane 10 `autoFood` viser popup ved `ate === false`, afviger fra `FOODS.lagkage`/børneportioner og har skæve markørvarigheder | ✅ FIKSET (lokalt 2026-12-25) |
+| **U-13** | `UI-3.3` | `ADVARSEL` | `mobile/index.html:280-284`, `mobile/mobile.js:2502` | Mobil mangler aktivitetstypen `Afslapning` trods Bane 7-tips om yoga/vejrtrækning *(bemærk: `afslapning` siden fjernet fra modellen)* | ❌ ÅBEN |
 | **U-14** | `UI-3.4` | `ADVARSEL` | `mobile/mobile.js:1735-1772, 2215, 2281` | Mobil hurtiginsulin-skyder låser loft til `10 E` (ignorerer `15/20 E`) og hænger på `2,0 E` efter Bane 1 | ✅ FIKSET (lokalt 2026-12-23) |
 | **U-15** | `UI-3.5` | `ADVARSEL` | `mobile/mobile.js:59-60, 116` | `steepDropWarningDiv` og eventpopups er tavse stubs på mobil (ingen auto-pause ved Bane 10-events) | ❌ ÅBEN |
 | **U-16** | `UI-4.1.1` | `ADVARSEL` | `js/simulator.js:1921-1978` | `updateNormoPoints()` afslører live `trueBG` gennem `(x2.0)`/`(x0.0)` og zonelyde under CGM-lag, kompression og udfald | ❌ ÅBEN |
-| **U-17** | `UI-4.1.2` | `ADVARSEL` | `js/simulator.js:1365-1376, 4049`, `js/campaign-core.js:1541`, `mobile/mobile.js:240` | Tre uforenelige TIR-vinduer (72 t `trueBG` vs. 24 t desktop vs. 48 t mobil `cgmBG`) + nul statistiksampling under CGM-udfald | ⚠️ DELVIST (lokalt 2026-12-23) |
+| **U-17** | `UI-4.1.2` | `ADVARSEL` | `js/simulator.js:1365-1376, 4049`, `js/campaign-core.js:1541`, `mobile/mobile.js:240` | Tre uforenelige TIR-vinduer (72 t `trueBG` vs. 24 t desktop vs. 48 t mobil `cgmBG`) + nul statistiksampling under CGM-udfald | ✅ FIKSET (lokalt 2026-12-25) |
 | **U-18** | `UI-4.5` | `ADVARSEL` | `js/campaign-core.js:1520-1549` | `calculateStars()` mangler TBR-loft (`< 4,0` / `< 3,0 mmol/L`) og belønner op til 14 % hypo med 2★ | ❌ ÅBEN |
-| **U-19** | `UI-4.3.1..2` + `4.4` | `ADVARSEL` | `docs/INTENDED-PURPOSE.md:19, 25`, `index.html:430-590`, `js/i18n.js:268, 693` | Offentlig Debug/klinisk ISF står i spænding med `INTENDED-PURPOSE.md`; `"farligt lavt"` ved `< 4,0` og imperativ `kit.ketone.title` | ⚠️ DELVIST (lokalt 2026-12-23) |
+| **U-19** | `UI-4.3.1..2` + `4.4` | `ADVARSEL` | `docs/INTENDED-PURPOSE.md:19, 25`, `index.html:430-590`, `js/i18n.js:268, 693` | Offentlig Debug/klinisk ISF står i spænding med `INTENDED-PURPOSE.md`; `"farligt lavt"` ved `< 4,0` og imperativ `kit.ketone.title` | ✅ FIKSET (lokalt 2026-12-25) |
 | **U-20** | `UI-5.1` | `ADVARSEL` | `js/i18n.js:1014, 1994`, `tests/check-text-sync.sh:104` | 2 manglende engelske nøgler (`m.settings.cgm.help`, `m.settings.music`) skjult af linjestarts-regex i `check-text-sync.sh` | ✅ FIKSET (lokalt 2026-12-23) |
 | **U-21** | `UI-5.2` | `ADVARSEL` | `js/i18n.js:266, 1253`, `js/main.js:1836-1845`, `js/foods.js:206` | `#kitDextroButton`-tooltip lover `3g (12 kcal)`, men knappen giver `10 g (40 kcal)` | ✅ FIKSET (lokalt 2026-12-23) |
 | **U-22** | `UI-5.3` + `5.4` | `ADVARSEL` | `index.html:991`, `mobile/index.html:94`, `js/main.js`, `js/ui.js`, `js/editor.js`, `js/simulator.js`, `mobile/mobile.js` | `#iobUnit` skifter aldrig til `'U'`, hardcodede DA/EN-strenge i tids-/graf-/editor-UI og `pt.x`/`pt.y`-fejl i `_eventLayout` | ✅ FIKSET (lokalt 2026-12-25) |
-| **U-23** | `UI-3.6` | `NOTE` | `mobile/index.html:26-34`, `mobile/mobile.js:15-23` | Forældede `"engine is NOT wired yet"`-topkommentarer i mobilfilerne | ❌ ÅBEN |
-| **U-24** | `UI-4.3.3` | `NOTE` | `js/i18n.js:2108-2109`, `js/campaign-core.js:1601` | Ubrugte rå `{icr}` og `{isf}`-felter i `bgVars()` og `buildIntroDescriptor()` | ❌ ÅBEN |
-| **U-25** | `UI-5.7` | `NOTE` | `js/ui.js:541-568`, `js/main.js:1901-1914`, projektroden | Død `updateGlucagonCooldownUI()`, ufuldstændig `debugClearAll` og løse PNG-/`.tmp`-filer | ❌ ÅBEN |
-| **D-01** | `SA-04` | `KRITISK` | `docs/MODEL-IMPLEMENTATION.md:3390-3419, 3445-3448` | 3 opdigtede førsteforfattere (`Kudva`, `Agianniotis`, `Ajmera`), sammenblandet Donga 2010, Dalla Man 2007/2025 og Bengtsen-note | ❌ ÅBEN |
-| **D-02** | `SA-05` | `KRITISK` | `docs/MODEL-IMPLEMENTATION.md:891, 898-902, 929-936` | Forkerte PMID'er (`3678950`, `11310927`) og tilbagekaldte splanchniske procenttal i §5 | ❌ ÅBEN |
-| **D-03** | `SA-06` | `KRITISK` | `docs/MODEL-IMPLEMENTATION.md:3041-3045, 3167-3180` | 7 korrupte §13-referencer/PMID'er og reciprok procentfejl (`86 %` hurtigere -> `46 %` langsommere, ikke `86 %`) | ❌ ÅBEN |
-| **D-04** | `SA-07` | `KRITISK` | `docs/MODEL-IMPLEMENTATION.md:2170-2253, 2427, 3273-3274` | `"Sohag 2022"` (= bynavn for Hegab 2022), ikke-eksisterende `Carstensen 1994`/`Rasmussen 2014`/`Sherwin 2019` og hjerneglykogenfejl | ❌ ÅBEN |
-| **D-05** | `SA-08` | `KRITISK` | `docs/BG-SCIENCE.md:2417`, `docs/MODEL-IMPLEMENTATION.md:269-288` | Dødt krydslink `MODEL-IMPLEMENTATION.md#glucotoxicity` og manglende afsnit + §1-række for glukotoksicitet | ❌ ÅBEN |
-| **D-06** | `F12` | `ADVARSEL` | `docs/MODEL-IMPLEMENTATION.md:258, 284, 514, 1338, 2036, 3048`, `js/simulator.js:693` | 7 kode-mod-doc-fejl (pr.-bolus `tau_I`, `S_IE` i `L/mU`, CGM-støj, `currentISF`/`2,5×` loft, `E2`, `exerciseHepaticDrive`, `derivatives()`) | ❌ ÅBEN |
-| **D-07** | `SA-10` | `ADVARSEL` | `docs/MODEL-IMPLEMENTATION.md:807, 865, 1176, 1254, 1376, 1870, 3345` | `"Calibrated against"`-overpåstande (`hyperMod` `0 %` ved 8 vs. 4 mmol/L, Paterson/Wolpert/ketoner, Romijn 1993 CHO vs. glykogen) | ❌ ÅBEN |
-| **D-08** | `UI-5.5.2` | `ADVARSEL` | `index.html:1258, 1412` vs. `js/physiology-engine.js:619` | Hjælp-popup angiver `0–100 g` leverglykogen mod motorens `0–120 g` | ❌ ÅBEN |
-| **D-09** | `F13` | `NOTE` | `docs/MODEL-API.md:147-166, 203-210, 239-255` | `MODEL-API.md` mangler 4 offentlige metoder, har forældet `D1/D2`-pipeline og udelader danske `'Lav'/'Medium'/'Høj'`-krav | ❌ ÅBEN |
-| **D-10** | `UI-5.6` | `NOTE` | `index.html:440-585`, `physiology-dashboard.html:214-316` | Alle 29 debug-links og dashboardets `data-section`-ankre peger på ikke-eksisterende `#ankre` i `MODEL-IMPLEMENTATION.md` | ❌ ÅBEN |
-| **S-01** | `SA-01` | `KRITISK` | `docs/BG-SCIENCE.md:738, 771, 773` | Glargin U300 (2015), M1 og pædiatrisk T1D lispro `~2×` tilskrives fejlagtigt T2D-single-dose-reviewet `Evans 2011` | ❌ ÅBEN |
-| **S-02** | `SA-02` | `KRITISK` | `docs/BG-SCIENCE.md:2027` | Biokemisk fejl i §23: `"AMPK-mediated phosphoinositide signalling suppresses acetyl-CoA carboxylase"` | ❌ ÅBEN |
-| **S-03** | `SA-03` | `KRITISK` | `docs/BG-SCIENCE.md:1669` | Opdigtet pladsholder-reference (`Apperley & Ng 2019`) med generisk PubMed-søge-URL | ❌ ÅBEN |
+| **U-23** | `UI-3.6` | `NOTE` | `mobile/index.html:26-34`, `mobile/mobile.js:15-23` | Forældede `"engine is NOT wired yet"`-topkommentarer i mobilfilerne | ⚠️ DELVIST (lokalt 2026-12-27 — `mobile.js` rettet; `mobile/index.html` udestår) |
+| **U-24** | `UI-4.3.3` | `NOTE` | `js/i18n.js:2108-2109`, `js/campaign-core.js:1601` | Ubrugte rå `{icr}` og `{isf}`-felter i `bgVars()` og `buildIntroDescriptor()` | ✅ FIKSET (lokalt 2026-12-27) |
+| **U-25** | `UI-5.7` | `NOTE` | `js/ui.js:541-568`, `js/main.js:1901-1914`, projektroden | Død `updateGlucagonCooldownUI()`, ufuldstændig `debugClearAll` og løse PNG-/`.tmp`-filer | ✅ FIKSET (lokalt 2026-12-27) |
+| **D-01** | `SA-04` | `KRITISK` | `docs/MODEL-IMPLEMENTATION.md:3390-3419, 3445-3448` | 3 opdigtede førsteforfattere (`Kudva`, `Agianniotis`, `Ajmera`), sammenblandet Donga 2010, Dalla Man 2007/2025 og Bengtsen-note | ✅ FIKSET (lokalt 2026-12-27) |
+| **D-02** | `SA-05` | `KRITISK` | `docs/MODEL-IMPLEMENTATION.md:891, 898-902, 929-936` | Forkerte PMID'er (`3678950`, `11310927`) og tilbagekaldte splanchniske procenttal i §5 | ✅ FIKSET (lokalt 2026-12-27) |
+| **D-03** | `SA-06` | `KRITISK` | `docs/MODEL-IMPLEMENTATION.md:3041-3045, 3167-3180` | 7 korrupte §13-referencer/PMID'er og reciprok procentfejl (`86 %` hurtigere -> `46 %` langsommere, ikke `86 %`) | ✅ FIKSET (lokalt 2026-12-27) |
+| **D-04** | `SA-07` | `KRITISK` | `docs/MODEL-IMPLEMENTATION.md:2170-2253, 2427, 3273-3274` | `"Sohag 2022"` (= bynavn for Hegab 2022), ikke-eksisterende `Carstensen 1994`/`Rasmussen 2014`/`Sherwin 2019` og hjerneglykogenfejl | ✅ FIKSET (lokalt 2026-12-27) |
+| **D-05** | `SA-08` | `KRITISK` | `docs/BG-SCIENCE.md:2417`, `docs/MODEL-IMPLEMENTATION.md:269-288` | Dødt krydslink `MODEL-IMPLEMENTATION.md#glucotoxicity` og manglende afsnit + §1-række for glukotoksicitet | ✅ FIKSET (lokalt 2026-12-27) |
+| **D-06** | `F12` | `ADVARSEL` | `docs/MODEL-IMPLEMENTATION.md:258, 284, 514, 1338, 2036, 3048`, `js/simulator.js:693` | 7 kode-mod-doc-fejl (pr.-bolus `tau_I`, `S_IE` i `L/mU`, CGM-støj, `currentISF`/`2,5×` loft, `E2`, `exerciseHepaticDrive`, `derivatives()`) | ✅ FIKSET (lokalt 2026-12-27) |
+| **D-07** | `SA-10` | `ADVARSEL` | `docs/MODEL-IMPLEMENTATION.md:807, 865, 1176, 1254, 1376, 1870, 3345` | `"Calibrated against"`-overpåstande (`hyperMod` `0 %` ved 8 vs. 4 mmol/L, Paterson/Wolpert/ketoner, Romijn 1993 CHO vs. glykogen) | ✅ FIKSET (lokalt 2026-12-27) |
+| **D-08** | `UI-5.5.2` | `ADVARSEL` | `index.html:1258, 1412` vs. `js/physiology-engine.js:619` | Hjælp-popup angiver `0–100 g` leverglykogen mod motorens `0–120 g` | ✅ FIKSET (commit `d70c7d9`) |
+| **D-09** | `F13` | `NOTE` | `docs/MODEL-API.md:147-166, 203-210, 239-255` | `MODEL-API.md` mangler 4 offentlige metoder, har forældet `D1/D2`-pipeline og udelader danske `'Lav'/'Medium'/'Høj'`-krav | ✅ FIKSET (lokalt 2026-12-27) |
+| **D-10** | `UI-5.6` | `NOTE` | `index.html:440-585`, `physiology-dashboard.html:214-316` | Alle 29 debug-links og dashboardets `data-section`-ankre peger på ikke-eksisterende `#ankre` i `MODEL-IMPLEMENTATION.md` | ✅ FIKSET (lokalt 2026-12-27) |
+| **S-01** | `SA-01` | `KRITISK` | `docs/BG-SCIENCE.md:738, 771, 773` | Glargin U300 (2015), M1 og pædiatrisk T1D lispro `~2×` tilskrives fejlagtigt T2D-single-dose-reviewet `Evans 2011` | ✅ FIKSET (lokalt 2026-12-27) |
+| **S-02** | `SA-02` | `KRITISK` | `docs/BG-SCIENCE.md:2027` | Biokemisk fejl i §23: `"AMPK-mediated phosphoinositide signalling suppresses acetyl-CoA carboxylase"` | ✅ FIKSET (lokalt 2026-12-27) |
+| **S-03** | `SA-03` | `KRITISK` | `docs/BG-SCIENCE.md:1669` | Opdigtet pladsholder-reference (`Apperley & Ng 2019`) med generisk PubMed-søge-URL | ✅ FIKSET (lokalt 2026-12-27) |
 | **S-04** | `SA-09` | `KRITISK` | `docs/references/SOURCES.md:1-171` | `SOURCES.md` dækker kun 29 af 273 filer og har 11 forkerte PMID/DOI/fil-koblinger | ❌ ÅBEN |
 | **S-05** | `SA-11` | `ADVARSEL` | `docs/BG-SCIENCE.md:107, 174, 400, 840, 1486, 2029, 2061` | 7 uciterede mekanistiske og kvantitative passager i §§1, 2, 5, 8, 15 og 23 | ❌ ÅBEN |
 | **S-06** | `SA-12` | `ADVARSEL` | `docs/BG-SCIENCE.md:497, 1690, 1956-1958, 2321` | Manglende inline-forbehold ved raske/celle-ekstrapolationer og abstract-tal i §§5, 18, 22 og 26 | ❌ ÅBEN |
 | **S-07** | `SA-13` | `ADVARSEL` | `docs/BG-SCIENCE.md` §§1, 5, 7, 8, 23, 25 | 10 inline-citater mangler i kapitlernes egne litteraturlister | ❌ ÅBEN |
 | **S-08** | `SA-14` | `ADVARSEL` | `docs/BG-SCIENCE.md:228, 1027, 1133, 1231, 1671, 1739, 1941` | Misvisende eller manglende `*Implementation:*`-footere (bl.a. infektion -> `#ffa-resistance`, klima -> `#activity`, manglende `#haaf`/`#sleep`) | ❌ ÅBEN |
-| **S-09** | `SA-15` | `ADVARSEL` | `docs/BG-SCIENCE.md:2510-2674` | 13 rå `==...==`-markeringer i §§28–29 | ❌ ÅBEN |
+| **S-09** | `SA-15` | `ADVARSEL` | `docs/BG-SCIENCE.md:2510-2674` | 13 rå `==...==`-markeringer i §§28–29 | ✅ FIKSET (lokalt 2026-12-27) |
 | **S-10** | `SA-16` | `ADVARSEL` | `docs/references/Pascoe_2023...html`, `_identity-warnings.md` | `Pascoe_2023...html` (= Hamasaki 2023) mangler i `_identity-warnings.md`; defekt 1,8 KB `Mergenthaler.pdf` og 21 filnavnsafvigelser | ❌ ÅBEN |
 | **S-11** | `SA-17` | `ADVARSEL` | `docs/references/_paywalled-wishlist.txt:1-1873` | 92 ikke-ASCII-linjer (inkl. mojibake `Ã…BEN`, `â€”`) og 59 utidssvarende `PAYWALL`-statuslinjer | ❌ ÅBEN |
 | **S-12** | `SA-18` | `ADVARSEL` | `docs/references/` vs. `docs/BG-SCIENCE.md` §§2, 8, 9, 20, 25 | 9 allerede hjemtagne T1D-primærstudier (bl.a. T1DEXI 2023, Romeres 2020, Pemberton 2025, Lahouel 2026) mangler i `BG-SCIENCE.md` | ❌ ÅBEN |
 | **S-13** | `SA-19` | `ADVARSEL` | `docs/BG-SCIENCE.md` & `docs/references/` | 6 prioriterede T1D-litteraturhuller (1–15 min gang, hvile-clamps, måltidstracere, natopvågninger, akut-glukagon PK/PD, muskel-glukotoksicitet) | ❌ ÅBEN |
-| **S-14** | `SA-20` | `ADVARSEL` | `docs/BG-SCIENCE.md:1260, 1284, 1321, 1346` | Uescapede `(20)`-parenteser i Markdown-URL og uforklaret DNB-redirect | ❌ ÅBEN |
+| **S-14** | `SA-20` | `ADVARSEL` | `docs/BG-SCIENCE.md:1260, 1284, 1321, 1346` | Uescapede `(20)`-parenteser i Markdown-URL og uforklaret DNB-redirect | ✅ FIKSET (lokalt 2026-12-27) |
 | **S-15** | `SA-21` | `NOTE` | `docs/BG-SCIENCE.md` (16 kapitler) | 89 ubrugte ("orphan") referencer i kapitelbibliografier inkl. sulfonylurinstof-forgiftning i §24 | ❌ ÅBEN |
 | **S-16** | `SA-22` | `NOTE` | `docs/BG-SCIENCE.md:228, 1161, 1301, 2315, 2329` | Enkelte tilbageværende metaforer (`master switch`, `glucose-raising engine`, `tonic brake`, `fuel`, `buffer`) | ❌ ÅBEN |
 | **S-17** | `SA-23` | `NOTE` | `docs/BG-SCIENCE.md` §§1–30 | Uensartet kapitelstruktur (9/30 har fuld syntesetabel), blandede tankestreger og enkelte manglende førstegangs-glosser | ❌ ÅBEN |
@@ -818,8 +814,12 @@ Alle overlap mellem de tre del-audits er forenet under ét kanonisk ID, så inte
 
 ### 5.3 Samlet status-opsummering
 
-- **✅ FIKSET (lokalt 2026-12-23 til 2026-12-25, ikke pushet):** `28` fund (`P-01`, `P-02`, `P-03`, `P-04`, `P-05`, `P-06`, `P-07`, `P-08`, `P-09`, `P-11`, `P-13`, `U-01`, `U-02`, `U-03`, `U-04`, `U-05`, `U-06`, `U-07`, `U-09`, `U-10`, `U-11`, `U-12`, `U-14`, `U-17`, `U-19`, `U-20`, `U-21`, `U-22`)
-- **⚠️ DELVIST:** `0` fund (alle 7 delvist løste fund fra 2026-12-23 er nu lukket)
-- **❌ ÅBEN:** `37` fund (herunder fysiologiske/produktmæssige valg `P-10`, `P-12`, `U-08`, `U-13`, `U-15`, `U-16`, `U-18` samt dokumentations-/kildeoprydning `D-01`–`D-10` og `S-01`–`S-17`)
+- **✅ FIKSET (lokalt 2026-12-23 til 2026-12-27, delvist i `d70c7d9`/`58e0848`):** `45` fund
+  - Tidligere lukket (`28`): `P-01`, `P-02`, `P-03` *(del b -> `TODO #55`)*, `P-04`, `P-05`, `P-06`, `P-07`, `P-08`, `P-09`, `P-11`, `P-13`, `U-01`, `U-02`, `U-03`, `U-04`, `U-05`, `U-06`, `U-07`, `U-09`, `U-10`, `U-11`, `U-12`, `U-14`, `U-17`, `U-19`, `U-20`, `U-21`, `U-22`
+  - Lukket 2026-12-27 (`17`): `U-24`, `U-25` (Pakke 2a), `D-08` (commit `d70c7d9`), `D-01`–`D-07`, `D-09`, `D-10`, `S-01`–`S-03`, `S-09`, `S-14` (Pakke 2b)
+- **⚠️ DELVIST:** `2` fund (`U-08`: `endTour()`-sløjfen rettet, midt-spil `#cgm-hero`/pause/lyd-konflikt resterer; `U-23`: `mobile/mobile.js` rettet, `mobile/index.html:26-34` afventer koordinator)
+- **❌ ÅBEN:** `18` fund
+  - Spil/fysiologi (`6`): `P-10`, `P-12`, `U-13` *(afslapning fjernet fra modellen)*, `U-15`, `U-16`, `U-18`
+  - Videnskabelige kilder/arkiv (`12`): `S-04`, `S-05`, `S-06`, `S-07`, `S-08`, `S-10`, `S-11`, `S-12`, `S-13`, `S-15`, `S-16`, `S-17`
 - **⚠️ BY DESIGN:** `0` nye fund (kendte bevidste forenklinger fra 2026-12-18 er holdt som baseline i resuméet)
-- **Verificerede tests (2026-12-23):** `simulation.test.js` 197/197 OK · `physiology-engine-api.test.js` 37/37 OK · `exercise-conservation.test.js` 26/26 OK · `scientific-audit.test.cjs` 18/18 OK · `cgm-low-alarm.test.cjs` 9/9 OK · `activity-restore.test.cjs` 12/12 OK · `check-version-history.js` OK · `check-intended-purpose-text.js` OK · `I18N.da = I18N.en` (927 = 927 nøgler). `run-physiology-regression.js` viser bevidst bit-afvigelse i 2 af 7 golden-master-traces (`basal-24h`, `cgm-noise`) pga. `P-01`-rettelsen af det tidligere underdoserede midnatsdepot; golden-master-filerne er ikke overskrevet.
+- **Kontrol (2026-12-27):** `check-anchors.cjs` bekræfter `0` manglende `#ankre` på tværs af `index.html` (`12`), `physiology-dashboard.html` (`21`) og `docs/BG-SCIENCE.md` (`12`) mod `docs/MODEL-IMPLEMENTATION.md` (`35` `<a id="..."></a>`-ankre). Ingen nye uprøvede eksterne `https://`-links er indsat.

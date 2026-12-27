@@ -1,4 +1,4 @@
-<!-- doc-version: 2026-12-18-v1 -->
+<!-- doc-version: 2026-12-27-v1 -->
 # Physiology engine API
 
 This document describes the API surface of `js/physiology-engine.js`.
@@ -142,27 +142,33 @@ const { state, events } = engine.step(simMinutes, {
 `step()` does the following in order (the ordering invariants are critical and preserved 1:1):
 
 1. **Time bookkeeping:** advances `totalSimMinutes`, `timeInMinutes`, `day` and
-   `totalKcalBurnedBase` (resting kcal).
+   `totalKcalBurnedBase` (resting kcal), and processes day/sleep clock transitions
+   (`_processSleepCrossings()`, including midnight `regenerateDawn()` and 07:00
+   `applySleepDebt()`).
 2. **`_prepInsulinRates()`** — basal trapezoid rate, direct bolus deposition, rapid IOB.
-3. **`_prepStepInputs(simMinutes)`** — carb rate into Hovorka D1/D2 (step-overlap
-   weighted), COB, heart rate (gliding toward the activity target, hypo-reduced), exercise
-   exercise-specific hepatic-drive rates, calorie/time accumulation and auto-stop
-   (fixed duration or the 4 h limit → `stopActivity()` +
-   `exercise-max-duration` event). Sets
-   `hovorka.insulinRate/carbRate/heartRate/exerciseInput`.
-4. **`_runSubstepLoop(...)`** — the substep integration (dt ≤ 1 min): stress hormones,
-   food drip, fat/protein/FFA BEFORE `hovorka.step()` (plasma clamp before/after),
-   ketones/muscle glycogen/glucagon AFTER, `trueBG` refresh + damage accumulators last.
-   `onSample(sample)` is called ~1/min with graph data (the engine does not own the graph
-   history).
+3. **`_prepStepInputs(simMinutes)`** — synchronized gastric/intake preparation for
+   profile-specific `carbPools` (replacing the legacy single `D1/D2` `carbRate`), COB,
+   heart rate (gliding toward the activity target, hypo-reduced), `exerciseInput`,
+   exercise-specific hepatic-drive rates, and calorie/time accumulation. Auto-stop
+   (fixed duration or the 4 h limit) triggers `stopActivity()` and emits
+   `exercise-max-duration` **after** the substep loop (or at the scheduled end).
+4. **`_runSubstepLoop(...)`** — the substep integration (`dt ≤ 1` min): stress
+   hormones, `_accrueAwakeSleepLoss()` (during active night exercise), food drip,
+   fat/protein/FFA BEFORE `hovorka.step()` (plasma clamp before/after),
+   ketones/muscle glycogen/glucagon/glucotoxicity AFTER, `trueBG` refresh,
+   `_assertFiniteCoreState()`, and damage accumulators last. `onSample(sample)` is
+   called ~1/min with graph data (the engine does not own the graph history).
 5. **`_recomputePostStepIOB()`** — `iob`/`displayIOB` from the post-ODE state.
 6. **`_sampleCgm()`** — sample on the first step, then on a five-minute schedule
    anchored to that step. Fractional steps may delay an individual sample until
    the next step. Subsequent deadlines retain the original cadence. Each sample
    checks sensor status and, when active, calls `_computeCgmBG()`
-   (interstitial + noise + drift + jumps + compression), emits `cgm-sample`.
+   (interstitial + noise + drift + jumps + compression), and emits `cgm-sample`
+   with `{ time, cgmBG, trueBG, active }`.
 7. **`_emitClinicalEvents()`** — only if `clinicalEvents` is enabled: edge-triggered
    clinical events (glucose/ketones/acidosis/brain energy). Draws no RNG.
+8. *(Facade-side)* `_updateWeightChange()` runs in `Simulator._postStep()` when
+   calorie/weight tracking is enabled.
 
 `events` is a copy of the engine event buffer (same as `peekEvents()`); call
 `consumeEvents()` to drain it. `state` is `getState()` (see Read API).
@@ -202,11 +208,15 @@ All interventions follow the same pattern: one object with named fields.
 
 ```js
 engine.addFood({ carbs, protein, fat, weight, eatTimeMin, carbParams, icon }); // → bool (false if stomach full)
-engine.addRapidInsulin({ units });                          // rapid-acting bolus
-engine.addBasalInsulin({ units, injectionTime, silent });   // long-acting basal
-engine.startActivity({ type, intensity, durationMin, typeDef }); // → bool
+engine.addRapidInsulin({ units });                          // rapid-acting bolus (units > 0 required)
+engine.addBasalInsulin({ units, injectionTime, silent });   // long-acting basal (units > 0 required)
+engine.startActivity({ type, intensity, durationMin, typeDef }); // → bool ('Lav'|'Medium'|'Høj')
 engine.stopActivity();
-engine.useGlucagon();                                       // → actualRelease_g (limited by liver glycogen)
+engine.useGlucagon();                                       // → actualRelease_g (capped by liver glycogen)
+engine.addAcuteStress(amount);                              // amount in [0, 0.4] → bool
+engine.addChronicStress(amount);                            // amount in [0, 1.5] (pending pool) → bool
+engine.startCgmSelfTest(durationMinutes = 20);              // temporary 'checking' sensor state
+engine.startCgmSensorLoss(offlineMinutes = 45, warmupMinutes = 60); // 'offline' → 'warmup' → 'active'
 ```
 
 `carbParams` separates gastric composition from downstream appearance:
@@ -237,10 +247,11 @@ different downstream time throws a `RangeError` before the meal is accepted.
 Different profiles share gastric emptying but retain their own downstream times.
 
 `startActivity`: if `typeDef` is omitted, `type` is looked up in the engine's built-in
-default catalog `ENGINE_DEFAULT_ACTIVITIES` (`cardio`, `styrke`, `blandet`, `afslapning`;
-intensities `Lav`/`Medium`/`Høj`), so a standalone caller need not know the `typeDef`
-contract. The game facade always passes the game's `AKTIVITETSTYPER[type]` and therefore
-never touches the catalog.
+default catalog `ENGINE_DEFAULT_ACTIVITIES` (`'cardio' | 'styrke' | 'blandet'`).
+**Important:** `intensity` requires the **Danish** enum strings `'Lav' | 'Medium' | 'Høj'`
+(English names such as `'Low'` or `'High'` silently return `false`). Passing `durationMin: 0`
+throws a `RangeError`; use `null`/`undefined` for an open-ended session. The game facade always
+passes the game's `AKTIVITETSTYPER[type]` and therefore never touches the default catalog.
 
 `addFood`/`addRapidInsulin`/`startActivity` accept an optional `onAccept` callback (called
 after the rejection gate, before side effects) which the game facade uses to insert its
@@ -557,7 +568,7 @@ const result = engine.runScenario([
 ```
 
 `startActivity` events use `event.typeDef` if given, otherwise `activityType` is looked up
-in the engine's default catalog (cardio/styrke/blandet/afslapning); if the type is unknown
+in the engine's default catalog (`cardio`/`styrke`/`blandet`); if the type is unknown
 and no `typeDef` is given, an error is thrown (lab safety). `runScenario` still throws if
 no runner is registered — `attachScenarioRunner`/`attachDefaultRunner` are both explicit.
 

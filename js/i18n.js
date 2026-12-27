@@ -2113,8 +2113,6 @@ function bgVars() {
         threshold: displayBG(2.5), // Hypo threshold
         floor: displayBG(4.0),     // 0-points lower bound
         ceil: displayBG(14.0),     // 0-points upper bound
-        icr: game ? game.ICR : '?',
-        isf: game ? game.ISF : '?',
     };
 }
 

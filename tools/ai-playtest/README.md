@@ -1,12 +1,13 @@
 # Blinde playtests af PC-prototypen
 
-Åbn `beginner-preview.html` for at prøve de 16 baner. Den manuelle forhåndsvisning har en menu til at springe til en bane. I standardblindtesten starter spilleren i bane 1 og går videre via spillets egne knapper.
+Åbn `beginner-preview.html` for at prøve de 16 baner i den ældre prototype (`--app preview`, default). Brug `--app main` for at teste hovedspillet `index.html` (10 baner, desktop-tilstand via `?t1d_platform=desktop` og lokal `localStorage`-markør, så mobil-redirect ikke aktiveres). Brug `--suite personas10` for de 10 unikke personaer (`p01-1..p10-1`, inkl. Kasper 21 år og Hanne 52 år). Den eksisterende `default`-suite (`8` personaer + `2` gentagelser) er uændret.
 
-Kør kommandoerne fra spilmappen. Testkørslen serverer selv en afgrænset PC-prototype på en midlertidig loopback-port. Installér de normale browserafhængigheder med `npm ci` og `npx playwright install chromium`, hvis de mangler. Sæt eventuelt `PLAYTEST_BROWSER_PATH` til stien til en lokal Chrome eller Edge.
+Kør kommandoerne fra spilmappen. Testkørslen serverer selv det valgte mål på en midlertidig loopback-port. Installér de normale browserafhængigheder med `npm ci` og `npx playwright install chromium`, hvis de mangler. Sæt eventuelt `PLAYTEST_BROWSER_PATH` til stien til en lokal Chrome eller Edge.
 
 ```powershell
 node --test tools/ai-playtest/runner.test.mjs
 node tools/ai-playtest/runner.mjs --mode scripted --cases p01-1,p06-1 --output tests/playwright/ai-smoke-local
+node tools/ai-playtest/runner.mjs --app main --suite personas10 --mode scripted --cases p09-1,p10-1 --output tests/playwright/ai-main-smoke
 ```
 
 Det scriptede forsøg verificerer browserkæden og rapportformatet. Det afgiver ingen AI-feedback. Angiv eventuelt `--script` med en JSON-liste af tilladte handlinger for en reproducerbar browsergang.

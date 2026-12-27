@@ -211,8 +211,8 @@
             <div class="graph-label">
                 <span class="fold-chevron">&#9662;</span>
                 <span data-key="bg">Blood glucose (mmol/L)</span>
-                <span class="legend-item" data-series="0" data-section="#3-glucose--the-bodys-fuel" title="True blood glucose — the actual physiological value."><span class="legend-dot" style="background:#ef4444"></span><span data-key="trueBg">True BG</span></span>
-                <span class="legend-item" data-series="1" data-section="#12-cgm-simulation--the-sensors-limitations" title="CGM reading — delayed ~10 min, with sensor noise and drift."><span class="legend-dot" style="background:#3b82f6"></span>CGM</span>
+                <span class="legend-item" data-series="0" data-section="#glucose" title="True blood glucose — the actual physiological value."><span class="legend-dot" style="background:#ef4444"></span><span data-key="trueBg">True BG</span></span>
+                <span class="legend-item" data-series="1" data-section="#cgm" title="CGM reading — delayed ~10 min, with sensor noise and drift."><span class="legend-dot" style="background:#3b82f6"></span>CGM</span>
             </div>
             <canvas id="graph-bg"></canvas>
         </div>
@@ -222,10 +222,10 @@
             <div class="graph-label">
                 <span class="fold-chevron">&#9662;</span>
                 <span data-key="iob">Insulin on board</span>
-                <span class="legend-item" data-series="0" data-section="#iob--insulin-on-board" title="Bolus IOB (U). Remaining active rapid insulin from injections. Peak 1-2h, duration 3-5h."><span class="legend-dot" style="background:#0d9488"></span><span data-key="bolusIOB">Bolus IOB (U)</span></span>
+                <span class="legend-item" data-series="0" data-section="#iob" title="Bolus IOB (U). Remaining active rapid insulin from injections. Peak 1-2h, duration 3-5h."><span class="legend-dot" style="background:#0d9488"></span><span data-key="bolusIOB">Bolus IOB (U)</span></span>
                 <span style="flex:1"></span>
-                <span class="legend-item" data-series="r0" data-section="#how-does-insulin-work-in-the-model" title="Rapid plasma insulin (mU). Classic PK curve — rises gradually, peaks ~55 min."><span class="legend-dot" style="background:#8b5cf6"></span><span data-key="rapidIAN">Rapid IAN</span> &rarr;</span>
-                <span class="legend-item" data-series="r1" data-section="#rapid-acting-vs-long-acting-insulin" title="Basal plasma insulin level (mU). Steady-state from long-acting insulin."><span class="legend-dot" style="background:#3b82f6"></span><span data-key="basalIAN">Basal IAN</span> &rarr;</span>
+                <span class="legend-item" data-series="r0" data-section="#insulin-action" title="Rapid plasma insulin (mU). Classic PK curve — rises gradually, peaks ~55 min."><span class="legend-dot" style="background:#8b5cf6"></span><span data-key="rapidIAN">Rapid IAN</span> &rarr;</span>
+                <span class="legend-item" data-series="r1" data-section="#insulin-cascades" title="Basal plasma insulin level (mU). Steady-state from long-acting insulin."><span class="legend-dot" style="background:#3b82f6"></span><span data-key="basalIAN">Basal IAN</span> &rarr;</span>
             </div>
             <canvas id="graph-iob"></canvas>
         </div>
@@ -235,9 +235,9 @@
             <div class="graph-label">
                 <span class="fold-chevron">&#9662;</span>
                 <span data-key="insulinRates">Insulin rates & plasma</span>
-                <span class="legend-item" data-series="0" data-section="#rapid-acting-vs-long-acting-insulin" title="Basal insulin delivery rate (U/h). Long-acting background insulin."><span class="legend-dot" style="background:#2563eb"></span><span data-key="basalRate">Basal (U/h)</span></span>
+                <span class="legend-item" data-series="0" data-section="#insulin-cascades" title="Basal insulin delivery rate (U/h). Long-acting background insulin."><span class="legend-dot" style="background:#2563eb"></span><span data-key="basalRate">Basal (U/h)</span></span>
                 <span style="flex:1"></span>
-                <span class="legend-item" data-series="r0" data-section="#how-does-insulin-work-in-the-model" title="Plasma insulin concentration (mU/L). Drives glucose uptake and EGP suppression."><span class="legend-dot" style="background:#8b5cf6"></span><span data-key="plasmaI">Plasma (mU/L)</span> &rarr;</span>
+                <span class="legend-item" data-series="r0" data-section="#insulin-action" title="Plasma insulin concentration (mU/L). Drives glucose uptake and EGP suppression."><span class="legend-dot" style="background:#8b5cf6"></span><span data-key="plasmaI">Plasma (mU/L)</span> &rarr;</span>
             </div>
             <canvas id="graph-insulin-rates"></canvas>
         </div>
@@ -248,11 +248,11 @@
                 <span class="fold-chevron">&#9662;</span>
                 <span data-key="sensitivity">Insulin sensitivity</span>
                 <span class="legend-item" data-series="0" title="Effective ISF (mmol/L per U). The combined, final insulin sensitivity after all modifiers."><span class="legend-dot" style="background:#e2e8f0"></span><span data-key="effectiveISF">Effective ISF</span></span>
-                <span class="legend-item" data-series="1" data-section="#8-the-dawn-phenomenon-and-circadian-insulin-sensitivity" title="Circadian ISF modifier. 0.70 morning, 1.20 evening."><span class="legend-dot" style="background:#3b82f6"></span><span data-key="circadianISF">Circadian</span></span>
-                <span class="legend-item" data-series="2" data-section="#4-fat-and-protein----the-forgotten-macronutrients" title="FFA insulin resistance factor. Fat → reduced ISF."><span class="legend-dot" style="background:#eab308"></span><span data-key="ffaResist">FFA</span></span>
-                <span class="legend-item" data-series="3" data-section="#28-glucotoxicity--when-high-blood-sugar-causes-insulin-resistance" title="Glucotoxicity resistance. Sustained BG >10 → up to 40% ISF reduction."><span class="legend-dot" style="background:#ef4444"></span><span data-key="glucotoxResist">Glucotox</span></span>
-                <span class="legend-item" data-series="4" data-section="#two-layer-stress-system" title="Stress-driven insulin resistance. Cortisol impairs insulin signaling."><span class="legend-dot" style="background:#f97316"></span><span data-key="stressResist">Stress</span></span>
-                <span class="legend-item" data-series="5" data-section="#6-activity--four-activity-types-with-different-physiology" title="Exercise sensitivity multiplier. Increases insulin effect during/after exercise."><span class="legend-dot" style="background:#22c55e"></span><span data-key="exerciseFactor">Exercise</span></span>
+                <span class="legend-item" data-series="1" data-section="#dawn" title="Circadian ISF modifier. 0.70 morning, 1.20 evening."><span class="legend-dot" style="background:#3b82f6"></span><span data-key="circadianISF">Circadian</span></span>
+                <span class="legend-item" data-series="2" data-section="#ffa-resistance" title="FFA insulin resistance factor. Fat → reduced ISF."><span class="legend-dot" style="background:#eab308"></span><span data-key="ffaResist">FFA</span></span>
+                <span class="legend-item" data-series="3" data-section="#glucotoxicity" title="Glucotoxicity resistance. Sustained BG >10 → up to 28.6% ISF reduction (divisor ceiling 1.40)."><span class="legend-dot" style="background:#ef4444"></span><span data-key="glucotoxResist">Glucotox</span></span>
+                <span class="legend-item" data-series="4" data-section="#two-layer-stress" title="Stress-driven insulin resistance. Cortisol impairs insulin signaling."><span class="legend-dot" style="background:#f97316"></span><span data-key="stressResist">Stress</span></span>
+                <span class="legend-item" data-series="5" data-section="#activity" title="Exercise sensitivity multiplier. Increases insulin effect during/after exercise."><span class="legend-dot" style="background:#22c55e"></span><span data-key="exerciseFactor">Exercise</span></span>
             </div>
             <canvas id="graph-sensitivity"></canvas>
         </div>
@@ -263,8 +263,8 @@
                 <span class="fold-chevron">&#9662;</span>
                 <span data-key="food">Food absorption</span>
                 <span class="legend-item" data-series="0" data-section="#carbohydrate-absorption" title="Modelled systemic glucose appearance (UG), after separate gastric transfer and effective intestinal processing. This is not a measurement of total intestinal absorption."><span class="legend-dot" style="background:#f97316"></span><span data-key="carbs">Carbs</span></span>
-                <span class="legend-item" data-series="1" data-section="#protein-effect--glucagon-driven-hepatic-glucose-production" title="Protein → glucagon stimulation. Onset ~60-90 min, peak ~150-180 min."><span class="legend-dot" style="background:#92400e"></span>Protein</span>
-                <span class="legend-item" data-series="2" data-section="#ffa-induced-insulin-resistance--the-second-wave" title="Dietary FFA in blood. Fat absorption drives insulin resistance (peak 5-6h)."><span class="legend-dot" style="background:#eab308"></span>FFA</span>
+                <span class="legend-item" data-series="1" data-section="#protein-glucagon" title="Protein → glucagon stimulation. Onset ~60-90 min, peak ~150-180 min."><span class="legend-dot" style="background:#92400e"></span>Protein</span>
+                <span class="legend-item" data-series="2" data-section="#ffa-resistance" title="Dietary FFA in blood. Fat absorption drives insulin resistance (peak 5-6h)."><span class="legend-dot" style="background:#eab308"></span>FFA</span>
             </div>
             <canvas id="graph-food"></canvas>
         </div>
@@ -274,10 +274,10 @@
             <div class="graph-label">
                 <span class="fold-chevron">&#9662;</span>
                 <span data-key="stress">Stress hormones</span>
-                <span class="legend-item" data-series="0" data-section="#two-layer-stress-system" title="Acute stress (adrenaline/glucagon). t½ ~60 min. Drives rapid hepatic glucose release."><span class="legend-dot" style="background:#ef4444"></span><span data-key="acute">Acute</span></span>
-                <span class="legend-item" data-series="1" data-section="#two-layer-stress-system" title="Chronic stress (cortisol). t½ ~12h. Causes insulin resistance."><span class="legend-dot" style="background:#f97316"></span><span data-key="chronic">Chronic</span></span>
-                <span class="legend-item" data-series="2" data-section="#8-the-dawn-phenomenon-and-circadian-insulin-sensitivity" title="Circadian cortisol rhythm. Peaks 04-08 (dawn phenomenon)."><span class="legend-dot" style="background:#a855f7"></span><span data-key="circadianCortisol">Circadian</span></span>
-                <span class="legend-item" data-series="3" data-section="#counterregulation-in-t1d--why-is-it-so-weak" title="Counter-regulatory factor (0-1). Low = blunted hypo defense (HAAF)."><span class="legend-dot" style="background:#22c55e"></span><span data-key="counterreg">Counter-reg</span></span>
+                <span class="legend-item" data-series="0" data-section="#two-layer-stress" title="Acute stress (adrenaline/glucagon). t½ ~60 min. Drives rapid hepatic glucose release."><span class="legend-dot" style="background:#ef4444"></span><span data-key="acute">Acute</span></span>
+                <span class="legend-item" data-series="1" data-section="#two-layer-stress" title="Chronic stress (cortisol). t½ ~12h. Causes insulin resistance."><span class="legend-dot" style="background:#f97316"></span><span data-key="chronic">Chronic</span></span>
+                <span class="legend-item" data-series="2" data-section="#dawn" title="Circadian cortisol rhythm. Peaks 04-08 (dawn phenomenon)."><span class="legend-dot" style="background:#a855f7"></span><span data-key="circadianCortisol">Circadian</span></span>
+                <span class="legend-item" data-series="3" data-section="#counterregulation" title="Counter-regulatory factor (0-1). Low = blunted hypo defense (HAAF)."><span class="legend-dot" style="background:#22c55e"></span><span data-key="counterreg">Counter-reg</span></span>
                 <span class="legend-item" data-series="4" data-section="#exercise-hepatic-drive" title="Exercise hepatic drive (catecholamine/glucagon EGP rise during intense exercise)."><span class="legend-dot" style="background:#38bdf8"></span><span data-key="exHepatic">Ex. hepatic</span></span>
             </div>
             <canvas id="graph-stress"></canvas>
@@ -288,8 +288,8 @@
             <div class="graph-label">
                 <span class="fold-chevron">&#9662;</span>
                 <span data-key="liver">Liver & glycogen</span>
-                <span class="legend-item" data-series="0" data-section="#the-egp-formula--tug-of-war-between-insulin-and-stress-hormones" title="Hepatic glycogen pool (grams). Depleted by stress-driven glycogenolysis and exercise."><span class="legend-dot" style="background:#22c55e"></span><span data-key="glycogen">Glycogen (g)</span></span>
-                <span class="legend-item" data-series="1" data-section="#the-egp-formula--tug-of-war-between-insulin-and-stress-hormones" title="Endogenous Glucose Production. Liver glucose output driven by stress, suppressed by insulin."><span class="legend-dot" style="background:#f97316"></span>EGP</span>
+                <span class="legend-item" data-series="0" data-section="#egp-formula" title="Hepatic glycogen pool (grams). Depleted by stress-driven glycogenolysis and exercise."><span class="legend-dot" style="background:#22c55e"></span><span data-key="glycogen">Glycogen (g)</span></span>
+                <span class="legend-item" data-series="1" data-section="#egp-formula" title="Endogenous Glucose Production. Liver glucose output driven by stress, suppressed by insulin."><span class="legend-dot" style="background:#f97316"></span>EGP</span>
             </div>
             <canvas id="graph-liver"></canvas>
         </div>
@@ -299,9 +299,9 @@
             <div class="graph-label">
                 <span class="fold-chevron">&#9662;</span>
                 <span data-key="ketones">Ketones</span>
-                <span class="legend-item" data-series="0" data-section="#11-ketones-and-ketoacidosis-dka" title="Blood BHB. Driven by insulin deficiency → lipolysis → ketogenesis. DKA >3.0 mmol/L."><span class="legend-dot" style="background:#ef4444"></span>BHB (mmol/L)</span>
-                <span class="legend-item" data-series="1" data-section="#dka-as-a-game-over-condition--acidosis-load-model" title="Acidosis load (÷100). Accumulates when BHB >3.0. Game over at threshold."><span class="legend-dot" style="background:#991b1b"></span><span data-key="acidosis">Acidosis</span></span>
-                <span class="legend-item" data-series="2" data-section="#how-is-it-modeled-4" title="FFA from lipolysis. Driven by low plasma insulin. Feeds CPT-1 → ketone production."><span class="legend-dot" style="background:#f97316"></span><span data-key="ffalipolysis">FFA lipolysis</span></span>
+                <span class="legend-item" data-series="0" data-section="#ketones" title="Blood BHB. Driven by insulin deficiency → lipolysis → ketogenesis. DKA >3.0 mmol/L."><span class="legend-dot" style="background:#ef4444"></span>BHB (mmol/L)</span>
+                <span class="legend-item" data-series="1" data-section="#dka-acidosis" title="Acidosis load (÷100). Accumulates when BHB >3.0. Game over at threshold."><span class="legend-dot" style="background:#991b1b"></span><span data-key="acidosis">Acidosis</span></span>
+                <span class="legend-item" data-series="2" data-section="#ketones-model" title="FFA from lipolysis. Driven by low plasma insulin. Feeds CPT-1 → ketone production."><span class="legend-dot" style="background:#f97316"></span><span data-key="ffalipolysis">FFA lipolysis</span></span>
             </div>
             <canvas id="graph-ketones"></canvas>
         </div>
@@ -311,7 +311,7 @@
             <div class="graph-label">
                 <span class="fold-chevron">&#9662;</span>
                 <span data-key="heartrate">Heart rate & exercise</span>
-                <span class="legend-item" data-series="0" data-section="#the-exercise-model-e1-and-e2" title="E1: GLUT4-mediated glucose uptake. Active during exercise."><span class="legend-dot" style="background:#22c55e"></span>E1 (GLUT4)</span>
+                <span class="legend-item" data-series="0" data-section="#exercise-e1-e2" title="E1: GLUT4-mediated glucose uptake. Active during exercise."><span class="legend-dot" style="background:#22c55e"></span>E1 (GLUT4)</span>
                 <span class="legend-item" data-series="1" data-section="#post-exercise-insulin-sensitivity" title="PEIS fast: acute exercise-insulin synergy (t½ = 15 min)."><span class="legend-dot" style="background:#38bdf8"></span><span data-key="peisFast">PEIS fast</span></span>
                 <span class="legend-item" data-series="2" data-section="#post-exercise-insulin-sensitivity" title="PEIS early: glycogen-coupled insulin sensitivity (t½ = 4 h)."><span class="legend-dot" style="background:#3b82f6"></span><span data-key="peisEarly">PEIS early</span></span>
                 <span class="legend-item" data-series="3" data-section="#post-exercise-insulin-sensitivity" title="PEIS late: prolonged AS160 insulin sensitivity (t½ = 18 h)."><span class="legend-dot" style="background:#a855f7"></span><span data-key="peisLate">PEIS late</span></span>

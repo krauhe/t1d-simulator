@@ -1132,6 +1132,114 @@ test('2A & D-08: afslapning/yoga removed everywhere, i18n DA/EN parity intact, H
     assert.ok(html.includes('0–120 g at 70 kg'), 'EN Help must note weight-scaled liver glycogen at 70 kg');
 });
 
+test('U-08: completed intro tour outside a running game starts campaign instead of reopening welcome popup', () => {
+    const tourSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'welcome-tour.js'), 'utf8');
+    const endTourMatch = tourSrc.match(/function endTour\(options = \{\}\) \{[\s\S]*?\n    \}/);
+    assert.ok(endTourMatch, 'endTour(options = {}) must exist in js/welcome-tour.js');
+    const endTourFnBody = endTourMatch[0];
+
+    const runEndTour = (options, hasCallback, inGame) => {
+        const calls = [];
+        const stub = {
+            markCompleted: () => calls.push('markCompleted'),
+            stopStepAudio: () => {},
+            setTourMusicDucking: () => {},
+            clearAutoTimer: () => {},
+            renderTimer: null,
+            window: { clearTimeout: () => {} },
+            clearHighlight: () => {},
+            clearCgmDemo: () => {},
+            closeTourPanels: () => {},
+            panelBubblePositions: {},
+            tourDim: null,
+            tourLayer: null,
+            document: { body: { classList: { remove: () => {} } } },
+            activeSession: { inGame, resumeGameOnClose: false },
+            callbacks: hasCallback ? { onStartCampaign: (arg) => calls.push(['onStartCampaign', arg]) } : {},
+            finishSessionAndResume: () => calls.push('finishSessionAndResume'),
+            show: (arg) => calls.push(['show', arg]),
+        };
+        vm.runInNewContext(`${endTourFnBody}; endTour(${JSON.stringify(options)});`, stub);
+        return calls;
+    };
+
+    const completedCalls = runEndTour({ completed: true }, true, false);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(completedCalls.slice(1))), [['onStartCampaign', { fromInGame: false }]], 'completed tour must call onStartCampaign({ fromInGame: false })');
+
+    const skippedCalls = runEndTour({ completed: false }, true, false);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(skippedCalls.slice(1))), [['show', { force: true }]], 'aborted tour must reopen welcome popup');
+
+    const fallbackCalls = runEndTour({ completed: true }, false, false);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(fallbackCalls.slice(1))), [['show', { force: true }]], 'completed tour without callback must fall back to welcome popup');
+
+    const inGameCalls = runEndTour({ completed: true }, true, true);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(inGameCalls.slice(1))), ['finishSessionAndResume'], 'in-game tour must resume running game');
+
+    assert.ok(tourSrc.includes("skipBtn.addEventListener('click', () => endTour({ completed: false }))"), 'skip button must pass { completed: false }');
+    assert.ok(tourSrc.includes('endTour({ completed: true });'), 'advanceTour at final step must pass { completed: true }');
+    assert.ok(tourSrc.includes('endTour({ completed: false });'), 'Escape handler must pass { completed: false }');
+});
+
+test('D-06 #4, U-23, U-24 & U-25: doc comment, mobile header, unused icr/isf vars, dead cooldown helper, debugClearAll, and stray tmp files', () => {
+    const root = path.join(__dirname, '..');
+
+    // D-06 pkt. 4: glucotoxicity comment uses Hill n = 1.5
+    const simSrc = fs.readFileSync(path.join(root, 'js', 'simulator.js'), 'utf8');
+    assert.ok(simSrc.includes('57.6^1.5 / (57.6^1.5 + 50^1.5) = 0.5529'), 'simulator.js glucotox comment must show Hill n=1.5 calculation');
+    assert.ok(simSrc.includes('1.2211 → 18.1 % ISF-reduktion'), 'simulator.js glucotox comment must show 18.1% ISF reduction');
+    assert.ok(!simSrc.includes('sigmoid: 57.6 / (57.6 + 50) = 0.535'), 'stale n=1 glucotox calculation must be removed');
+
+    // U-23: mobile.js top comment reflects live engine, campaign, and DA/EN
+    const mobileSrc = fs.readFileSync(path.join(root, 'mobile', 'mobile.js'), 'utf8');
+    assert.ok(!mobileSrc.includes('STILL TODO: campaign mode + level select'), 'mobile.js header must not claim campaign mode is TODO');
+    assert.ok(!mobileSrc.includes('The mobile shell forces\n// Danish'), 'mobile.js header must not claim Danish-only');
+    assert.ok(!mobileSrc.includes('The mobile shell forces\r\n// Danish'), 'mobile.js header must not claim Danish-only (CRLF)');
+
+    // U-24: unused raw icr/isf removed from bgVars() and buildIntroDescriptor()
+    const i18nSrc = fs.readFileSync(path.join(root, 'js', 'i18n.js'), 'utf8');
+    const bgVarsMatch = i18nSrc.match(/function bgVars\(\) \{[\s\S]*?\n\}/);
+    assert.ok(bgVarsMatch, 'bgVars() must exist in js/i18n.js');
+    assert.ok(!/\b(?:icr|isf)\s*:/.test(bgVarsMatch[0]), 'bgVars() must not inject unused icr/isf');
+
+    const ccSrc = fs.readFileSync(path.join(root, 'js', 'campaign-core.js'), 'utf8');
+    const introMatch = ccSrc.match(/textVars:\s*Object\.assign\(bgVars\(\),\s*\{[\s\S]*?\}\)/);
+    assert.ok(introMatch, 'buildIntroDescriptor textVars must exist in js/campaign-core.js');
+    assert.ok(!/\bicr\s*:/.test(introMatch[0]), 'buildIntroDescriptor() must not inject unused icr');
+
+    // U-25: dead updateGlucagonCooldownUI removed, debugClearAll complete, .tmp files gone
+    const uiSrc = fs.readFileSync(path.join(root, 'js', 'ui.js'), 'utf8');
+    assert.ok(!uiSrc.includes('updateGlucagonCooldownUI'), 'dead updateGlucagonCooldownUI must be removed from js/ui.js');
+
+    const mainSrc = fs.readFileSync(path.join(root, 'js', 'main.js'), 'utf8');
+    const expectedKeys = [
+        't1dSimSettings',
+        't1dSimHighscores',
+        't1dSimHighscores_boxchallenge',
+        't1dSimHighscores_campaign',
+        'ddPlayerSignature',
+        'diabetesDystenProfile',
+        'disclaimerAccepted',
+        't1dSimCampaignProgress',
+        't1d_viewportNoticeShown',
+        't1d_platform',
+        't1dWelcomeTourShowOnStartup',
+        't1dWelcomeTourCompleted',
+        'vfxEnabled',
+        'physiologyEnabled',
+        't1dMobileOnboarded',
+        't1dMobileShowWelcome',
+        't1dMobileDisclaimerSeen',
+        't1dMobileFoodRecents',
+    ];
+    for (const key of expectedKeys) {
+        assert.ok(mainSrc.includes(`'${key}'`), `debugClearAll must remove '${key}'`);
+    }
+
+    assert.strictEqual(fs.existsSync(path.join(root, 'mobile', 'mobile.css.tmp.16424.97030f7abf61')), false, 'stale mobile.css.tmp file must be removed');
+    assert.strictEqual(fs.existsSync(path.join(root, 'style.css.tmp.19416.5e4da0a01c2e')), false, 'stale style.css.tmp file must be removed');
+    assert.strictEqual(fs.existsSync(path.join(root, 'style.css.tmp.20164.0a6f5f9d6eca')), false, 'stale style.css.tmp file must be removed');
+});
+
 console.log(`\n========================================`);
 console.log(`Result: ${passed}/${passed + failed} tests passed`);
 if (failed > 0) process.exit(1);

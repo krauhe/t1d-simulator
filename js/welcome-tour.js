@@ -694,7 +694,7 @@ const WelcomeTour = (() => {
         audioPauseBtn.addEventListener('click', toggleSpeechPause);
         voiceBtn.addEventListener('click', toggleVoice);
         replayBtn.addEventListener('click', replayCurrentStep);
-        skipBtn.addEventListener('click', endTour);
+        skipBtn.addEventListener('click', () => endTour({ completed: false }));
         backBtn.addEventListener('click', () => {
             clearAutoTimer();
             stopStepAudio();
@@ -1979,7 +1979,8 @@ const WelcomeTour = (() => {
         renderStep();
     }
 
-    function endTour() {
+    function endTour(options = {}) {
+        const completed = !!(options && options.completed);
         markCompleted();
         stopStepAudio();
         setTourMusicDucking(false);
@@ -1995,6 +1996,11 @@ const WelcomeTour = (() => {
 
         if (activeSession.inGame) {
             finishSessionAndResume();
+        } else if (completed && typeof callbacks.onStartCampaign === 'function') {
+            // Når hele rundturen er gennemført uden for et kørende spil, fortsætter
+            // vi direkte ind i kampagneflowet i stedet for at genåbne velkomstpopuppen.
+            activeSession = { inGame: false, resumeGameOnClose: false };
+            callbacks.onStartCampaign({ fromInGame: false });
         } else {
             show({ force: true });
         }
@@ -2008,7 +2014,7 @@ const WelcomeTour = (() => {
 
     function advanceTour() {
         if (tourIndex >= activeSteps.length - 1) {
-            endTour();
+            endTour({ completed: true });
             return;
         }
 
@@ -2022,11 +2028,11 @@ const WelcomeTour = (() => {
 
         const key = e.key;
 
-        // Escape ends the entire tour (same as the "End tour" button).
+        // Escape afbryder hele rundturen (samme sti som afbryd-knappen).
         if (key === 'Escape') {
             e.preventDefault();
             e.stopPropagation();
-            endTour();
+            endTour({ completed: false });
             return;
         }
 

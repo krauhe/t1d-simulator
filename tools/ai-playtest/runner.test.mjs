@@ -6,10 +6,11 @@ import { once } from 'node:events';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { test } from 'node:test';
-import { matrix } from './personas.mjs';
+import { matrix, personas10, personas10Matrix } from './personas.mjs';
 import { executeCodex, inspectCodexEvent } from './codex.mjs';
 import { createHandoff } from './handoff.mjs';
 import { parseTarget, playCase, safeAction } from './runner.mjs';
+import { servePreview } from './serve.mjs';
 
 test('test matrix and permitted action contract', () => {
   assert.equal(matrix.length, 10);
@@ -255,4 +256,36 @@ test('operator handoff uses only visible input and matches the response envelope
   }));
   await rename(path.join(folder, 'reply.tmp'), path.join(folder, '000.reply.json'));
   assert.deepEqual(await result, { action: { type: 'wait', ms: 150 } });
+});
+
+test('personas10 suite and main app server isolation', async t => {
+  assert.equal(personas10.length, 10);
+  assert.equal(personas10Matrix.length, 10);
+  assert.equal(new Set(personas10Matrix.map(item => item.persona.id)).size, 10);
+  assert.deepEqual(personas10Matrix.map(item => item.id), [
+    'p01-1', 'p02-1', 'p03-1', 'p04-1', 'p05-1',
+    'p06-1', 'p07-1', 'p08-1', 'p09-1', 'p10-1',
+  ]);
+  assert.equal(personas10[8].name, 'Kasper');
+  assert.equal(personas10[8].age, 21);
+  assert.equal(personas10[9].name, 'Hanne');
+  assert.equal(personas10[9].age, 52);
+
+  const mainServer = await servePreview(1, { app: 'main' });
+  t.after(() => mainServer.close());
+  assert.equal(mainServer.app, 'main');
+  assert.equal(mainServer.levelCount, 10);
+  assert.equal(mainServer.target.pathname, '/index.html');
+  assert.equal(mainServer.target.searchParams.get('t1d_platform'), 'desktop');
+
+  const response = await fetch(mainServer.target.href);
+  assert.equal(response.status, 200);
+  const csp = response.headers.get('content-security-policy') ?? '';
+  assert.match(csp, /script-src 'self' 'unsafe-inline'/);
+  assert.match(csp, /connect-src 'none'/);
+  const html = await response.text();
+  assert.match(html, /id="bg-graph"/);
+
+  const blocked = await fetch(new URL('/beginner-preview.js', mainServer.target.origin));
+  assert.equal(blocked.status, 404);
 });

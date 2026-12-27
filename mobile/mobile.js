@@ -1,26 +1,25 @@
 // =============================================================================
-// MOBILE.JS — Mobile shell behaviour (Phase 1: live engine wired)
+// MOBILE.JS — Mobilskallens logik (delt motor, kampagne og DA/EN i18n)
 // =============================================================================
 // Runs the SHARED physiology engine (js/simulator.js + hovorka + physiology-
-// engine) inside the mobile shell: a sandbox Simulator driven by a rAF loop,
-// with the HUD + 12h rolling graph fed from live state. Graph dot colours and
-// trend arrow reuse the shared getBGZone()/cgmTrendForRate() (js/graph-renderer.js)
-// so the look cannot drift from desktop.
+// engine) inside the mobile shell: sandbox, Box Challenge, and Campaign via
+// CampaignCore, with the HUD + 12h rolling graph fed from live state. Graph dot
+// colours and trend arrow reuse the shared getBGZone()/cgmTrendForRate()
+// (js/graph-renderer.js) so the look cannot drift from desktop.
 //
 // SHIMS: the shared engine expects a few globals that normally live in
 // sounds.js/main.js/ui.js (not loaded here). We provide minimal stand-ins so the
 // engine runs standalone. Lifting logEvent (and friends) into a shared module is
 // the documented Phase-0 follow-up (see MOBILE-DESIGN.md §2.2).
 //
-// STILL TODO: campaign mode + level select, mode/stats wired to richer
-// state, building the sheets from shared FOODS/i18n, and (optionally) reusing the
-// full desktop drawGraph once it is migrated into graph-renderer.js.
+// FREMADRETTET: fuld desktop drawGraph()-genbrug via graph-renderer.js samt
+// evt. spilguide og Hvad Nu Hvis (Insights) på mobil.
 // =============================================================================
 
 // --- Shims / globals the shared engine references ---------------------------
 // NOTE: appSettings is owned by sounds.js (loaded first) — do NOT redeclare it here
-// (a second declaration would be a fatal syntax error). The mobile shell forces
-// Danish + leaves bgUnit to the user (see the load handler).
+// (a second declaration would be a fatal syntax error). The mobile shell supports
+// Danish/English and leaves bgUnit to the user (see the load handler).
 var cgmDataPoints = [];                                  // live CGM dots {time,value}
 var trueBgPoints = [];                                   // true BG line points
 var physiologyDataPoints = [];                           // engine.step onSample sink

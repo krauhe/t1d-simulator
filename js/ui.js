@@ -236,9 +236,6 @@ function updateUI() {
     // --- #3: Update basal preset chips + slider cap in the insulin panel ---
     updateBasalPresetUI();
 
-    // --- Glucagon cooldown indicator ---
-    updateGlucagonCooldownUI();
-
     // --- Daily max points tracking + star burst ---
     updateDailyMaxPoints();
 
@@ -547,42 +544,6 @@ function updateLifeBars() {
     }
 }
 
-
-// =============================================================================
-// updateGlucagonCooldownUI — Update the glucagon icon cooldown overlay and text
-// =============================================================================
-//
-// Shows a grey overlay that gradually disappears from top to bottom,
-// plus a countdown in hours below the icon.
-// =============================================================================
-function updateGlucagonCooldownUI() {
-    if (!game) return;
-    const overlay = document.getElementById('sosCooldownOverlay');
-    const text = document.getElementById('sosCooldownText');
-    const dockItem = document.getElementById('glucagonDockItem');
-    if (!overlay || !text || !dockItem) return;
-
-    const cooldownMinutes = 24 * 60;
-    const timeSinceUsed = game.totalSimMinutes - game.glucagonUsedTime;
-    const remaining = cooldownMinutes - timeSinceUsed;
-
-    if (remaining > 0) {
-        // Cooldown active: show overlay (percentage = remaining time)
-        const pct = (remaining / cooldownMinutes) * 100;
-        overlay.style.height = pct + '%';
-        dockItem.classList.add('disabled');
-
-        // Countdown: always in "HH:MM" format for a fixed width
-        const hrs = Math.floor(remaining / 60);
-        const mins = Math.floor(remaining % 60);
-        text.textContent = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
-    } else {
-        // Ready to use
-        overlay.style.height = '0%';
-        text.textContent = '';
-        dockItem.classList.remove('disabled');
-    }
-}
 
 // =============================================================================
 // drawGraph — Render the blood glucose chart on the HTML5 Canvas
